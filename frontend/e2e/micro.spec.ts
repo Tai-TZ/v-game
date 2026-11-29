@@ -7,8 +7,9 @@ import { expect, mockWorkbenchApi, test } from "./fixtures";
 /**
  * The Library's two warm-ups (plan v0.7 4.5, roadmap-v0.4 B8): "Ba loại dữ liệu" before L1 and
  * "Tự tay trộn RRF" before L3, each reached from its level's brief and from the zone page. A
- * lesson calls no API and stores no stars (only its own last result, `vg.micro.v1.*`); the right answers come from the lesson modules,
- * which derive them, so nothing here types an expected number.
+ * lesson calls no API and stores no stars (only its own last result, `vg.micro.v1.*`); the
+ * right answers come from the lesson modules, which derive them, so nothing here types an
+ * expected number.
  */
 const L1 = "/play/library/grounded-citation";
 const L3 = "/play/library/article-number-lookup";

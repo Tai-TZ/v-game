@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
 import { CheckIcon, CrossIcon } from "~/components/ui/icons";
+import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { ZONE_BAR } from "~/features/zones/ui";
 
@@ -27,7 +28,9 @@ export function MicroFrame({
   children: ReactNode;
 }) {
   // Read once, as the page opens: what the last visit left, not the grade of this one.
-  const [last] = useState(() => readMicro(lesson.id));
+  const [stored] = useState(() => readMicro(lesson.id));
+  // Not on the projector: what this browser kept is the teacher's own, and the wall is the room's.
+  const last = useProjector().on ? null : stored;
   return (
     <PageFrame back={levelHref(lesson)} backLabel={`Về màn ${lesson.levelTitle}`}>
       <div aria-hidden="true" className={`h-[5px] w-12 ${ZONE_BAR[lesson.zone]}`} />
@@ -99,8 +102,12 @@ export function GradeBox({
   useEffect(() => {
     box.current?.focus();
   }, []);
-  // Whatever the player checked last is what the next visit and the zone page show.
-  useEffect(() => saveMicro(lesson.id, right, total), [lesson.id, right, total]);
+  // Whatever the player checked last is what the next visit and the zone page show. Not on the
+  // projector: that check is the room's answer, and would become the teacher's own result.
+  const projector = useProjector().on;
+  useEffect(() => {
+    if (!projector) saveMicro(lesson.id, right, total);
+  }, [projector, lesson.id, right, total]);
   return (
     <div
       ref={box}

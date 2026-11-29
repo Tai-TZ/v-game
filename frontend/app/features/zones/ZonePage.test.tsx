@@ -37,11 +37,12 @@ const zone = (id: string): Zone => {
   return found;
 };
 
-function renderPage(data: ZonePageData, onRetry = vi.fn()) {
+function renderPage(data: ZonePageData, onRetry = vi.fn(), entry = "/") {
   // A data router: the page frame reads the navigation and revalidation state.
-  const router = createMemoryRouter([
-    { path: "*", element: <ZonePage data={data} onRetry={onRetry} /> },
-  ]);
+  const router = createMemoryRouter(
+    [{ path: "*", element: <ZonePage data={data} onRetry={onRetry} /> }],
+    { initialEntries: [entry] },
+  );
   render(
     <ThemeProvider catalog={catalog}>
       <RouterProvider router={router} />
@@ -117,6 +118,15 @@ describe("ZonePage", () => {
     expect(rrf?.querySelector("[data-warmup-done]")).toBeNull();
     // Still a way to do it again.
     expect(screen.getByRole("link", { name: "Làm bài khởi động Ba loại dữ liệu" })).toBeDefined();
+  });
+
+  // The projected page is the room's, not the teacher's: what this browser remembers of a
+  // warm-up is the teacher's own result and would be shown to the class.
+  it("marks no warm-up as done on the projector, whatever this browser kept", () => {
+    saveMicro("ba-loai-du-lieu", 8, 9);
+    renderPage({ kind: "open", zone: zone("library") }, vi.fn(), "/play/library?chieu=1");
+    expect(document.querySelectorAll("[data-warmup-row]")).toHaveLength(2);
+    expect(document.querySelector("[data-warmup-done]")).toBeNull();
   });
 
   it("marks no warm-up before one was checked", () => {

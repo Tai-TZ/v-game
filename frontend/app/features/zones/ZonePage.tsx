@@ -5,6 +5,7 @@ import { buttonClass } from "~/components/ui/button";
 import { CheckIcon } from "~/components/ui/icons";
 import { readMicro } from "~/features/micro/lastResult";
 import { microHref, warmupsBefore } from "~/features/micro/registry";
+import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { SessionExport } from "~/features/session/SessionExport";
 
@@ -42,7 +43,9 @@ function ZoneHeader({ zone }: { zone: Zone }) {
 /** A warm-up already checked: its last score in words beside an icon, not in colour alone. */
 function WarmupDone({ lessonId }: { lessonId: string }) {
   const [last] = useState(() => readMicro(lessonId));
-  if (!last) return null;
+  // The projected page is the room's: what this browser kept is the teacher's own result.
+  const projector = useProjector().on;
+  if (!last || projector) return null;
   return (
     <span data-warmup-done="" className="flex items-center gap-1 text-sm font-semibold">
       <CheckIcon className="size-4 shrink-0 text-success" />
