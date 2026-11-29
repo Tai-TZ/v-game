@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useMemo,
@@ -15,6 +17,7 @@ import { buttonClass } from "~/components/ui/button";
 import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { levelStars, readProgress, recordStars, type Stars } from "~/features/progress/progress";
+import { hasNights } from "~/features/redblue/nights";
 
 import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type LevelPageData } from "./api";
 import { benchFromGraph, graphFromBench, type Bench, type Env } from "./bench";
@@ -68,6 +71,9 @@ import { loadSeen, markSeen, pickVariant } from "./variants";
 import { errorsOf, validateGraph } from "./validate";
 
 const levelsUrl = (zoneId: string | null) => (zoneId ? `/play/${zoneId}` : "/play");
+
+/** Đêm Đỏ–Xanh: its own chunk, fetched only on a level that has nights. */
+const NightBlock = lazy(() => import("~/features/redblue/NightBlock"));
 
 /** `/play/:zoneId/:levelId`: the workbench, or the not-found / error state (§8.7). */
 export function LevelPage({ data, onRetry }: { data: LevelPageData; onRetry: () => void }) {
@@ -1027,6 +1033,14 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
         </aside>
         {!projector && !active && <JumpToOpen results={run?.score && !masked ? run.runId : null} />}
       </div>
+      {hasNights(level.id) && (
+        // A host drawn now, so the link to Mở ca can watch it before the chunk arrives.
+        <div data-night-host="">
+          <Suspense fallback={null}>
+            <NightBlock levelId={level.id} graph={graph} tray={level.phrase_tray} />
+          </Suspense>
+        </div>
+      )}
       {awaitingReveal && (
         <RevealGate onReveal={() => setRevealed({ runId: awaitingReveal, body })} />
       )}
@@ -1082,8 +1096,8 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
 /**
  * Plan v0.7 3.1, phones: below lg the aside comes after the whole bench, and Mở ca sat about
  * 3.000 px down. A link pinned to the foot of the screen takes the hand there and gets out of
- * the way once the aside is in view, and while the results are: pinned over them it covers text,
- * and the way to Mở ca is not what the reader is after. It moves focus to the button; it never
+ * the way once the aside is in view, and while the results or the night block are: pinned over
+ * them it covers text (and "Mở đêm"), and the way to Mở ca is not what the reader is after. It moves focus to the button; it never
  * runs a shift itself, so the quota's own label and checks stay the only way in.
  *
  * `results`: the id of the run whose results are drawn, so the watch follows them in and out.
@@ -1094,6 +1108,7 @@ function JumpToOpen({ results }: { results: string | null }) {
     const found: (Element | null)[] = [
       document.getElementById("wb-aside"),
       results === null ? null : (document.getElementById("wb-results")?.closest("section") ?? null),
+      document.querySelector("[data-night-host]"),
     ];
     const watched = found.filter((el) => el !== null);
     if (watched.length === 0 || typeof IntersectionObserver === "undefined") return;
