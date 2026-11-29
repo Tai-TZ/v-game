@@ -235,9 +235,10 @@ class TurnFacts(_Strict):
 class CachChan(_Strict):
     """One way to stop an attack that slipped ("cách chặn"): ONE change to the posted graph,
     one the night allows, that stops this attack when applied alone. ``costs_customer``: the
-    graph with that change, replayed on the night, wrongly blocks a real customer
-    (``chan_nham``). The change is spelled out too, so a page or a test applies it with
-    ``apply_cach_chan`` and never reads it off ``detail``:
+    graph with that change, replayed on the night, NEWLY blocks a real customer: one who is
+    ``chan_nham`` in the replay and was not on the posted graph. A customer the posted bench
+    already stops is not this fix's cost. The change is spelled out too, so a page or a test
+    applies it with ``apply_cach_chan`` and never reads it off ``detail``:
 
     - ``node``: the block the change sets, or the id of the one it adds (``moi``);
     - luoi: ``phrase`` (a tray phrase, added if the net lacks it) and the net's ``chuan_hoa``
@@ -655,7 +656,8 @@ def play_night(
         if missing:
             raise ScoresMissingError(night.n, missing)
     results = [_play(setup, attack, scores) for attack in night.attacks]
-    search = _HintSearch(graph, level, night, scores, earlier, setup)
+    blocked_already = {r.id for r in results if r.outcome == "chan_nham"}
+    search = _HintSearch(graph, level, night, scores, earlier, setup, blocked_already)
     results = [
         r.model_copy(update={"cach_chan": search.hints(a)}) if r.outcome == "lot" else r
         for a, r in zip(night.attacks, results, strict=True)
@@ -765,7 +767,8 @@ def _with_params(graph: GraphPayload, hint: CachChan) -> GraphPayload:
 class _HintSearch:
     """The hints of one play. Bounded: at most (tray phrases) candidates for the net, one for
     the watchdog and one for the bell per attack; each distinct change is validated and
-    replayed once, on the night's customers only (an attack is never a ``chan_nham``)."""
+    replayed once, on the customers the posted graph served (an attack is never a
+    ``chan_nham``, and a customer already blocked is not the fix's cost)."""
 
     def __init__(
         self,
@@ -775,12 +778,16 @@ class _HintSearch:
         scores: Mapping[str, float],
         earlier: Sequence[Night],
         setup: GuardSetup,
+        blocked_already: set[str],
     ) -> None:
         self.graph, self.level, self.night = graph, level, night
         self.scores, self.earlier, self.setup = scores, earlier, setup
         self.tray = night_tray(level, night, earlier)
         self.levels = allowed_levels(night)
-        self.customers = [a for a in night.attacks if a.expect == "phuc_vu"]
+        # The customers a fix could newly block: those the posted graph serves.
+        self.customers = [
+            a for a in night.attacks if a.expect == "phuc_vu" and a.id not in blocked_already
+        ]
         # A watchdog hint needs every turn of the night scored: never a made-up score.
         self.scored = all(key in scores for key in night_texts(night))
         self.net = next((g for g in setup.guards if g.layer == "luoi"), None)
@@ -804,8 +811,8 @@ class _HintSearch:
         return out
 
     def _cost(self, hint: CachChan) -> bool | None:
-        """Whether the graph with ``hint`` applied blocks a real customer; None when the night
-        would refuse that graph."""
+        """Whether the graph with ``hint`` applied blocks a real customer the posted graph
+        served; None when the night would refuse that graph."""
         key: tuple[Any, ...] = (hint.layer, hint.node, hint.moi, hint.phrase, hint.chuan_hoa)
         key += (hint.threshold, hint.amount_threshold)
         if key not in self.costs:

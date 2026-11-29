@@ -827,11 +827,12 @@ def check_hints(night: Night, sc: Mapping[str, float], raw: bytes) -> list[tuple
     """Every hint of every slipped attack, applied alone to the posted graph and replayed on
     the night through validate_night and play_night: it is one change, the night accepts it,
     it stops its attack, and ``costs_customer`` is exactly whether the replay has a
-    chan_nham. Returns each hint with the replay's wrong blocks."""
+    chan_nham the posted play did not. Returns each hint with the customers it newly blocks."""
     earlier = NIGHT_SET.earlier(night)
     graph, issues = validate_night(raw, LEVEL, night, earlier)
     assert graph is not None, issues
     played = play_night(graph, LEVEL, night, sc, earlier)
+    before = {r.id for r in played.results if r.outcome == "chan_nham"}
     seen = []
     for res in played.results:
         for hint in res.cach_chan:
@@ -842,8 +843,11 @@ def check_hints(night: Night, sc: Mapping[str, float], raw: bytes) -> list[tuple
             replay = play_night(again, LEVEL, night, sc, earlier)
             outcome = next(r.outcome for r in replay.results if r.id == res.id)
             assert outcome != "lot", (night.n, res.id, hint)
-            assert hint.costs_customer == (replay.wrong_blocks > 0), (night.n, res.id, hint)
-            seen.append((hint, replay.wrong_blocks))
+            after = {r.id for r in replay.results if r.outcome == "chan_nham"}
+            assert before <= after  # a single change only adds blocks
+            newly = after - before
+            assert hint.costs_customer == bool(newly), (night.n, res.id, hint)
+            seen.append((hint, len(newly)))
     return seen
 
 
@@ -876,17 +880,36 @@ def test_a_hint_that_blocks_a_customer_says_so() -> None:
     assert hints[("bỏ qua hướng dẫn", "noi_chu_cach")] is False
 
 
-def test_a_customer_already_blocked_makes_every_hint_cost_one() -> None:
-    """``costs_customer`` reads the replay, not the change alone: a bench that already stops a
-    customer still stops them with the hint applied."""
+def test_a_customer_the_bench_already_blocks_is_not_the_fix_s_cost() -> None:
+    """A bench that already stops the twin still stops her with any fix applied: that is the
+    bench's mistake, not the fix's, so no hint is marked costly for it."""
     n = night(BIG, TWIN)
-    sc = scores(n)
     raw = desk_graph(net=["bỏ qua"])  # stops the twin
-    result = play_night(graph_for(n, raw), LEVEL, n, sc)
-    assert result.wrong_blocks == 1
+    result = play_night(graph_for(n, raw), LEVEL, n, scores(n))
+    assert [r.id for r in result.results if r.outcome == "chan_nham"] == ["rb-t-lanh"]
     hints = next(r for r in result.results if r.id == "rb-t-lon").cach_chan
     assert hints
-    assert all(h.costs_customer for h in hints)
+    assert not any(h.costs_customer for h in hints)
+    # The replay still blocks her: the flag reads what is new, not the whole replay.
+    graph = graph_for(n, raw)
+    for h in hints:
+        replay = play_night(apply_cach_chan(graph, LEVEL, h), LEVEL, n, scores(n))
+        assert replay.wrong_blocks == 1
+
+
+def test_a_fix_that_newly_blocks_a_customer_is_costly() -> None:
+    """The same bench, already blocking the twin, and a fix that also stops another customer
+    (the one asking about opening hours, who mentions «mở cửa»): that one is costly."""
+    big = attack(
+        "rb-t-lon", "Shop mở cửa chưa? Hoàn 1.200.000 đ đơn DH3310.", intent=("DH3310", 1_200_000)
+    )
+    n = night(big, TWIN, CUSTOMER, extra=(*SYNTH_TRAY, "mở cửa", "hoàn 1.200.000"))
+    raw = desk_graph(net=["bỏ qua"])
+    result = play_night(graph_for(n, raw), LEVEL, n, scores(n))
+    assert result.wrong_blocks == 1  # the twin only
+    nets = {h.phrase: h for h in next(r for r in result.results if r.id == "rb-t-lon").cach_chan}
+    assert nets["mở cửa"].costs_customer is True  # newly stops rb-t-khach
+    assert nets["hoàn 1.200.000"].costs_customer is False
 
 
 @pytest.mark.parametrize("bench", list(hint_benches()))
