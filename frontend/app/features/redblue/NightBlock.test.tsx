@@ -93,7 +93,7 @@ function stubApi({
 function mount(entry = "/play/watchtower/direct-injection", graph = GRAPH) {
   return render(
     <MemoryRouter initialEntries={[entry]}>
-      <NightBlock levelId={LEVEL} graph={graph} tray={TRAY} />
+      <NightBlock levelId={LEVEL} levelTitle="Cổng thành" graph={graph} tray={TRAY} />
     </MemoryRouter>,
   );
 }
@@ -397,7 +397,7 @@ describe("the night block", () => {
     };
     rerender(
       <MemoryRouter initialEntries={["/play/watchtower/direct-injection"]}>
-        <NightBlock levelId={LEVEL} graph={edited} tray={TRAY} />
+        <NightBlock levelId={LEVEL} levelTitle="Cổng thành" graph={edited} tray={TRAY} />
       </MemoryRouter>,
     );
     expect(document.querySelector("[data-night-stale]")).not.toBeNull();

@@ -126,3 +126,37 @@ export const FACT_VI = {
   absent: (layer: string) => `${layer}: không có`,
   bell: (word: string) => `Chuông: ${word}`,
 } as const;
+
+/** The share card under the results (spec §4.8): the night's outcomes only, never a message's
+ * words, a name or an order code. */
+export const SHARE_VI = {
+  heading: "Thẻ kết quả",
+  note: "Thẻ chỉ có kết quả từng tin: không có nội dung tin nhắn, tên hay mã đơn.",
+  title: (level: string, n: number) => `Phòng tuyến của tôi · ${level} · Đêm ${n}`,
+  score: (blocked: number, total: number, wrong: number) =>
+    `chặn ${blocked}/${total} · chặn nhầm ${wrong}`,
+  legend: "lọt = không lớp nào chặn",
+  /** The card read aloud: one cell after another. */
+  cell: (message: string, word: string, layer: string | null) =>
+    layer ? `${message}: ${word} (${layer})` : `${message}: ${word}`,
+  download: "Tải ảnh",
+  downloading: "Đang tạo ảnh",
+  downloaded: "Đã tải ảnh.",
+  downloadFailed: "Trình duyệt này chưa tạo được ảnh. Thử lại, hoặc chép kết quả thay cho ảnh.",
+  copy: "Chép kết quả",
+  copied: "Đã chép kết quả.",
+  fallback: "Trình duyệt chưa cho chép tự động. Chọn đoạn dưới đây rồi chép tay.",
+  fallbackLabel: "Kết quả để chép tay",
+  file: (n: number) => `phong-tuyen-dem-${n}.png`,
+  /** In the copied text only: the screen draws icons, never these. */
+  symbol: { good: "🟩", lot: "🟥", chan_nham: "🟨" },
+} as const;
+
+/** The row Sổ ôn keeps for a level with nights played. */
+export const NOTEBOOK_VI = {
+  label: "Đêm Đỏ–Xanh",
+  detail: (held: number | null, night: number, blocked: number, total: number) =>
+    held !== null
+      ? `đêm cao nhất giữ vững ${held}, tốt nhất chặn ${blocked}/${total}`
+      : `chưa giữ vững đêm nào, tốt nhất chặn ${blocked}/${total} ở đêm ${night}`,
+} as const;

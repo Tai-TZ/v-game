@@ -2,6 +2,8 @@ import { LEVEL_KEY_TERMS } from "~/features/glossary/placements";
 import { termById } from "~/features/glossary/terms";
 import { readMicro } from "~/features/micro/lastResult";
 import { warmupsBefore } from "~/features/micro/registry";
+import { NOTEBOOK_VI } from "~/features/redblue/copy";
+import { nightSummary, readRedBlue, type NightSummary } from "~/features/redblue/storage";
 import { PRINCIPLE_VI } from "~/features/workbench/copy";
 import { loadHints } from "~/features/workbench/hints";
 import { loadHistory } from "~/features/workbench/storage";
@@ -13,7 +15,7 @@ import { readVisit, type Visit } from "./visit";
 /**
  * Sổ ôn: everything this browser kept about each level the player has touched, read from the
  * stores that already exist (stars, run history, the warm-up's last result, hint picks, the last
- * visit) and joined to the level list. Nothing is written here and nothing leaves the browser.
+ * visit, the Đêm Đỏ–Xanh nights) and joined to the level list. Nothing is written here and nothing leaves the browser.
  */
 
 export interface NotebookLevel {
@@ -27,6 +29,9 @@ export interface NotebookLevel {
   principles: string[];
   /** Glossary ids of the level's key terms (`termsFor`), when it has any. */
   termIds?: string[];
+  /** The level's Đêm Đỏ–Xanh nights, when one was played: the highest held, and a best play
+   * (the highest held night's, else the highest played night's). */
+  nights?: Omit<NightSummary, "at">;
 }
 
 export interface NotebookZone {
@@ -73,8 +78,14 @@ export function buildNotebook(zones: readonly Zone[], input: NotebookInput): Not
       });
       const picks = loadHints(level.id).picks.filter((pick) => pick.right);
       const principles = [...new Set(picks.map((pick) => PRINCIPLE_VI[pick.pick]))];
+      const nights = nightSummary(readRedBlue(level.id));
       const touched =
-        stars > 0 || runs.length > 0 || visited || warmups.length > 0 || principles.length > 0;
+        stars > 0 ||
+        runs.length > 0 ||
+        visited ||
+        warmups.length > 0 ||
+        principles.length > 0 ||
+        nights !== null;
       if (!touched) continue;
       const termIds = input.termsFor?.(zone.id, level.id);
       levels.push({
@@ -85,16 +96,35 @@ export function buildNotebook(zones: readonly Zone[], input: NotebookInput): Not
           ...runs.map((run) => run.at),
           visited ? input.visit?.at : undefined,
           ...warmups.map((warmup) => warmup.at),
+          nights ? playedAt(nights.at) : undefined,
         ]),
         warmups: warmups.map(({ title, score, total }) => ({ title, score, total })),
         principles,
         ...(termIds && termIds.length > 0 && { termIds: [...termIds] }),
+        ...(nights && {
+          nights: {
+            held: nights.held,
+            night: nights.night,
+            blocked: nights.blocked,
+            total: nights.total,
+          },
+        }),
       });
     }
     if (levels.length > 0) result.push({ id: zone.id, name: zone.name, levels });
   }
   return result;
 }
+
+/** A night record's ISO time as a timestamp; undefined when it does not parse. */
+const playedAt = (iso: string) => {
+  const at = Date.parse(iso);
+  return Number.isNaN(at) ? undefined : at;
+};
+
+/** "đêm cao nhất giữ vững 2, tốt nhất chặn 5/6": the Đêm Đỏ–Xanh row of a level. */
+export const nightsLine = (nights: NonNullable<NotebookLevel["nights"]>) =>
+  NOTEBOOK_VI.detail(nights.held, nights.night, nights.blocked, nights.total);
 
 /** 28/11/2026, the way a Vietnamese reader writes a date. */
 export const formatDay = (at: number) => new Date(at).toLocaleDateString("vi-VN");
@@ -115,6 +145,7 @@ export function summaryText(notebook: readonly NotebookZone[], now: number): str
       }
       const names = (level.termIds ?? []).flatMap((id) => termById(id)?.term ?? []);
       if (names.length > 0) lines.push(`  Từ khóa: ${names.join(", ")}`);
+      if (level.nights) lines.push(`  ${NOTEBOOK_VI.label}: ${nightsLine(level.nights)}`);
     }
   }
   return lines.join("\n");

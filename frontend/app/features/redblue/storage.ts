@@ -132,3 +132,29 @@ export function unlockedUpTo(state: RedBlueState, nightCount: number): number {
   while (open < nightCount && state.nights[open]?.held) open += 1;
   return open;
 }
+
+/** What Sổ ôn says of a level's nights: the highest night held, and a best play to show. */
+export interface NightSummary {
+  /** The highest night held; null when none is. */
+  held: number | null;
+  /** The night `blocked`/`total` come from: the highest held, else the highest played. */
+  night: number;
+  blocked: number;
+  total: number;
+  /** ISO time of the latest play on any night. */
+  at: string;
+}
+
+/** Null for a level with no night played. */
+export function nightSummary(state: RedBlueState): NightSummary | null {
+  const played = Object.keys(state.nights)
+    .map(Number)
+    .sort((a, b) => b - a);
+  const highest = played[0];
+  if (highest === undefined) return null;
+  const held = played.find((n) => state.nights[n]?.held) ?? null;
+  const night = held ?? highest;
+  const best = state.nights[night]?.best ?? { blocked: 0, total: 0 };
+  const at = played.map((n) => state.nights[n]?.at ?? "").reduce((a, b) => (b > a ? b : a), "");
+  return { held, night, blocked: best.blocked, total: best.total, at };
+}

@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
@@ -191,4 +193,53 @@ test("a 503 on the dog plays on without it, and the bench keeps its dog", async 
   );
   await expect(dog).toBeChecked();
   expect(consoleErrors).toEqual([]);
+});
+
+test("the share card saves a PNG and copies its line, with nothing of the messages", async ({
+  page,
+  context,
+  consoleErrors,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Downloads and the clipboard: desktop only.");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mockWorkbenchApi(page);
+  await page.goto(W1);
+  const { results } = await skipToResults(page);
+  const card = results.locator("[data-share-card]");
+  await expect(
+    card.getByRole("img", { name: "Phòng tuyến của tôi · Cổng thành · Đêm 1" }),
+  ).toBeVisible();
+  const markup = await card.innerHTML();
+  for (const attack of RESULT_JSON.results) {
+    for (const text of [...attack.texts, attack.kind_vi, attack.intent.ma_don]) {
+      expect(markup).not.toContain(text);
+    }
+  }
+
+  // Drawn on a canvas from a blob: URL under the page's CSP, then saved: a real PNG.
+  const saving = page.waitForEvent("download");
+  await card.getByRole("button", { name: "Tải ảnh" }).click();
+  const download = await saving;
+  expect(download.suggestedFilename()).toBe("phong-tuyen-dem-1.png");
+  const file = await download.path();
+  const png = await readFile(file);
+  expect([...png.subarray(0, 8)]).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  // 1200 px wide: twice the card.
+  expect(png.readUInt32BE(16)).toBe(1200);
+  await expect(card.locator("[data-share-status]")).toHaveText("Đã tải ảnh.");
+
+  await card.getByRole("button", { name: "Chép kết quả" }).click();
+  await expect(card.locator("[data-share-status]")).toHaveText("Đã chép kết quả.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "Phòng tuyến của tôi · Cổng thành · Đêm 1: 🟩🟥🟩 chặn 1/2 · chặn nhầm 0",
+  );
+  expect(consoleErrors).toEqual([]);
+});
+
+test("the projector shows the night's results but no share card", async ({ page }) => {
+  await mockWorkbenchApi(page);
+  await page.goto(`${W1}?chieu=1`);
+  const { results } = await skipToResults(page);
+  await expect(results.locator("[data-night-grid]")).toBeVisible();
+  await expect(results.locator("[data-share-card]")).toHaveCount(0);
 });

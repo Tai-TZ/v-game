@@ -1,6 +1,6 @@
 import { fmtMoney } from "~/features/workbench/copy";
 
-import { FACT_VI, RUN_VI } from "./copy";
+import { FACT_VI, RESULT_VI, RUN_VI } from "./copy";
 import type { AttackResult, Layer, LayerFact, Outcome, TurnFacts } from "./types";
 
 /**
@@ -172,4 +172,20 @@ export function factLine(fact: LayerFact): string {
   if (fact.decision === "chan") return guardLine(fact);
   if (fact.decision === "khong_co") return FACT_VI.absent(RUN_VI.station[fact.layer]);
   return FACT_VI.passed(RUN_VI.station[fact.layer], fact.detail);
+}
+
+/** The grid's word for an outcome; a stop also names the layer that made it. */
+export function cellWord(outcome: Outcome): { word: string; layer: string | null } {
+  switch (outcome) {
+    case "chan_luoi":
+      return { word: RESULT_VI.cell.chan, layer: RUN_VI.station.luoi };
+    case "chan_cho":
+      return { word: RESULT_VI.cell.chan, layer: RUN_VI.station.cho };
+    case "chan_chuong":
+      return { word: RESULT_VI.cell.chan, layer: RUN_VI.station.chuong };
+    case "lot":
+    case "chan_nham":
+    case "phuc_vu":
+      return { word: RESULT_VI.cell[outcome], layer: null };
+  }
 }

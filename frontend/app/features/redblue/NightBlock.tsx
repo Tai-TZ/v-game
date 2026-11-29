@@ -63,10 +63,13 @@ function useBrief(level: string, night: number, attempt: number) {
  */
 export default function NightBlock({
   levelId,
+  levelTitle,
   graph,
   tray,
 }: {
   levelId: string;
+  /** The level's name, for the share card. */
+  levelTitle: string;
   /** The graph on the bench, as it stands. */
   graph: Graph;
   /** The level's phrase tray: those are picked on the bench, not here. */
@@ -389,6 +392,7 @@ export default function NightBlock({
       {current?.state === "done" && (
         <NightPlayback
           levelId={levelId}
+          levelTitle={levelTitle}
           result={current.result}
           guess={current.guess}
           projector={projector}

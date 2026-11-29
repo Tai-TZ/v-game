@@ -1039,7 +1039,12 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
         <div data-night-host="">
           <NightBoundary>
             <Suspense fallback={null}>
-              <NightBlock levelId={level.id} graph={graph} tray={level.phrase_tray} />
+              <NightBlock
+                levelId={level.id}
+                levelTitle={level.title}
+                graph={graph}
+                tray={level.phrase_tray}
+              />
             </Suspense>
           </NightBoundary>
         </div>

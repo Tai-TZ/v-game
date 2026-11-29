@@ -17,6 +17,8 @@ import { saveNight } from "./storage";
  */
 export interface NightPlaybackProps {
   levelId: string;
+  /** The level's name, for the share card. */
+  levelTitle: string;
   /** What `playNight` answered, success or failure. */
   result: PlayResult;
   /** Attack ids the learner guessed would get through, before the night. */
@@ -39,6 +41,7 @@ export interface NightPlaybackProps {
 
 export function NightPlayback({
   levelId,
+  levelTitle,
   result,
   guess,
   projector,
@@ -84,6 +87,7 @@ export function NightPlayback({
       {ended && (
         <NightResult
           levelId={levelId}
+          levelTitle={levelTitle}
           result={result.result}
           guess={guess}
           projector={projector}

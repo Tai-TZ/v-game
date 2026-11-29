@@ -105,6 +105,7 @@ function mount(props: Partial<NightPlaybackProps> & { night?: NightResult } = {}
   const view = render(
     <NightPlayback
       levelId={LEVEL}
+      levelTitle="Cổng thành"
       result={{ ok: true, result: played }}
       guess={[]}
       projector={false}
@@ -288,6 +289,7 @@ describe("the night's results", () => {
     view.rerender(
       <NightPlayback
         levelId={LEVEL}
+        levelTitle="Cổng thành"
         result={{ ok: true, result: night }}
         guess={[]}
         projector={false}

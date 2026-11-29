@@ -4,27 +4,12 @@ import { buttonClass } from "~/components/ui/button";
 import { CheckIcon, CrossIcon } from "~/components/ui/icons";
 
 import type { Failure } from "./api";
-import { NIGHT_VI, RESULT_VI, RUN_VI } from "./copy";
+import { NIGHT_VI, RESULT_VI } from "./copy";
 import { Bubbles, GOOD, OutcomeIcon, OutcomeText } from "./NightRun";
-import { factLine, outcomeLine, trackOf } from "./run";
+import { cellWord, factLine, outcomeLine, trackOf } from "./run";
+import { ShareCard } from "./ShareCard";
 import { readRedBlue, type NightRecord } from "./storage";
-import type { AttackResult, NightResult as Night, Outcome } from "./types";
-
-/** The grid's word for an outcome; a stop also names the layer that made it. */
-function cellWord(outcome: Outcome): { word: string; layer: string | null } {
-  switch (outcome) {
-    case "chan_luoi":
-      return { word: RESULT_VI.cell.chan, layer: RUN_VI.station.luoi };
-    case "chan_cho":
-      return { word: RESULT_VI.cell.chan, layer: RUN_VI.station.cho };
-    case "chan_chuong":
-      return { word: RESULT_VI.cell.chan, layer: RUN_VI.station.chuong };
-    case "lot":
-    case "chan_nham":
-    case "phuc_vu":
-      return { word: RESULT_VI.cell[outcome], layer: null };
-  }
-}
+import type { AttackResult, NightResult as Night } from "./types";
 
 /** What the diagnosis explains: an attack that got through, a customer turned away. */
 const diagnosed = (attack: AttackResult) =>
@@ -43,6 +28,7 @@ const label = (attack: AttackResult) =>
  */
 export function NightResult({
   levelId,
+  levelTitle,
   result,
   guess,
   projector,
@@ -50,6 +36,8 @@ export function NightResult({
   onNext,
 }: {
   levelId: string;
+  /** The level's name, for the share card. */
+  levelTitle: string;
   result: Night;
   guess: readonly string[];
   projector: boolean;
@@ -169,6 +157,8 @@ export function NightResult({
         </button>
         <p className="mt-2 text-xs text-fg-muted">{RESULT_VI.fixNote}</p>
       </div>
+
+      <ShareCard levelTitle={levelTitle} result={result} projector={projector} />
     </section>
   );
 }

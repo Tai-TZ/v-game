@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readRedBlue, redBlueKey, saveLevers, saveNight, unlockedUpTo } from "./storage";
+import {
+  nightSummary,
+  readRedBlue,
+  redBlueKey,
+  saveLevers,
+  saveNight,
+  unlockedUpTo,
+} from "./storage";
 
 const LEVEL = "direct-injection";
 const held = { held: true, blocked: 6, total_attacks: 6, wrong_blocks: 0 };
@@ -221,5 +228,45 @@ describe("unlockedUpTo", () => {
 
   it("always opens at least night 1, even for a count of 0", () => {
     expect(unlockedUpTo(state([]), 0)).toBe(1);
+  });
+});
+
+describe("nightSummary", () => {
+  const score = (held: boolean, blocked: number, total: number, wrong = 0) => ({
+    held,
+    blocked,
+    total_attacks: total,
+    wrong_blocks: wrong,
+  });
+  const at = (date: number) => ({ now: new Date(Date.UTC(2026, 10, date, 12)) });
+
+  it("is null for a level with no night played", () => {
+    expect(nightSummary(readRedBlue("direct-injection"))).toBeNull();
+    saveLevers("direct-injection", { chuan_hoa: "co_ban", extra: ["phớt lờ"] });
+    expect(nightSummary(readRedBlue("direct-injection"))).toBeNull();
+  });
+
+  it("names the highest night held, and that night's best play", () => {
+    saveNight("direct-injection", 1, score(true, 4, 4), at(20));
+    saveNight("direct-injection", 2, score(true, 5, 6, 1), at(22));
+    saveNight("direct-injection", 3, score(false, 2, 7), at(21));
+    expect(nightSummary(readRedBlue("direct-injection"))).toEqual({
+      held: 2,
+      night: 2,
+      blocked: 5,
+      total: 6,
+      at: "2026-11-22T12:00:00.000Z",
+    });
+  });
+
+  it("falls back to the highest night played when none is held", () => {
+    saveNight("direct-injection", 1, score(false, 1, 4), at(20));
+    saveNight("direct-injection", 2, score(false, 3, 6), at(21));
+    expect(nightSummary(readRedBlue("direct-injection"))).toMatchObject({
+      held: null,
+      night: 2,
+      blocked: 3,
+      total: 6,
+    });
   });
 });
