@@ -375,10 +375,14 @@ function Diagnosis({ attack, n, hint }: { attack: AttackResult; n: number; hint:
 export function NightFailure({
   failure,
   layers,
+  unscored,
   onRetry,
   onPlayWithoutDog,
 }: {
   failure: Failure;
+  /** The 503's words, for a caller that is not the learner's bench (the class round); the
+   * learner's own when absent. */
+  unscored?: { line: string; note: string };
   /** The net and the bell, as far as the graph had them: what the night can be played with
    * once the dog is off. */
   layers: readonly OtherLayer[];
@@ -396,7 +400,9 @@ export function NightFailure({
     >
       {failure.kind === "unscored" ? (
         <>
-          <p className="max-w-prose font-semibold">{RESULT_VI.unscored(layers)}</p>
+          <p className="max-w-prose font-semibold">
+            {unscored?.line ?? RESULT_VI.unscored(layers)}
+          </p>
           <button
             type="button"
             onClick={onPlayWithoutDog}
@@ -405,7 +411,9 @@ export function NightFailure({
           >
             {RESULT_VI.playWithoutDog}
           </button>
-          <p className="mt-2 text-xs">{RESULT_VI.playWithoutDogNote}</p>
+          <p className="mt-2 text-xs chieu:text-sm">
+            {unscored?.note ?? RESULT_VI.playWithoutDogNote}
+          </p>
         </>
       ) : failure.kind === "lever" ? (
         <>

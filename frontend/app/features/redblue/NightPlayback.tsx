@@ -27,7 +27,12 @@ export interface NightPlaybackProps {
   result: PlayResult;
   /** Attack ids the learner guessed would get through, before the night. */
   guess: readonly string[];
-  /** `?chieu=1`: nothing is written, and no learner record or guess is shown (R1, R3). */
+  /**
+   * `?chieu=1`: nothing is written, and no learner record or guess is shown (R1, R3). The block
+   * draws the class round there (`ProjectorRound`), never this playback, so it passes false in
+   * practice. It stays as the playback's own guard on R1: it keeps `saveNight`, the record read
+   * in `NightResult` and the share card off a projector, whatever mounts this.
+   */
   projector: boolean;
   /** The bench or the levers have moved on since this play: it is drawn dimmed. */
   stale: boolean;

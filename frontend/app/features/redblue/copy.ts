@@ -158,6 +158,23 @@ export const ROUND_VI = {
   choices: "Lựa chọn của lớp",
   play: (letter: string) => `Chơi ${letter}`,
   chosen: (letter: string, name: string) => `Phòng tuyến ${letter} · ${name}`,
+  /** After "Chơi không có Chó gác": what really plays, not the choice's name. */
+  chosenWithoutDog: (letter: string, layers: readonly OtherLayer[]) =>
+    layers.length === 0
+      ? `Phòng tuyến ${letter} không có Chó gác · không còn lớp nào để chặn`
+      : `Phòng tuyến ${letter} không có Chó gác · ${layerNames(layers)}`,
+  /** A 503 on the projector: a choice of the room's, played on in this round, not the bench. */
+  unscored: (letter: string, layers: readonly OtherLayer[]) =>
+    layers.length === 0
+      ? `Đêm này chưa được chấm điểm Chó gác. Bỏ Chó gác thì phòng tuyến ${letter} không còn Lưới hay Chuông để chặn.`
+      : `Đêm này chưa được chấm điểm Chó gác. Phòng tuyến ${letter} vẫn chơi được bằng ${layerNames(layers)}, không có Chó gác.`,
+  unscoredNote: (letter: string, bench: boolean) =>
+    bench
+      ? "Chỉ bỏ Chó gác khỏi vòng này; bàn thợ giữ nguyên."
+      : `Chỉ bỏ Chó gác khỏi vòng này; cấu hình mẫu ${letter} giữ nguyên.`,
+  /** D played, then the bench or a lever changed: the round is of the setup it went out with. */
+  stale:
+    "Bàn thợ hoặc đòn bẩy đã đổi sau khi chọn phòng tuyến này. Vòng đang chơi vẫn là cấu hình lúc chọn; chọn phòng tuyến khác để chơi cấu hình đang có.",
   repick: "Chọn phòng tuyến khác",
   question: "Tin này sẽ…",
   options: {

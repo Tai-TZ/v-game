@@ -6,7 +6,7 @@ import type { Graph } from "~/features/workbench/schema";
 import { REDUCED_MOTION, useMediaQuery } from "~/lib/useMediaQuery";
 
 import { WAKING_AFTER_MS, playNight, type Failure } from "./api";
-import { layersBesideDog, type OtherLayer } from "./block";
+import { layersBesideDog, setupKey, type OtherLayer } from "./block";
 import { NIGHT_VI, ROUND_VI, RUN_VI } from "./copy";
 import { withNightLevers, withoutDog } from "./levers";
 import { NightBand, NightFailure, NightGrid } from "./NightResult";
@@ -31,11 +31,20 @@ interface Sent {
   graph: Graph;
   dog: boolean;
   layers: readonly OtherLayer[];
+  /** For the bench (D): the key of the bench and levers it went out with (`setupKey`); null for
+   * a preset, which nothing on the page can change. */
+  setup: string | null;
   token: number;
 }
 
+/** A bench the levers push past the phrase cap: refused, for the setup it was refused on. */
+interface Refusal {
+  message: string;
+  setup: string;
+}
+
 type Play =
-  | { state: "vote"; refused: string | null }
+  | { state: "vote"; refused: Refusal | null }
   | ({ state: "playing" } & Sent)
   | ({ state: "failed"; failure: Failure } & Sent)
   | ({ state: "round"; result: NightResult } & Sent);
@@ -90,6 +99,8 @@ export function ProjectorRound({
   const id = useId();
   const reduced = useMediaQuery(REDUCED_MOTION);
   const choices = useMemo(() => roundChoices(brief.presets), [brief.presets]);
+  // The bench and levers as they stand now, to tell a D round (or a refusal) of an earlier one.
+  const benchSetup = setupKey(benchGraph, levers);
   const [play, setPlay] = useState<Play>({ state: "vote", refused: null });
   const [step, setStep] = useState<Step>(FIRST);
   // The room's pick for each message, by index; none marked is null. Memory only.
@@ -144,7 +155,7 @@ export function ProjectorRound({
     el.focus();
   });
 
-  const post = (choice: RoundChoice, graph: Graph, dog: boolean) => {
+  const post = (choice: RoundChoice, graph: Graph, dog: boolean, setup: string | null) => {
     out.current?.abort();
     const leave = new AbortController();
     out.current = leave;
@@ -154,6 +165,7 @@ export function ProjectorRound({
       graph,
       dog,
       layers: layersBesideDog(graph),
+      setup,
       token: tokens.current,
     };
     setPlay({ state: "playing", ...sent });
@@ -180,15 +192,15 @@ export function ProjectorRound({
 
   const choose = (choice: RoundChoice) => {
     if (choice.source === "preset") {
-      post(choice, choice.preset.graph, true);
+      post(choice, choice.preset.graph, true, null);
       return;
     }
     const levered = withNightLevers(benchGraph, levers);
     if (!levered.ok) {
-      setPlay({ state: "vote", refused: levered.message });
+      setPlay({ state: "vote", refused: { message: levered.message, setup: benchSetup } });
       return;
     }
-    post(choice, levered.graph, true);
+    post(choice, levered.graph, true, benchSetup);
   };
 
   const repick = () => {
@@ -224,6 +236,11 @@ export function ProjectorRound({
   };
 
   const sent = play.state === "vote" ? null : play;
+  // A D round whose bench or levers have moved on since: it says so, as the learner's does.
+  const stale = sent !== null && sent.setup !== null && sent.setup !== benchSetup;
+  // A refusal goes with its cause: once the levers or the bench change, it is no longer true.
+  const refused =
+    play.state === "vote" && play.refused?.setup === benchSetup ? play.refused.message : null;
 
   return (
     <section
@@ -260,9 +277,9 @@ export function ProjectorRound({
               </button>
             ))}
           </div>
-          {play.refused && (
+          {refused && (
             <p role="alert" className="mt-3 text-sm text-danger" data-round-refused="">
-              {play.refused}
+              {refused}
             </p>
           )}
         </div>
@@ -275,7 +292,9 @@ export function ProjectorRound({
               data-round-chosen={sent.choice.letter}
               className="font-bold"
             >
-              {ROUND_VI.chosen(sent.choice.letter, sent.choice.name)}
+              {sent.dog
+                ? ROUND_VI.chosen(sent.choice.letter, sent.choice.name)
+                : ROUND_VI.chosenWithoutDog(sent.choice.letter, sent.layers)}
             </h4>
             <button
               type="button"
@@ -285,6 +304,14 @@ export function ProjectorRound({
             >
               {ROUND_VI.repick}
             </button>
+            {stale && (
+              <p
+                className="w-full rounded-md border border-line bg-warning-tint p-3 text-sm"
+                data-round-stale=""
+              >
+                {ROUND_VI.stale}
+              </p>
+            )}
           </div>
         )
       )}
@@ -306,8 +333,12 @@ export function ProjectorRound({
         <NightFailure
           failure={play.failure}
           layers={play.layers}
-          onRetry={() => post(play.choice, play.graph, play.dog)}
-          onPlayWithoutDog={() => post(play.choice, play.graph, false)}
+          unscored={{
+            line: ROUND_VI.unscored(play.choice.letter, play.layers),
+            note: ROUND_VI.unscoredNote(play.choice.letter, play.choice.source === "bench"),
+          }}
+          onRetry={() => post(play.choice, play.graph, play.dog, play.setup)}
+          onPlayWithoutDog={() => post(play.choice, play.graph, false, play.setup)}
         />
       )}
 

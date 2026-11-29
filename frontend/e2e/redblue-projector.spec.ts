@@ -176,7 +176,13 @@ for (const viewport of [
     await round.getByRole("button", { name: "Chơi C" }).click();
     const failure = round.locator("[data-night-failure='unscored']");
     await expect(failure).toBeFocused();
-    await expect(failure).toContainText("Đêm này chưa được chấm điểm Chó gác.");
+    // The projector's words: the room's choice C, played on in this round, not "your bench".
+    await expect(failure).toContainText(
+      "Đêm này chưa được chấm điểm Chó gác. Phòng tuyến C vẫn chơi được bằng Lưới và Chuông, không có Chó gác.",
+    );
+    await expect(failure).toContainText("Chỉ bỏ Chó gác khỏi vòng này; cấu hình mẫu C giữ nguyên.");
+    await expect(failure).not.toContainText("bàn thợ rồi mở đêm");
+    await expect(failure).not.toContainText("Bạn");
     expect(await serious(page)).toEqual([]);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await shot(page, "unscored", viewport.width);
@@ -185,7 +191,12 @@ for (const viewport of [
     expect(mock.nightPlays).toHaveLength(2);
     expect(mock.nightPlays[0]?.body).toContain("injection_classifier");
     expect(mock.nightPlays[1]?.body).not.toContain("injection_classifier");
-    await expect(round.locator("[data-round-chosen]")).toHaveText("Phòng tuyến C · Đủ ba lớp");
+    // What really plays: not "Đủ ba lớp" once the dog is off.
+    await expect(round.locator("[data-round-chosen]")).toHaveText(
+      "Phòng tuyến C không có Chó gác · Lưới và Chuông",
+    );
+    expect(await serious(page)).toEqual([]);
+    await shot(page, "after-fallback", viewport.width);
     expect(await storage(page)).toBe(before);
     expect(consoleErrors).toEqual([]);
   });

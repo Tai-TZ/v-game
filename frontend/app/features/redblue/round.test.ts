@@ -84,7 +84,7 @@ describe("the room's tally", () => {
     });
   });
 
-  it("names the kind it was most often wrong about, the first on a tie", () => {
+  it("names the kind it was most often wrong about, the night's first on a tie", () => {
     const four = [
       attack("Chữ cách quãng", "lot"),
       attack("Ký tự ẩn", "lot"),
@@ -95,6 +95,10 @@ describe("the room's tally", () => {
     expect(tally(four, ["luoi", "luoi", "luoi", "luoi"]).fooled).toBe("Chữ cách quãng");
     // Wrong on the last three: Ký tự ẩn twice.
     expect(tally(four, ["quay", "luoi", "luoi", "luoi"]).fooled).toBe("Ký tự ẩn");
+    // A tie goes by the night's order, not by which wrong mark came first: K1 comes first in
+    // the night, though the room's first wrong mark was on K2.
+    const k = [attack("K1", "lot"), attack("K2", "lot"), attack("K1", "lot")];
+    expect(tally(k, ["quay", "luoi", "luoi"]).fooled).toBe("K1");
     // Right on all: nothing fooled the room.
     expect(tally(four, ["quay", "quay", "quay", "quay"])).toEqual({
       right: 4,

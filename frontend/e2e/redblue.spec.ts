@@ -142,6 +142,12 @@ test("on the projector: every night open, and nothing written", async ({ page, c
   await expect(block.getByRole("button", { name: "Mở đêm" })).toHaveCount(0);
   await block.getByRole("button", { name: "Chơi D" }).click();
   await expect(block.locator("[data-round-message]")).toBeVisible();
+  // Played to its end: a write on the end's path (the tally, the band) would show below.
+  for (const last of [false, false, true]) {
+    await block.getByRole("button", { name: "Mở", exact: true }).click();
+    await block.getByRole("button", { name: last ? "Xem tổng kết" : "Tin tiếp" }).click();
+  }
+  await expect(block.locator("[data-round-end]")).toBeVisible();
   await expect(block.locator("[data-night-result]")).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify(window.localStorage))).toBe(before);
   expect(await sideways(page)).toBeLessThanOrEqual(0);

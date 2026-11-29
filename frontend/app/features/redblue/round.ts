@@ -77,8 +77,8 @@ export interface Tally {
   right: number;
   /** Messages with a room choice marked: only these count. */
   marked: number;
-  /** The kind the room was most often wrong about, the first to reach the count on a tie; null
-   * with no wrong mark. */
+  /** The kind the room was most often wrong about; on a tie, the kind whose first message comes
+   * earliest in the night (marked or not). Null with no wrong mark. */
   fooled: string | null;
 }
 
@@ -90,7 +90,10 @@ export function tally(
 ): Tally {
   let right = 0;
   let marked = 0;
+  // Every kind in the night's order, each with its wrong marks: a Map keeps the order kinds are
+  // first set in, and every kind is set here, at its first message, before any mark counts.
   const wrong = new Map<string, number>();
+  for (const attack of attacks) if (!wrong.has(attack.kind_vi)) wrong.set(attack.kind_vi, 0);
   attacks.forEach((attack, i) => {
     const mark = marks[i];
     if (mark === null || mark === undefined) return;
@@ -100,7 +103,7 @@ export function tally(
   });
   let fooled: string | null = null;
   let most = 0;
-  // A Map keeps the order kinds were first met in: a strict "more" keeps the first on a tie.
+  // A strict "more": on a tie the kind met first in the night stays.
   for (const [kind, count] of wrong) {
     if (count > most) {
       most = count;
