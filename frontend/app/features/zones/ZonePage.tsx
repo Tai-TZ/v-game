@@ -3,6 +3,8 @@ import { useState, type ReactNode } from "react";
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
 import { CheckIcon } from "~/components/ui/icons";
+import { TermText, termChip } from "~/features/glossary/Term";
+import { glossaryHref } from "~/features/glossary/terms";
 import { readMicro } from "~/features/micro/lastResult";
 import { microHref, warmupsBefore } from "~/features/micro/registry";
 import { useProjector } from "~/features/projector/projector";
@@ -34,8 +36,10 @@ function ZoneHeader({ zone }: { zone: Zone }) {
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{zone.name}</h1>
         <ZoneStatusText status={zone.status} className="text-sm" />
       </div>
-      <p className="mt-3 max-w-prose text-lg text-fg-muted">{zone.summary}</p>
-      <ConceptChips concepts={zone.concepts} className="mt-4" />
+      <p className="mt-3 max-w-prose text-lg text-fg-muted">
+        <TermText text={zone.summary} ids={["agent"]} />
+      </p>
+      <ConceptChips concepts={zone.concepts} className="mt-4" renderConcept={termChip} />
     </>
   );
 }
@@ -109,7 +113,11 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                     {level.kind === "incident" && <IncidentBadge />}
                   </div>
                   <p className="mt-1 text-fg-muted">{level.brief}</p>
-                  <ConceptChips concepts={level.concepts} className="mt-3" />
+                  <ConceptChips
+                    concepts={level.concepts}
+                    className="mt-3"
+                    renderConcept={termChip}
+                  />
                 </div>
                 <div className="col-span-2 mt-4 sm:col-span-1 sm:mt-0">
                   {level.status !== "open" ? (
@@ -132,9 +140,14 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
             ])}
           </ol>
           <SessionExport />
-          <ProjectorLink to={hubAt(data.zone)} className={buttonClass("secondary", "mt-10")}>
-            {BACK_LABEL}
-          </ProjectorLink>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <ProjectorLink to={hubAt(data.zone)} className={buttonClass("secondary")}>
+              {BACK_LABEL}
+            </ProjectorLink>
+            <ProjectorLink to={glossaryHref()} className={buttonClass("quiet")}>
+              Mở từ điển
+            </ProjectorLink>
+          </div>
         </Frame>
       );
 
