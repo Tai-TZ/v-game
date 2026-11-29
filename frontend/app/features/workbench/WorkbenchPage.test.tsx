@@ -77,7 +77,7 @@ describe("the recorded run on the page", () => {
       "fetch",
       vi.fn((url: string) =>
         Promise.resolve(
-          String(url).startsWith("/runs/")
+          url.startsWith("/runs/")
             ? new Response(recordedFile, { status: 200 })
             : new Response("", { status: 503 }),
         ),
@@ -174,6 +174,96 @@ describe("the recorded run on the page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xem lượt đã ghi" }));
     await waitFor(() => expect(screen.getByText(/Chưa xem được lượt đã ghi/)).toBeDefined());
     expect(window.localStorage.getItem(`vg.guess.v1.${L1}`)).not.toBeNull();
+  });
+});
+
+/**
+ * Plan v0.7 3.1: the phone's floating "Tới Mở ca" link covers text, and once the results are on
+ * screen it points the wrong way. It steps aside while they are in view, as it does for Mở ca.
+ */
+describe("the floating link to Mở ca", () => {
+  const L1 = "grounded-citation";
+  /** jsdom has no IntersectionObserver: this one reports only what a test tells it. */
+  const watchers: { callback: IntersectionObserverCallback; targets: Set<Element> }[] = [];
+  class FakeObserver {
+    readonly targets = new Set<Element>();
+    constructor(readonly callback: IntersectionObserverCallback) {
+      watchers.push(this);
+    }
+    observe = (el: Element) => void this.targets.add(el);
+    unobserve = (el: Element) => void this.targets.delete(el);
+    disconnect = () => this.targets.clear();
+    takeRecords = () => [];
+  }
+  /** Scrolls `el` into or out of view for everyone watching it. */
+  const see = (el: Element | null | undefined, isIntersecting: boolean) => {
+    if (!el) throw new Error("nothing to scroll to");
+    act(() => {
+      for (const w of watchers.filter((w) => w.targets.has(el)))
+        w.callback([{ target: el, isIntersecting } as IntersectionObserverEntry], w as never);
+    });
+  };
+  const link = () => document.querySelector("[data-jump-open]");
+
+  beforeEach(() => {
+    watchers.length = 0;
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url.startsWith("/runs/")
+            ? new Response(readText("public", "runs", `${L1}.json`), { status: 200 })
+            : new Response("", { status: 503 }),
+        ),
+      ),
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const open = () => {
+    const starter = starterBench(l1);
+    if (!starter) throw new Error("L1 starter is not drawable");
+    render(
+      <MemoryRouter>
+        <WorkbenchPage env={l1} starter={starter} back="/play/library" />
+      </MemoryRouter>,
+    );
+  };
+
+  it("still goes away once Mở ca itself is in view", () => {
+    open();
+    expect(link()).not.toBeNull();
+    see(document.getElementById("wb-aside"), true);
+    expect(link()).toBeNull();
+    see(document.getElementById("wb-aside"), false);
+    expect(link()).not.toBeNull();
+  });
+
+  it("goes away while the results are in view, and comes back when they are not", async () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Xem lượt đã ghi" }));
+    const heading = await screen.findByRole("heading", { level: 2, name: "Kết quả ca tối nay" });
+    const results = heading.closest("section");
+    expect(link()).not.toBeNull();
+    see(results, true);
+    expect(link()).toBeNull();
+    see(results, false);
+    expect(link()).not.toBeNull();
+  });
+
+  it("stays away while either Mở ca or the results are still in view", async () => {
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Xem lượt đã ghi" }));
+    const heading = await screen.findByRole("heading", { level: 2, name: "Kết quả ca tối nay" });
+    const results = heading.closest("section");
+    see(document.getElementById("wb-aside"), true);
+    see(results, true);
+    see(results, false);
+    expect(link()).toBeNull();
+    see(document.getElementById("wb-aside"), false);
+    expect(link()).not.toBeNull();
   });
 });
 

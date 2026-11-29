@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { graphFromBench, setAttached, setParam, starterBench, type Bench, type Env } from "./bench";
 import { BenchSection, StateChip, type BenchRunView, type SlotGold } from "./BenchView";
-import type { BenchRun, StepView } from "./run";
+import type { BenchRun, CaseView, StepView } from "./run";
 import type { BlockType, Fact } from "./schema";
 
 type BlockTypeOrNull = BlockType | null;
@@ -322,16 +322,18 @@ describe("the answer on the bench's llm panel", () => {
     const start = starterBench(l3);
     if (!start) throw new Error("L3 starter is not drawable");
     const view = recordedView(null, "lib-l3-v03");
-    const said = {
+    const said: CaseView = {
       ...view.followed,
       steps: Object.fromEntries(
         Object.entries(view.followed.steps).map(([node, step]) => [
           node,
           {
             ...step,
-            facts: step.facts?.map((fact) =>
-              fact.kind === "llm" ? { ...fact, answer: "Xem **Điều 3** nhé." } : fact,
-            ),
+            ...(step.facts && {
+              facts: step.facts.map((fact) =>
+                fact.kind === "llm" ? { ...fact, answer: "Xem **Điều 3** nhé." } : fact,
+              ),
+            }),
           },
         ]),
       ),

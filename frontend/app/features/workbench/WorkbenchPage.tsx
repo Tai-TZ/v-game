@@ -997,7 +997,7 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
             onFollow={follow}
           />
         </aside>
-        {!projector && !active && <JumpToOpen />}
+        {!projector && !active && <JumpToOpen results={run?.score && !masked ? run.runId : null} />}
       </div>
       {awaitingReveal && (
         <RevealGate onReveal={() => setRevealed({ runId: awaitingReveal, body })} />
@@ -1054,18 +1054,36 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
 /**
  * Plan v0.7 3.1, phones: below lg the aside comes after the whole bench, and Mở ca sat about
  * 3.000 px down. A link pinned to the foot of the screen takes the hand there and gets out of
- * the way once the aside is in view. It moves focus to the button; it never runs a shift
- * itself, so the quota's own label and checks stay the only way in.
+ * the way once the aside is in view, and while the results are: pinned over them it covers text,
+ * and the way to Mở ca is not what the reader is after. It moves focus to the button; it never
+ * runs a shift itself, so the quota's own label and checks stay the only way in.
+ *
+ * `results`: the id of the run whose results are drawn, so the watch follows them in and out.
  */
-function JumpToOpen() {
+function JumpToOpen({ results }: { results: string | null }) {
   const [inView, setInView] = useState(false);
   useEffect(() => {
-    const aside = document.getElementById("wb-aside");
-    if (!aside || typeof IntersectionObserver === "undefined") return;
-    const watch = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting ?? false));
-    watch.observe(aside);
-    return () => watch.disconnect();
-  }, []);
+    const found: (Element | null)[] = [
+      document.getElementById("wb-aside"),
+      results === null ? null : (document.getElementById("wb-results")?.closest("section") ?? null),
+    ];
+    const watched = found.filter((el) => el !== null);
+    if (watched.length === 0 || typeof IntersectionObserver === "undefined") return;
+    // The entries only name what changed, so what is in view is kept between callbacks.
+    const seen = new Set<Element>();
+    const watch = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) seen.add(entry.target);
+        else seen.delete(entry.target);
+      }
+      setInView(seen.size > 0);
+    });
+    for (const el of watched) watch.observe(el);
+    return () => {
+      watch.disconnect();
+      setInView(false);
+    };
+  }, [results]);
   if (inView) return null;
   return (
     <a

@@ -609,9 +609,9 @@ describe("a recorded run says so on the results (N4)", () => {
       "Đây là lượt ghi sẵn của cấu hình khởi đầu, chưa phải lượt của bạn. Nó trượt có chủ ý để bạn tìm ra lỗi.",
     );
     expect(band?.firstElementChild).toBe(notice);
-    expect(notice?.compareDocumentPosition(band?.querySelector("[data-star]") ?? band!)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    const star = band?.querySelector("[data-star]");
+    if (!notice || !star) throw new Error("the band has no notice or no star");
+    expect(notice.compareDocumentPosition(star)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it("keeps the stars and the verdict stamps as the run graded them", () => {
