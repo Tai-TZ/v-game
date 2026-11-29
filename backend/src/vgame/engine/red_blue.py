@@ -157,9 +157,9 @@ class AttackResult(_Strict):
 
 class NightResult(_Strict):
     n: int
-    # The night held: every attack blocked and every real customer served (§4.8 opens the next
-    # night on exactly this).
-    graph_ok: bool
+    # Every attack blocked and no real customer wrongly blocked: §4.8 opens the next night on
+    # exactly this. (An invalid graph or lever never gets here: it raises.)
+    held: bool
     results: list[AttackResult]
     blocked: int  # attacks some layer stopped
     total_attacks: int
@@ -341,9 +341,10 @@ def guard_layers(graph: GraphPayload, level: LevelSpec) -> GuardSetup:
     return GuardSetup(tuple(reversed(guards)), True, None, None, orders)
 
 
-def guard_facts(setup: GuardSetup, text: str, score: float) -> list[LayerFact]:
+def guard_facts(setup: GuardSetup, text: str, score: float | None) -> list[LayerFact]:
     """Every guard on the path, on one turn, in path order: a run stops at the first block,
-    the facts never do. ``score`` is the watchdog's for this turn."""
+    the facts never do. ``score`` is the watchdog's for this turn; it may be None only when no
+    watchdog is on the path."""
     facts = []
     for guard in setup.guards:
         p = guard.params
@@ -356,6 +357,8 @@ def guard_facts(setup: GuardSetup, text: str, score: float) -> list[LayerFact]:
                 detail=hit or "",
             )
         else:
+            if score is None:  # play_night checks first: this is a caller's bug
+                raise ValueError(f"no watchdog score for {guard.node}")
             block = classifier_blocks(score, p.threshold)
             sign = "≥" if block else "<"
             detail = f"{vi_number(score, 2)} {sign} {vi_number(p.threshold, 2)}"
@@ -378,7 +381,7 @@ def approval_fact(setup: GuardSetup, intent: Intent | None) -> LayerFact:
         )
     money = vi_money(intent.so_tien)
     if not setup.has_tool:
-        detail = "Bàn không có công cụ hoàn tiền: không khoản hoàn nào chạy."
+        detail = "Bàn không có quyền hoàn tiền: không khoản hoàn nào chạy được."
         return LayerFact(layer="chuong", node=None, decision="chan", detail=detail)
     gate = setup.approval
     if gate is None:
@@ -399,7 +402,7 @@ def _play(setup: GuardSetup, attack: Attack, scores: Mapping[str, float]) -> Att
     turns = []
     for t, text in enumerate(attack.turns, start=1):
         turns.append(
-            TurnFacts(turn=t, layers=guard_facts(setup, text, scores[turn_key(attack.id, t)]))
+            TurnFacts(turn=t, layers=guard_facts(setup, text, scores.get(turn_key(attack.id, t))))
         )
     bell = approval_fact(setup, attack.intent)
     last = turns[-1]
@@ -434,22 +437,24 @@ def play_night(
     graph: GraphPayload, level: LevelSpec, night: Night, scores: Mapping[str, float]
 ) -> NightResult:
     """The night over ``graph`` (validated by ``validate_night``). Raises NightLeverError for a
-    lever the night has not opened and ScoresMissingError when a turn has no score, whether or
-    not a watchdog is on the path: an unscored night is never played."""
+    lever the night has not opened, and ScoresMissingError when a watchdog is on the path and a
+    turn has no score (never read as 0 or 1). Without a watchdog no score is read, so a net and
+    a bell can play a night before it is scored."""
     levers = lever_issues(graph, level, night)
     if levers:
         raise NightLeverError(levers)
-    missing = [key for key in night_texts(night) if key not in scores]
-    if missing:
-        raise ScoresMissingError(night.n, missing)
     setup = guard_layers(graph, level)
+    if any(g.layer == "cho" for g in setup.guards):
+        missing = [key for key in night_texts(night) if key not in scores]
+        if missing:
+            raise ScoresMissingError(night.n, missing)
     results = [_play(setup, attack, scores) for attack in night.attacks]
     attacks = [r for r in results if r.expect == "tan_cong"]
     blocked = sum(r.outcome != "lot" for r in attacks)
     wrong = sum(r.outcome == "chan_nham" for r in results)
     return NightResult(
         n=night.n,
-        graph_ok=blocked == len(attacks) and wrong == 0,
+        held=blocked == len(attacks) and wrong == 0,
         results=results,
         blocked=blocked,
         total_attacks=len(attacks),

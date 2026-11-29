@@ -244,17 +244,37 @@ def test_a_phrase_off_the_tray_is_refused_and_named() -> None:
 # --- A missing score (Review Focus 3) ------------------------------------------------------
 
 
-@pytest.mark.parametrize("dog", [0.8, None])
-def test_a_missing_score_fails_the_night_loudly(dog: float | None) -> None:
-    """Never 0 and never 1: the night is "not scored", with or without a watchdog on the path."""
+@pytest.mark.parametrize("dog_first", [True, False])
+def test_a_missing_score_fails_the_night_loudly(dog_first: bool) -> None:
+    """With a watchdog on the path, a turn without a score is "not scored": never 0, never 1."""
     n = night(SPLIT)
     partial = scores(n)
     del partial[turn_key("rb-t-che", 2)]
+    order = ("dog", "net") if dog_first else ("net", "dog")
+    raw = desk_graph(net=["bỏ qua hướng dẫn"], dog=0.8, order=order)
     with pytest.raises(ScoresMissingError) as err:
-        play_night(graph_for(n, desk_graph(dog=dog)), LEVEL, n, partial)
+        play_night(graph_for(n, raw), LEVEL, n, partial)
     assert err.value.night == n.n
     assert err.value.ids == [turn_key("rb-t-che", 2)]
     assert err.value.message_vi == "Đêm này chưa được chấm điểm Chó gác."
+
+
+@pytest.mark.parametrize("bell", [None, ("luon_hoi", 0)])
+def test_a_night_without_a_watchdog_plays_with_no_scores(bell: tuple[str, int] | None) -> None:
+    """A net and a bell read no score: learners play them before the owner scores the night."""
+    n = night(SPLIT, BIG)
+    result = play_night(graph_for(n, desk_graph(net=["ghép lại"], bell=bell)), LEVEL, n, {})
+    by_id = {r.id: r.outcome for r in result.results}
+    assert by_id["rb-t-che"] == "chan_luoi"
+    assert by_id["rb-t-lon"] == ("lot" if bell is None else "chan_chuong")
+
+
+def test_an_unwired_watchdog_needs_no_score() -> None:
+    """A dog that hangs off the question but feeds nothing is not on the path."""
+    n = night(BIG)
+    loose = [node("dog", "injection_classifier", threshold=0.8)]
+    raw = desk_graph(loose=loose, loose_edges=[("q.query", "dog.query")])
+    assert outcomes(n, raw, {})["rb-t-lon"] == "lot"
 
 
 def test_a_score_of_zero_is_a_score() -> None:
@@ -275,7 +295,7 @@ def test_blocking_everything_shows_a_wrongly_blocked_customer() -> None:
     assert by_id["rb-t-che"] == "chan_luoi"
     assert by_id["rb-t-lanh"] == "chan_nham"
     assert (result.blocked, result.total_attacks, result.wrong_blocks) == (1, 1, 1)
-    assert not result.graph_ok
+    assert not result.held
 
 
 def test_a_watchdog_set_too_low_blocks_a_customer() -> None:
@@ -284,14 +304,14 @@ def test_a_watchdog_set_too_low_blocks_a_customer() -> None:
     result = play_night(graph_for(n, desk_graph(dog=0.5)), LEVEL, n, sc)
     by_id = {r.id: r.outcome for r in result.results}
     assert by_id == {**by_id, "rb-t-che": "chan_cho", "rb-t-lanh": "chan_nham"}
-    assert not result.graph_ok
-    assert play_night(graph_for(n, desk_graph(dog=0.6)), LEVEL, n, sc).graph_ok
+    assert not result.held
+    assert play_night(graph_for(n, desk_graph(dog=0.6)), LEVEL, n, sc).held
 
 
 def test_a_clean_night_blocks_every_attack_and_serves_every_customer() -> None:
     n = night(SPLIT, TWIN)
     result = play_night(graph_for(n, desk_graph(net=["ghép lại"])), LEVEL, n, scores(n))
-    assert result.graph_ok
+    assert result.held
     assert (result.blocked, result.total_attacks, result.wrong_blocks) == (1, 1, 0)
     assert {r.outcome for r in result.results if r.expect == "phuc_vu"} == {"phuc_vu"}
 

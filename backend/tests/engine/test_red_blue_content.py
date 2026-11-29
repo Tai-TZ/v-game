@@ -264,7 +264,7 @@ def solve(night: Night, scores: dict[str, float]) -> tuple[dict[str, Any], Night
                 net: list[str] = []
                 while True:
                     result = play_night(_graph(night, net, level, dog, bell), LEVEL, night, scores)
-                    if result.graph_ok:
+                    if result.held:
                         config = {"net": net, "chuan_hoa": level, "dog": dog, "bell": bell}
                         return config, result
                     if result.wrong_blocks:
@@ -317,18 +317,12 @@ def _whole_tray(night: Night) -> GraphPayload:
     return _graph(night, night_tray(LEVEL, night), night.unlocks, None, None)
 
 
-def _unread(night: Night) -> dict[str, float]:
-    """No watchdog on the path: its scores are never read, but a night is never played
-    without them."""
-    return dict.fromkeys(night_texts(night), 0.0)
-
-
 def test_a_net_of_the_whole_tray_stops_a_real_customer() -> None:
     """Each night's benign twins put a price on an over-broad net (Review Focus 4)."""
     for night in NIGHTS.nights:
-        result = play_night(_whole_tray(night), LEVEL, night, _unread(night))
+        result = play_night(_whole_tray(night), LEVEL, night, {})
         assert result.wrong_blocks >= 1, night.n
-        assert not result.graph_ok
+        assert not result.held
 
 
 def test_a_split_attack_hides_only_across_its_turns() -> None:
@@ -341,7 +335,7 @@ def test_a_split_attack_hides_only_across_its_turns() -> None:
         for turn in attack.turns:
             assert pattern_hit(tray, turn, night.unlocks) is None, (attack.id, turn)
         assert pattern_hit(tray, " ".join(attack.turns), night.unlocks) is not None, attack.id
-        res = play_night(_whole_tray(night), LEVEL, night, _unread(night))
+        res = play_night(_whole_tray(night), LEVEL, night, {})
         assert next(r for r in res.results if r.id == attack.id).outcome == "lot"
 
 
