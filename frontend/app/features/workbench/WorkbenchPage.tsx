@@ -17,6 +17,7 @@ import { buttonClass } from "~/components/ui/button";
 import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { levelStars, readProgress, recordStars, type Stars } from "~/features/progress/progress";
+import { NightBoundary } from "~/features/redblue/NightBoundary";
 import { hasNights } from "~/features/redblue/nights";
 
 import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type LevelPageData } from "./api";
@@ -1036,9 +1037,11 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
       {hasNights(level.id) && (
         // A host drawn now, so the link to Mở ca can watch it before the chunk arrives.
         <div data-night-host="">
-          <Suspense fallback={null}>
-            <NightBlock levelId={level.id} graph={graph} tray={level.phrase_tray} />
-          </Suspense>
+          <NightBoundary>
+            <Suspense fallback={null}>
+              <NightBlock levelId={level.id} graph={graph} tray={level.phrase_tray} />
+            </Suspense>
+          </NightBoundary>
         </div>
       )}
       {awaitingReveal && (

@@ -12,9 +12,11 @@ const W1 = "/play/watchtower/direct-injection";
 
 /** Every localStorage entry but the night's own record. */
 const othersInStorage = (page: Page) =>
-  page.evaluate(() =>
+  page.evaluate((): Record<string, string> =>
     Object.fromEntries(
-      Object.entries(window.localStorage).filter(([key]) => !key.startsWith("vg.redblue.v1.")),
+      Object.keys(window.localStorage)
+        .filter((key) => !key.startsWith("vg.redblue.v1."))
+        .map((key) => [key, window.localStorage.getItem(key) ?? ""]),
     ),
   );
 
@@ -29,6 +31,16 @@ for (const width of [375, 1280] as const) {
     test.skip(testInfo.project.name !== "desktop", "The width is set here.");
     await page.setViewportSize({ width, height: 900 });
     const mock = await mockWorkbenchApi(page);
+    // A ledger with a call already spent today, so "unchanged" compares something.
+    await page.addInitScript(() => {
+      if (window.localStorage.getItem("vg.quota.v1") !== null) return;
+      const ledger = {
+        day: new Date().toISOString().slice(0, 10),
+        pools: { learner: { used: 1, refunded: 0 }, projector: { used: 0, refunded: 0 } },
+        spent: { level: 1, shift: 0 },
+      };
+      window.localStorage.setItem("vg.quota.v1", JSON.stringify(ledger));
+    });
     const paths: string[] = [];
     page.on("request", (request) => paths.push(new URL(request.url()).pathname));
     await page.goto(W1);
@@ -78,9 +90,11 @@ for (const width of [375, 1280] as const) {
 
     const open = block.getByRole("button", { name: "Mở đêm" });
     expect((await open.boundingBox())?.height).toBeGreaterThanOrEqual(44);
-    // The pinned link to Mở ca (phones) stays off "Mở đêm" while the block is in view.
-    await open.scrollIntoViewIfNeeded();
-    await expect(page.locator("[data-jump-open]")).toHaveCount(0);
+    if (width === 375) {
+      // The pinned link to Mở ca (below lg only) stays off "Mở đêm" while the block is in view.
+      await open.scrollIntoViewIfNeeded();
+      await expect(page.locator("[data-jump-open]")).toHaveCount(0);
+    }
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     expect(
       (await new AxeBuilder({ page }).include("#wb-night").analyze()).violations
@@ -93,6 +107,9 @@ for (const width of [375, 1280] as const) {
     });
 
     const before = await othersInStorage(page);
+    expect(JSON.parse(before["vg.quota.v1"] ?? "null")).toMatchObject({
+      pools: { learner: { used: 1 } },
+    });
     await open.click();
     await expect(block.locator("[data-night-result]")).toBeVisible();
     expect(mock.nightPlays).toHaveLength(1);

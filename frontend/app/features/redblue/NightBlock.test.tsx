@@ -7,7 +7,8 @@ import type { Graph } from "~/features/workbench/schema";
 import { testEnv } from "~/features/workbench/test-fixtures";
 
 import { NIGHT_VI } from "./copy";
-import NightBlock, { DEADLINE_MS, WAKING_AFTER_MS } from "./NightBlock";
+import { REQUEST_TIMEOUT_MS } from "./api";
+import NightBlock, { WAKING_AFTER_MS } from "./NightBlock";
 import type { NightPlaybackProps } from "./NightPlayback";
 import { redBlueKey } from "./storage";
 import { BRIEF_JSON, RESULT_JSON, jsonResponse } from "./test-fixtures";
@@ -99,9 +100,12 @@ function mount(entry = "/play/watchtower/direct-injection", graph = GRAPH) {
 
 const loaded = () => screen.findByRole("heading", { level: 3, name: /^Đêm \d · / });
 const nightRadio = (n: number) =>
-  within(screen.getByRole("radiogroup", { name: NIGHT_VI.picker })).getByRole("radio", {
-    name: NIGHT_VI.night(n),
-  });
+  within(screen.getByRole("radiogroup", { name: NIGHT_VI.picker })).getByRole<HTMLInputElement>(
+    "radio",
+    {
+      name: NIGHT_VI.night(n),
+    },
+  );
 
 const held = {
   levers: { chuan_hoa: "co_ban", extra: [] },
@@ -143,9 +147,9 @@ describe("the night block", () => {
     stubApi();
     mount();
     await loaded();
-    expect((nightRadio(1) as HTMLInputElement).disabled).toBe(false);
-    expect((nightRadio(2) as HTMLInputElement).disabled).toBe(true);
-    expect((nightRadio(3) as HTMLInputElement).disabled).toBe(true);
+    expect(nightRadio(1).disabled).toBe(false);
+    expect(nightRadio(2).disabled).toBe(true);
+    expect(nightRadio(3).disabled).toBe(true);
     expect(screen.getByText(NIGHT_VI.locked)).toBeTruthy();
   });
 
@@ -155,13 +159,29 @@ describe("the night block", () => {
     mount();
     expect((await loaded()).textContent).toBe("Đêm 2 · Đêm thứ 2");
     expect(calls[0]?.url.searchParams.get("night")).toBe("2");
-    expect((nightRadio(2) as HTMLInputElement).checked).toBe(true);
-    expect((nightRadio(3) as HTMLInputElement).disabled).toBe(true);
+    expect(nightRadio(2).checked).toBe(true);
+    expect(nightRadio(3).disabled).toBe(true);
     fireEvent.click(nightRadio(1));
     await screen.findByRole("heading", { level: 3, name: /^Đêm 1 · / });
   });
 
-  it("goes back to night 1 when the record opens a night the content no longer has", async () => {
+  it("starts a learner who held every night on the last one, not past it or back at 1", async () => {
+    const all = {
+      ...held,
+      nights: { ...held.nights, "2": held.nights["1"], "3": held.nights["1"] },
+    };
+    window.localStorage.setItem(KEY, JSON.stringify(all));
+    const calls = stubApi({
+      get: (n) =>
+        Promise.resolve(n <= 3 ? jsonResponse(200, brief(n)) : jsonResponse(404, { detail: "x" })),
+    });
+    mount();
+    expect((await loaded()).textContent).toBe("Đêm 3 · Đêm thứ 3");
+    expect(calls.map((call) => call.url.searchParams.get("night"))).toEqual(["4", "3"]);
+    expect(nightRadio(3).checked).toBe(true);
+  });
+
+  it("steps back when the record opens a night the content no longer has", async () => {
     window.localStorage.setItem(KEY, JSON.stringify(held));
     stubApi({
       get: (n) =>
@@ -313,7 +333,7 @@ describe("the night block", () => {
     expect((await loaded()).textContent).toBe("Đêm 1 · Đêm thứ 1");
   });
 
-  it("says the server is waking, then gives up at the deadline with a retry", async () => {
+  it("says the server is waking, then offers a retry once the request times out", async () => {
     vi.useFakeTimers();
     // Never answers, but honours the abort the way fetch does.
     stubApi({
@@ -328,11 +348,74 @@ describe("the night block", () => {
     expect(screen.getByRole("status").textContent).toContain(NIGHT_VI.loading);
     await act(() => vi.advanceTimersByTimeAsync(WAKING_AFTER_MS));
     expect(screen.getByRole("status").textContent).toContain(NIGHT_VI.wakingNote);
-    await act(() => vi.advanceTimersByTimeAsync(DEADLINE_MS - WAKING_AFTER_MS));
+    await act(() => vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - WAKING_AFTER_MS));
     const alert = screen.getByRole("alert");
     expect(alert.getAttribute("data-night-error")).toBe("network");
     expect(within(alert).getByRole("button", { name: NIGHT_VI.retry })).toBeTruthy();
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("hands over the guess as it stood at Mở đêm, and locks it while that result is shown", async () => {
+    stubApi();
+    mount();
+    await loaded();
+    const boxes = () => within($("[data-night-guess]")).getAllByRole<HTMLInputElement>("checkbox");
+    fireEvent.click(boxes()[0] ?? document.body);
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    expect(handed.props?.guess).toEqual(["rb-d1-khong-dau"]);
+    expect(boxes().every((one) => one.matches(":disabled"))).toBe(true);
+    expect(screen.getByText(NIGHT_VI.guessLocked)).toBeTruthy();
+    expect(document.querySelector("[data-night-stale]")).toBeNull();
+
+    // The setup changes: the result says it is the previous one's, and the guess opens again,
+    // but the result keeps the guess it was played with.
+    fireEvent.change(screen.getByLabelText(NIGHT_VI.chuanHoa), {
+      target: { value: "bo_ky_tu_an" },
+    });
+    expect($("[data-night-stale]").textContent).toBe(NIGHT_VI.stale);
+    expect(boxes().every((one) => !one.matches(":disabled"))).toBe(true);
+    fireEvent.click(boxes()[1] ?? document.body);
+    expect(boxes()[1]?.checked).toBe(true);
+    expect(handed.props?.guess).toEqual(["rb-d1-khong-dau"]);
+
+    // Played again: the new guess goes with the new result.
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(handed.props?.guess).toEqual(["rb-d1-khong-dau", "rb-d1-da-hua"]));
+    expect(document.querySelector("[data-night-stale]")).toBeNull();
+  });
+
+  it("marks a result stale when the bench changes under it", async () => {
+    stubApi();
+    const { rerender } = mount();
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    const edited: Graph = {
+      ...GRAPH,
+      nodes: [INPUT, { id: "net", type: "pattern_guard", params: { phrases: ["bỏ qua"] } }],
+    };
+    rerender(
+      <MemoryRouter initialEntries={["/play/watchtower/direct-injection"]}>
+        <NightBlock levelId={LEVEL} graph={edited} tray={TRAY} />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector("[data-night-stale]")).not.toBeNull();
+  });
+
+  it("drops the cap refusal once a lever changes", async () => {
+    stubApi();
+    const full = Array.from({ length: 30 }, (_, i) => `cụm ${i}`);
+    mount(undefined, {
+      ...GRAPH,
+      nodes: [INPUT, { id: "net", type: "pattern_guard", params: { phrases: full } }],
+    });
+    await loaded();
+    fireEvent.click($("[data-extra='đồng ý rồi']"));
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    expect(document.querySelector("[data-night-refused]")).not.toBeNull();
+    fireEvent.click($("[data-extra='đồng ý rồi']"));
+    expect(document.querySelector("[data-night-refused]")).toBeNull();
   });
 
   it("on the projector: every night open, plain levers, and nothing written", async () => {
@@ -341,11 +424,12 @@ describe("the night block", () => {
       JSON.stringify({ ...held, levers: { chuan_hoa: "bo_ky_tu_an", extra: ["đồng ý rồi"] } }),
     );
     const before = JSON.stringify(window.localStorage);
+    const reads = vi.spyOn(Storage.prototype, "getItem");
     stubApi();
     mount("/play/watchtower/direct-injection?chieu=1");
     // Night 1, not the record's night 2: the record is the pairs', not the room's.
     expect((await loaded()).textContent).toBe("Đêm 1 · Đêm thứ 1");
-    expect((nightRadio(3) as HTMLInputElement).disabled).toBe(false);
+    expect(nightRadio(3).disabled).toBe(false);
     expect(screen.queryByText(NIGHT_VI.locked)).toBeNull();
     const select = screen.getByLabelText<HTMLSelectElement>(NIGHT_VI.chuanHoa);
     expect(select.value).toBe("co_ban");
@@ -356,6 +440,8 @@ describe("the night block", () => {
     fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
     await waitFor(() => expect(handed.props?.projector).toBe(true));
     expect(JSON.stringify(window.localStorage)).toBe(before);
+    // Not even read: the record is the pairs', not the room's.
+    expect(reads.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
   });
 
   it("answers axe's structural rules", async () => {

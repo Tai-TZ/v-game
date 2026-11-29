@@ -14,45 +14,17 @@ import { NightPlayback } from "./NightPlayback";
 import { readRedBlue, saveLevers, unlockedUpTo, type RedBlueState } from "./storage";
 import type { AttackBrief, ChuanHoa, NightBrief, NightLevers } from "./types";
 
-/** After this long the request is still out: the server is probably asleep (Render, ~30 s). */
+/** After this long the request is still out: the server is probably asleep (Render, ~30 s).
+ * The request's own timeout (api.ts, `REQUEST_TIMEOUT_MS`) decides when to give up. */
 export const WAKING_AFTER_MS = 3_000;
-/** A request that has not answered by now is given up on, so nothing spins for ever. */
-export const DEADLINE_MS = 60_000;
 /** The furthest night a record can open before the brief says how many there are. */
 const NIGHT_MAX = 99;
 
 const FRESH: NightLevers = { chuan_hoa: "co_ban", extra: [] };
-const NETWORK = { ok: false, kind: "network" } as const;
+/** The projector's record: none (R1, R3). */
+const NO_RECORD: RedBlueState = { levers: FRESH, nights: {} };
 
-/**
- * Runs `start` with an abort signal that also fires at `DEADLINE_MS`. A deadline answers as a
- * network failure; an abort from the caller (the page left, the night changed) answers nothing.
- */
-async function withDeadline<T>(
-  start: (signal: AbortSignal) => Promise<T>,
-  signal: AbortSignal,
-  timedOut: T,
-): Promise<T | null> {
-  const own = new AbortController();
-  // The reason a deadline aborts with: a real fetch rejects with it, and api.ts reads anything
-  // but an AbortError as a network failure; a fetch that rejects with AbortError anyway is
-  // told apart by the signal's reason.
-  const late = new DOMException("Hết thời gian chờ.", "TimeoutError");
-  const deadline = setTimeout(() => own.abort(late), DEADLINE_MS);
-  const stop = () => own.abort();
-  signal.addEventListener("abort", stop);
-  try {
-    return await start(own.signal);
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      return own.signal.reason === late ? timedOut : null;
-    }
-    throw error;
-  } finally {
-    clearTimeout(deadline);
-    signal.removeEventListener("abort", stop);
-  }
-}
+const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
 
 /** The "đề mở" of night `night`, fetched again on `attempt`; null while it is out. */
 function useBrief(level: string, night: number, attempt: number) {
@@ -62,10 +34,14 @@ function useBrief(level: string, night: number, attempt: number) {
   useEffect(() => {
     const leave = new AbortController();
     const slow = setTimeout(() => setSlowKey(key), WAKING_AFTER_MS);
-    void withDeadline((signal) => fetchNight(level, night, signal), leave.signal, NETWORK)
-      .then((brief) => {
-        if (brief) setAnswer({ key, brief });
-      })
+    fetchNight(level, night, leave.signal)
+      .then(
+        (brief) => setAnswer({ key, brief }),
+        // Only the page leaving or the night changing aborts: nobody wants that answer.
+        (error: unknown) => {
+          if (!isAbort(error)) throw error;
+        },
+      )
       .finally(() => clearTimeout(slow));
     return () => {
       clearTimeout(slow);
@@ -98,7 +74,11 @@ export default function NightBlock({
 }) {
   const id = useId();
   const projector = useProjector().on;
-  const [record, setRecord] = useState<RedBlueState>(() => readRedBlue(levelId));
+  const [record, setRecord] = useState<RedBlueState>(() =>
+    projector ? NO_RECORD : readRedBlue(levelId),
+  );
+  // Before the brief says how many nights there are, the record's highest open night; a learner
+  // who held them all asks for one past the end, and steps back on its 404 (below).
   const [night, setNight] = useState(() => (projector ? 1 : unlockedUpTo(record, NIGHT_MAX)));
   const [attempt, setAttempt] = useState(0);
   const { brief: answer, slow } = useBrief(levelId, night, attempt);
@@ -106,20 +86,25 @@ export default function NightBlock({
   // Kept across a change of night, so the picker stays put while the next brief loads.
   const [nightCount, setNightCount] = useState<number | null>(null);
   if (brief && brief.night_count !== nightCount) setNightCount(brief.night_count);
-  // A record that opens a night the content no longer has: back to the first.
-  if (answer && !answer.ok && answer.kind === "missing" && night > 1) setNight(1);
+  // A night the content does not have (every night held, or the content shrank): one back, until
+  // one answers, so the learner lands on the highest open night that exists. The picker never
+  // offers one past the count, so nothing else can ask beyond it.
+  if (answer && !answer.ok && answer.kind === "missing" && night > 1) setNight(night - 1);
 
-  const [kept, setKept] = useState<NightLevers>(() => (projector ? FRESH : record.levers));
+  const [kept, setKept] = useState<NightLevers>(record.levers);
   const [guess, setGuess] = useState<{ night: number; ids: readonly string[] }>({
     night,
     ids: [],
   });
   const guessed = guess.night === night ? guess.ids : [];
+  // `setup` is the levered graph a play went out with (or was refused on): a result or a refusal
+  // is about that setup, and says so once the bench or the levers have moved on. `guess` is the
+  // guess as it stood when "Mở đêm" was pressed.
   const [play, setPlay] = useState<
     | { state: "idle" }
-    | { state: "playing" }
-    | { state: "done"; result: PlayResult }
-    | { state: "refused"; message: string }
+    | { state: "playing"; setup: string; guess: readonly string[] }
+    | { state: "done"; setup: string; guess: readonly string[]; result: PlayResult }
+    | { state: "refused"; setup: string; message: string }
   >({ state: "idle" });
   const playing = useRef<AbortController | null>(null);
   useEffect(() => () => playing.current?.abort(), []);
@@ -127,6 +112,7 @@ export default function NightBlock({
   const open = nightCount === null ? 1 : projector ? nightCount : unlockedUpTo(record, nightCount);
   const levers = brief ? effectiveLevers(kept, brief.allowed, tray) : FRESH;
   const netSize = benchNetSize(graph);
+  const setup = JSON.stringify({ graph, levers });
 
   // Changes go into the kept levers, not the night's view of them: a phrase only a later night
   // offers stays picked for when the learner gets there.
@@ -152,25 +138,30 @@ export default function NightBlock({
   const start = (shown: NightBrief) => {
     const levered = withNightLevers(graph, levers);
     if (!levered.ok) {
-      setPlay({ state: "refused", message: levered.message });
+      setPlay({ state: "refused", setup, message: levered.message });
       return;
     }
     playing.current?.abort();
     const leave = new AbortController();
     playing.current = leave;
-    setPlay({ state: "playing" });
-    void withDeadline(
-      (signal) => playNight(levelId, shown.n, levered.graph, signal),
-      leave.signal,
-      NETWORK,
-    ).then((result) => {
-      if (result) setPlay({ state: "done", result });
-    });
+    const snapshot = { setup, guess: guessed };
+    setPlay({ state: "playing", ...snapshot });
+    playNight(levelId, shown.n, levered.graph, leave.signal).then(
+      (result) => setPlay({ state: "done", ...snapshot, result }),
+      (error: unknown) => {
+        if (!isAbort(error)) throw error;
+      },
+    );
   };
 
-  const onRecorded = useCallback(() => setRecord(readRedBlue(levelId)), [levelId]);
+  const onRecorded = useCallback(() => {
+    if (!projector) setRecord(readRedBlue(levelId));
+  }, [levelId, projector]);
   // Picking another night drops the play (`pick`), so whatever is held is this night's.
   const current = play.state === "idle" ? null : play;
+  // A result of the setup on screen: the guess it graded stays as it was, locked.
+  const stale = current !== null && current.setup !== setup;
+  const locked = current?.state === "playing" || (current?.state === "done" && !stale);
 
   return (
     <section
@@ -278,14 +269,16 @@ export default function NightBlock({
                 onChuanHoa={onChuanHoa}
                 onExtra={onExtra}
               />
-              <fieldset data-night-guess="">
+              <fieldset data-night-guess="" disabled={locked}>
                 <legend className="text-lg font-bold">{NIGHT_VI.guess}</legend>
-                <p className="mt-1 text-xs text-fg-muted">{NIGHT_VI.guessNote}</p>
+                <p className="mt-1 text-xs text-fg-muted">
+                  {locked ? NIGHT_VI.guessLocked : NIGHT_VI.guessNote}
+                </p>
                 <ul className="mt-3 space-y-1">
                   {brief.attacks.map((attack, index) => (
                     <li key={attack.id}>
                       {guessable(attack) ? (
-                        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+                        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm has-disabled:cursor-not-allowed">
                           <input
                             type="checkbox"
                             className="size-4 accent-brand"
@@ -328,7 +321,7 @@ export default function NightBlock({
                   {current?.state === "playing" ? NIGHT_VI.opening : NIGHT_VI.open}
                 </button>
                 <p className="mt-2 text-xs text-fg-muted">{NIGHT_VI.openNote}</p>
-                {current?.state === "refused" && (
+                {current?.state === "refused" && !stale && (
                   <p role="alert" className="mt-2 text-sm text-danger" data-night-refused="">
                     {current.message}
                   </p>
@@ -339,11 +332,19 @@ export default function NightBlock({
         )
       )}
 
+      {current?.state === "done" && stale && (
+        <p
+          className="mt-6 rounded-md border border-line bg-warning-tint p-3 text-sm"
+          data-night-stale=""
+        >
+          {NIGHT_VI.stale}
+        </p>
+      )}
       {current?.state === "done" && (
         <NightPlayback
           levelId={levelId}
           result={current.result}
-          guess={guessed}
+          guess={current.guess}
           projector={projector}
           onRecorded={onRecorded}
         />
