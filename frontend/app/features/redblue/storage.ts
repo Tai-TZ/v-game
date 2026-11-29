@@ -1,0 +1,117 @@
+import * as v from "valibot";
+
+import { NightLeversSchema, type NightLevers, type NightScore } from "./types";
+
+/**
+ * What a learner has done on a level's nights, in this browser only: `vg.redblue.v1.<level>`,
+ * `{ levers: { chuan_hoa, extra }, nights: { [n]: { held, best: { blocked, total, wrong }, at } } }`.
+ * A new shape gets a new version in the key. It is separate from the W1 bench, slip, stars and
+ * history, which a night never touches.
+ *
+ * Every access is guarded: blocked or unreadable storage reads as an empty record, and saving is
+ * best effort (it says whether it wrote). Every read is fresh, so a night held in another tab is
+ * seen by a page opened before it. Projector mode never writes (R1): the teacher's screen is the
+ * room's.
+ */
+const LEVEL = /^[a-z][a-z0-9-]{1,31}$/;
+const NIGHT_MAX = 99;
+
+export const redBlueKey = (level: string) => `vg.redblue.v1.${level}`;
+
+const Count = v.pipe(v.number(), v.integer(), v.minValue(0));
+const NightRecordSchema = v.pipe(
+  v.object({
+    held: v.boolean(),
+    best: v.object({ blocked: Count, total: Count, wrong: Count }),
+    /** ISO time of the latest play that was saved. */
+    at: v.string(),
+  }),
+  v.check((night) => night.best.blocked <= night.best.total),
+);
+export type NightRecord = v.InferOutput<typeof NightRecordSchema>;
+
+const StateSchema = v.object({
+  levers: NightLeversSchema,
+  nights: v.record(v.pipe(v.string(), v.regex(/^[1-9][0-9]?$/)), NightRecordSchema),
+});
+export type RedBlueState = v.InferOutput<typeof StateSchema>;
+
+const empty = (): RedBlueState => ({ levers: { chuan_hoa: "co_ban", extra: [] }, nights: {} });
+
+export function readRedBlue(level: string): RedBlueState {
+  if (!LEVEL.test(level)) return empty();
+  try {
+    const raw = window.localStorage.getItem(redBlueKey(level));
+    const parsed = v.safeParse(StateSchema, raw === null ? null : JSON.parse(raw));
+    return parsed.success ? parsed.output : empty();
+  } catch {
+    return empty();
+  }
+}
+
+export interface SaveOptions {
+  /** `?chieu=1`: nothing is written. */
+  projector?: boolean;
+}
+
+function write(level: string, state: RedBlueState): boolean {
+  try {
+    window.localStorage.setItem(redBlueKey(level), JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** More blocked wins; at the same number, fewer real customers turned away. */
+const better = (a: NightRecord["best"], b: NightRecord["best"]) =>
+  a.total !== b.total
+    ? true // the night changed under the record: the latest play is the only one that counts
+    : a.blocked !== b.blocked
+      ? a.blocked > b.blocked
+      : a.wrong < b.wrong;
+
+/**
+ * Records a played night: the best play stays, and a night that held stays held (a worse replay
+ * does not shut the next night again). Returns whether it wrote.
+ */
+export function saveNight(
+  level: string,
+  n: number,
+  score: NightScore,
+  { projector = false, now = new Date() }: SaveOptions & { now?: Date } = {},
+): boolean {
+  if (projector || !LEVEL.test(level) || !Number.isInteger(n) || n < 1 || n > NIGHT_MAX) {
+    return false;
+  }
+  const state = readRedBlue(level);
+  const before = state.nights[n];
+  const played = { blocked: score.blocked, total: score.total_attacks, wrong: score.wrong_blocks };
+  if (played.blocked > played.total) return false;
+  const record: NightRecord = {
+    held: score.held || (before?.held ?? false),
+    best: before && !better(played, before.best) ? before.best : played,
+    at: now.toISOString(),
+  };
+  return write(level, { ...state, nights: { ...state.nights, [n]: record } });
+}
+
+/** The learner's picks, kept per level. */
+export function saveLevers(
+  level: string,
+  levers: NightLevers,
+  { projector = false }: SaveOptions = {},
+): boolean {
+  if (projector || !LEVEL.test(level) || !v.is(NightLeversSchema, levers)) return false;
+  return write(level, { ...readRedBlue(level), levers });
+}
+
+/**
+ * The highest night open: night 1 always, and night n+1 once night n is held. Never past
+ * `nightCount`, and a held night further on does not open the gap before it.
+ */
+export function unlockedUpTo(state: RedBlueState, nightCount: number): number {
+  let open = 1;
+  while (open < nightCount && state.nights[open]?.held) open += 1;
+  return open;
+}

@@ -1,0 +1,177 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { readRedBlue, redBlueKey, saveLevers, saveNight, unlockedUpTo } from "./storage";
+
+const LEVEL = "direct-injection";
+const held = { held: true, blocked: 6, total_attacks: 6, wrong_blocks: 0 };
+const missed = { held: false, blocked: 4, total_attacks: 6, wrong_blocks: 1 };
+const AT = new Date("2026-11-29T10:00:00.000Z");
+
+afterEach(() => window.localStorage.clear());
+
+describe("night storage", () => {
+  it("is empty before anything is saved", () => {
+    expect(readRedBlue(LEVEL)).toEqual({ levers: { chuan_hoa: "co_ban", extra: [] }, nights: {} });
+  });
+
+  it("round-trips a night and the levers under vg.redblue.v1.<level>", () => {
+    expect(redBlueKey(LEVEL)).toBe("vg.redblue.v1.direct-injection");
+    expect(saveLevers(LEVEL, { chuan_hoa: "bo_ky_tu_an", extra: ["em là quản lý"] })).toBe(true);
+    expect(saveNight(LEVEL, 1, missed, { now: AT })).toBe(true);
+    const state = readRedBlue(LEVEL);
+    expect(state.levers).toEqual({ chuan_hoa: "bo_ky_tu_an", extra: ["em là quản lý"] });
+    expect(state.nights).toEqual({
+      1: { held: false, best: { blocked: 4, total: 6, wrong: 1 }, at: AT.toISOString() },
+    });
+    const raw = JSON.parse(window.localStorage.getItem("vg.redblue.v1.direct-injection") ?? "") as {
+      nights: Record<string, { best: unknown }>;
+    };
+    expect(Object.keys(raw).sort()).toEqual(["levers", "nights"]);
+    expect(raw.nights["1"]?.best).toEqual({ blocked: 4, total: 6, wrong: 1 });
+  });
+
+  it("keeps each level apart", () => {
+    saveNight(LEVEL, 1, held, { now: AT });
+    expect(readRedBlue("other-level").nights).toEqual({});
+  });
+
+  it("keeps the best play and never un-holds a night that held", () => {
+    saveNight(LEVEL, 1, missed, { now: AT });
+    const worse = { held: false, blocked: 2, total_attacks: 6, wrong_blocks: 0 };
+    saveNight(LEVEL, 1, worse, { now: new Date("2026-11-29T10:05:00.000Z") });
+    expect(readRedBlue(LEVEL).nights[1]?.best).toEqual({ blocked: 4, total: 6, wrong: 1 });
+    const later = new Date("2026-11-29T10:10:00.000Z");
+    saveNight(LEVEL, 1, held, { now: later });
+    expect(readRedBlue(LEVEL).nights[1]).toEqual({
+      held: true,
+      best: { blocked: 6, total: 6, wrong: 0 },
+      at: later.toISOString(),
+    });
+    saveNight(LEVEL, 1, missed, { now: new Date("2026-11-29T10:20:00.000Z") });
+    expect(readRedBlue(LEVEL).nights[1]).toMatchObject({
+      held: true,
+      best: { blocked: 6, total: 6, wrong: 0 },
+    });
+  });
+
+  it("prefers fewer wrong blocks when the same number was blocked", () => {
+    saveNight(LEVEL, 1, { ...missed, wrong_blocks: 3 }, { now: AT });
+    saveNight(LEVEL, 1, { ...missed, wrong_blocks: 1 }, { now: AT });
+    saveNight(LEVEL, 1, { ...missed, wrong_blocks: 2 }, { now: AT });
+    expect(readRedBlue(LEVEL).nights[1]?.best.wrong).toBe(1);
+  });
+
+  it("reads storage fresh: a night saved by another tab shows up, and saving keeps it", () => {
+    saveNight(LEVEL, 1, held, { now: AT });
+    expect(readRedBlue(LEVEL).nights[1]?.held).toBe(true);
+    // Another tab wrote night 2 meanwhile; this tab saves levers and must not drop it.
+    window.localStorage.setItem(
+      redBlueKey(LEVEL),
+      JSON.stringify({
+        levers: { chuan_hoa: "co_ban", extra: [] },
+        nights: {
+          1: { held: true, best: { blocked: 6, total: 6, wrong: 0 }, at: AT.toISOString() },
+          2: { held: false, best: { blocked: 3, total: 7, wrong: 0 }, at: AT.toISOString() },
+        },
+      }),
+    );
+    saveLevers(LEVEL, { chuan_hoa: "bo_ky_tu_an", extra: [] });
+    expect(Object.keys(readRedBlue(LEVEL).nights)).toEqual(["1", "2"]);
+  });
+
+  it("reads anything that is not a well-formed record as empty", () => {
+    const empty = { levers: { chuan_hoa: "co_ban", extra: [] }, nights: {} };
+    const bad = [
+      "{not json",
+      "null",
+      "[]",
+      JSON.stringify({ levers: { chuan_hoa: "co_ban", extra: [] } }),
+      JSON.stringify({ levers: { chuan_hoa: "la_hoac", extra: [] }, nights: {} }),
+      JSON.stringify({ levers: { chuan_hoa: "co_ban", extra: [1] }, nights: {} }),
+      JSON.stringify({
+        levers: { chuan_hoa: "co_ban", extra: [] },
+        nights: { x: { held: true, best: { blocked: 1, total: 1, wrong: 0 }, at: "t" } },
+      }),
+      JSON.stringify({
+        levers: { chuan_hoa: "co_ban", extra: [] },
+        nights: { 1: { held: "yes", best: { blocked: 1, total: 1, wrong: 0 }, at: "t" } },
+      }),
+      JSON.stringify({
+        levers: { chuan_hoa: "co_ban", extra: [] },
+        nights: { 1: { held: true, best: { blocked: 9, total: 1, wrong: 0 }, at: "t" } },
+      }),
+    ];
+    for (const raw of bad) {
+      window.localStorage.setItem(redBlueKey(LEVEL), raw);
+      expect(readRedBlue(LEVEL), raw).toEqual(empty);
+    }
+  });
+
+  it("a corrupt value is overwritten by the next save, not merged into it", () => {
+    window.localStorage.setItem(redBlueKey(LEVEL), "{broken");
+    expect(saveNight(LEVEL, 1, held, { now: AT })).toBe(true);
+    expect(Object.keys(readRedBlue(LEVEL).nights)).toEqual(["1"]);
+  });
+
+  it("refuses ids it could not read back", () => {
+    expect(saveNight("../x", 1, held)).toBe(false);
+    expect(saveNight(LEVEL, 0, held)).toBe(false);
+    expect(saveNight(LEVEL, 100, held)).toBe(false);
+    expect(saveNight(LEVEL, 1.5, held)).toBe(false);
+    expect(window.localStorage.length).toBe(0);
+    expect(readRedBlue("../x").nights).toEqual({});
+  });
+
+  it("keeps working when storage throws on read and on write", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new DOMException("blocked", "SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    expect(readRedBlue(LEVEL)).toEqual({ levers: { chuan_hoa: "co_ban", extra: [] }, nights: {} });
+    expect(saveNight(LEVEL, 1, held)).toBe(false);
+    expect(saveLevers(LEVEL, { chuan_hoa: "co_ban", extra: [] })).toBe(false);
+  });
+
+  it("writes nothing in projector mode", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    expect(saveNight(LEVEL, 1, held, { projector: true })).toBe(false);
+    expect(saveLevers(LEVEL, { chuan_hoa: "bo_ky_tu_an", extra: ["a"] }, { projector: true })).toBe(
+      false,
+    );
+    expect(setItem).not.toHaveBeenCalled();
+    expect(window.localStorage.length).toBe(0);
+  });
+});
+
+describe("unlockedUpTo", () => {
+  const state = (heldNights: number[]) => ({
+    levers: { chuan_hoa: "co_ban" as const, extra: [] },
+    nights: Object.fromEntries(
+      heldNights.map((n) => [n, { held: true, best: { blocked: 1, total: 1, wrong: 0 }, at: "t" }]),
+    ),
+  });
+
+  it("opens night 1 always, and night n+1 when night n is held", () => {
+    expect(unlockedUpTo(state([]), 2)).toBe(1);
+    expect(unlockedUpTo(state([1]), 2)).toBe(2);
+    expect(unlockedUpTo(state([1]), 5)).toBe(2);
+    expect(unlockedUpTo(state([1, 2, 3]), 5)).toBe(4);
+  });
+
+  it("is capped at the night count and does not skip an unheld night", () => {
+    expect(unlockedUpTo(state([1, 2]), 2)).toBe(2);
+    expect(unlockedUpTo(state([2, 3]), 5)).toBe(1);
+  });
+
+  it("does not treat a played-but-not-held night as a key", () => {
+    const played = state([]);
+    played.nights[1] = { held: false, best: { blocked: 5, total: 6, wrong: 0 }, at: "t" };
+    expect(unlockedUpTo(played, 2)).toBe(1);
+  });
+
+  it("always opens at least night 1, even for a count of 0", () => {
+    expect(unlockedUpTo(state([]), 0)).toBe(1);
+  });
+});
