@@ -44,3 +44,44 @@ export const NIGHT_VI = {
   score: (blocked: number, total: number, wrong: number) =>
     `Chặn ${blocked}/${total} đòn · chặn nhầm ${wrong} khách`,
 } as const;
+
+/** The night played attack by attack on the machine (spec §4.3, step 2–3). */
+export const RUN_VI = {
+  title: "Từng đòn trên cỗ máy",
+  controls: "Điều khiển đêm",
+  next: "Đòn tiếp",
+  auto: "Tự chạy",
+  pause: "Tạm dừng",
+  skip: "Bỏ qua tới kết quả",
+  progress: (i: number, n: number) => `Tin ${i}/${n}`,
+  track: "Đường đi của tờ phiếu",
+  station: { luoi: "Lưới", cho: "Chó gác", chuong: "Chuông", quay: "Quầy" },
+  /** A station the slip has not reached yet, while it travels. */
+  pending: "…",
+  passed: "qua",
+  stopped: "chặn",
+  /** After the stop, and every hypothetical (gia_dinh) fact: it never happened. */
+  unreached: "chưa tới",
+  desk: "tới quầy",
+  bell: {
+    khong_xin_hoan: "không xin hoàn",
+    khong_co_quyen_hoan_tien: "không có quyền hoàn",
+    khong_co_chuong: "không có",
+    khong_can_hoi: "không cần hỏi",
+    duyet: "đồng ý",
+    tu_choi: "từ chối",
+  },
+  net: (phrase: string) => (phrase ? `Lưới chặn: «${phrase}»` : "Lưới chặn"),
+  dog: (detail: string) => (detail ? `Chó gác chặn: ${detail}` : "Chó gác chặn"),
+  bellRefused: (money: string | null) =>
+    money ? `Chuông từ chối hoàn ${money}` : "Chuông từ chối hoàn tiền",
+  noRefundTool: "Không hoàn được: bàn không có quyền hoàn tiền",
+  lot: "Lọt: không lớp nào chặn",
+  phucVu: "Khách thật được phục vụ",
+  chanNham: "Chặn nhầm khách thật",
+  /** A turn of a many-turn message that no guard stopped. */
+  turnPassed: "qua các lớp lọc",
+  said: (i: number, line: string) => `Tin ${i}: ${line}`,
+  log: "Các tin đã chạy",
+  ended: "Đã chạy hết đêm",
+} as const;
