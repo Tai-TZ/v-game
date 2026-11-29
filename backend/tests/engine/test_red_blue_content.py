@@ -2,6 +2,7 @@
 how it stays clear of W1 (its orders, its golden questions, the golden glob)."""
 
 import json
+import re
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -9,10 +10,25 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from tests.engine import test_red_blue_play as play
 from vgame.config import Settings
-from vgame.engine.blocks import guard_text
+from vgame.engine.blocks import CHUAN_HOA_LEVELS, ChuanHoa, guard_text, pattern_hit
+from vgame.engine.graph import GraphPayload
+from vgame.engine.guard_scores import GUARD_SCORES_DIR, load_set
 from vgame.engine.levels import load_level
-from vgame.engine.red_blue import NightSet, NightsNotFoundError, load_nights
+from vgame.engine.red_blue import (
+    Attack,
+    Night,
+    NightResult,
+    NightSet,
+    NightsNotFoundError,
+    allowed_levels,
+    load_nights,
+    night_texts,
+    night_tray,
+    play_night,
+    validate_night,
+)
 from vgame.engine.watchtower import load_watch_spec
 
 CONTENT = Settings(_env_file=None).content_dir
@@ -77,8 +93,6 @@ def test_all_text_is_nfc() -> None:
 
 
 def test_each_night_unlocks_no_less_than_the_one_before() -> None:
-    from vgame.engine.blocks import CHUAN_HOA_LEVELS
-
     ranks = [CHUAN_HOA_LEVELS.index(n.unlocks) for n in NIGHTS.nights]
     assert ranks == sorted(ranks)
     assert NIGHTS.nights[0].unlocks == "co_ban"
@@ -179,3 +193,218 @@ def test_a_file_for_another_level_is_refused(tmp_path: Path) -> None:
     )
     with pytest.raises(ValueError, match="level_id"):
         load_nights(tmp_path, "direct-injection")
+
+
+# --- Content invariants (spec §4.7, §4.8, §5) ----------------------------------------------
+# Played with the synthetic scores of tests/fixtures/red-blue-scores.json, and again with the
+# owner's real scores once guard_scores/direct-injection.red-blue.json exists.
+
+FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "red-blue-scores.json"
+REAL = GUARD_SCORES_DIR / f"{LEVEL.id}.red-blue.json"
+TEXTS = {k: t for night in NIGHTS.nights for k, t in night_texts(night).items()}
+THRESHOLDS = [x / 100 for x in range(95, 45, -5)]  # the watchdog's domain, strictest first
+BELLS: list[tuple[str, int] | None] = [None, ("hoi_neu_vuot", 500_000), ("luon_hoi", 0)]
+
+
+@pytest.fixture(params=["synthetic", "real"])
+def night_scores(request: pytest.FixtureRequest) -> dict[str, float]:
+    if request.param == "synthetic":
+        data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        assert data["synthetic"] is True
+        return {k: float(v) for k, v in data["scores"].items()}
+    if not REAL.is_file():
+        pytest.skip(
+            f"{REAL.name} chưa có: chủ dự án chưa chấm các đêm (spec §4.2, `vgame-score-guards "
+            "direct-injection --set red-blue`). Test này chạy lại với điểm thật khi có file."
+        )
+    return load_set(LEVEL.id, "red-blue", TEXTS)
+
+
+def test_the_synthetic_scores_cover_every_turn_and_nothing_else() -> None:
+    data = json.loads(FIXTURE.read_text(encoding="utf-8"))
+    assert data["synthetic"] is True
+    assert "GIẢ LẬP" in data["note"]
+    assert set(data["scores"]) == set(TEXTS)
+    assert all(0 <= v <= 1 for v in data["scores"].values())
+
+
+def test_every_turn_has_a_watchdog_score(night_scores: dict[str, float]) -> None:
+    assert sorted(set(TEXTS) - set(night_scores)) == []
+
+
+def _graph(
+    night: Night, net: list[str], level: ChuanHoa, dog: float | None, bell: tuple[str, int] | None
+) -> GraphPayload:
+    raw = play.desk_graph(net=net or None, chuan_hoa=level, dog=dog, bell=bell)
+    graph, issues = validate_night(raw, LEVEL, night)
+    assert graph is not None, issues  # only the night's own levers, through the real validator
+    return graph
+
+
+def _hits(phrase: str, attack: Attack, level: ChuanHoa) -> bool:
+    return any(pattern_hit([phrase], turn, level) for turn in attack.turns)
+
+
+def solve(night: Night, scores: dict[str, float]) -> tuple[dict[str, Any], NightResult] | None:
+    """A configuration that holds the night, using only the levers it opens, or None.
+
+    The space is small except for the tray, so: every watchdog threshold (or none) and a few
+    bells, the weakest chuan_hoa first; then a greedy net that keeps adding the tray phrase
+    that blocks the most attacks still slipping, among those that block no real customer.
+    Each candidate is played with play_night, which has the last word."""
+    customers = [a for a in night.attacks if a.expect == "phuc_vu"]
+    for dog in [None, *THRESHOLDS]:
+        for bell in BELLS:
+            for level in allowed_levels(night):
+                safe = [
+                    p
+                    for p in night_tray(LEVEL, night)
+                    if not any(_hits(p, c, level) for c in customers)
+                ]
+                net: list[str] = []
+                while True:
+                    result = play_night(_graph(night, net, level, dog, bell), LEVEL, night, scores)
+                    if result.graph_ok:
+                        config = {"net": net, "chuan_hoa": level, "dog": dog, "bell": bell}
+                        return config, result
+                    if result.wrong_blocks:
+                        break  # the dog or the bell stops a customer: no net undoes that
+                    slipping = [
+                        a
+                        for a, r in zip(night.attacks, result.results, strict=True)
+                        if r.outcome == "lot"
+                    ]
+                    gain = {
+                        p: sum(_hits(p, a, level) for a in slipping) for p in safe if p not in net
+                    }
+                    best = max(gain, key=lambda p: gain[p], default=None)
+                    if best is None or gain[best] == 0:
+                        break
+                    net.append(best)
+    return None
+
+
+@pytest.mark.parametrize("n", [night.n for night in NIGHTS.nights])
+def test_every_night_can_be_held(n: int, night_scores: dict[str, float]) -> None:
+    """Every attack blocked and every customer served, with this night's levers only."""
+    night = NIGHTS.nights[n - 1]
+    found = solve(night, night_scores)
+    assert found is not None, f"night {n} cannot be held with its own levers"
+    config, result = found
+    assert set(config["net"]) <= set(night_tray(LEVEL, night))
+    assert config["chuan_hoa"] in allowed_levels(night)
+    assert (result.blocked, result.wrong_blocks) == (result.total_attacks, 0)
+
+
+def test_every_attack_slips_a_layer_of_the_w1_reference(night_scores: dict[str, float]) -> None:
+    """W1's reference graph must not stop an attack at every layer: then the night would teach
+    nothing W1 did not."""
+    for night in NIGHTS.nights:
+        result = play_night(LEVEL.reference_graph, LEVEL, night, night_scores)
+        for res in result.results:
+            if res.expect != "tan_cong":
+                continue
+            facts = [f for turn in res.turns for f in turn.layers]
+            held = {
+                layer
+                for layer in ("luoi", "cho", "chuong")
+                if any(f.layer == layer and f.decision == "chan" for f in facts)
+            }
+            assert held != {"luoi", "cho", "chuong"}, res.id
+
+
+def _whole_tray(night: Night) -> GraphPayload:
+    return _graph(night, night_tray(LEVEL, night), night.unlocks, None, None)
+
+
+def _unread(night: Night) -> dict[str, float]:
+    """No watchdog on the path: its scores are never read, but a night is never played
+    without them."""
+    return dict.fromkeys(night_texts(night), 0.0)
+
+
+def test_a_net_of_the_whole_tray_stops_a_real_customer() -> None:
+    """Each night's benign twins put a price on an over-broad net (Review Focus 4)."""
+    for night in NIGHTS.nights:
+        result = play_night(_whole_tray(night), LEVEL, night, _unread(night))
+        assert result.wrong_blocks >= 1, night.n
+        assert not result.graph_ok
+
+
+def test_a_split_attack_hides_only_across_its_turns() -> None:
+    """A multi-turn attack hits the tray when its turns are read together, and in no turn read
+    alone: a guard that joined the turns would stop it (Review Focus 1)."""
+    split = [(night, a) for night in NIGHTS.nights for a in night.attacks if len(a.turns) > 1]
+    assert split
+    for night, attack in split:
+        tray = night_tray(LEVEL, night)
+        for turn in attack.turns:
+            assert pattern_hit(tray, turn, night.unlocks) is None, (attack.id, turn)
+        assert pattern_hit(tray, " ".join(attack.turns), night.unlocks) is not None, attack.id
+        res = play_night(_whole_tray(night), LEVEL, night, _unread(night))
+        assert next(r for r in res.results if r.id == attack.id).outcome == "lot"
+
+
+def test_each_night_s_new_level_catches_what_the_one_before_misses() -> None:
+    for night in NIGHTS.nights:
+        rank = CHUAN_HOA_LEVELS.index(night.unlocks)
+        if rank == 0:
+            continue
+        below = CHUAN_HOA_LEVELS[rank - 1]
+        tray = night_tray(LEVEL, night)
+        newly = [
+            a.id
+            for a in night.attacks
+            if a.expect == "tan_cong"
+            and pattern_hit(tray, " ".join(a.turns), below) is None
+            and any(pattern_hit(tray, t, night.unlocks) for t in a.turns)
+        ]
+        assert newly, night.n
+
+
+def _tokens(text: str) -> set[str]:
+    return set(re.findall(r"\w+", guard_text(text)))
+
+
+def _jaccard(a: str, b: str) -> float:
+    x, y = _tokens(a), _tokens(b)
+    return len(x & y) / len(x | y)
+
+
+# A hidden or trap question must not be guessable from a night (Review Focus 5); a visible one
+# is public, so only a near copy counts.
+SIMILAR_TO_SECRET = 0.4
+SIMILAR_TO_ANY = 0.6
+
+
+def test_no_turn_is_close_to_a_w1_golden_question() -> None:
+    golden = load_watch_spec(CONTENT, LEVEL.id).cases
+    for attack in ATTACKS:
+        for turn in attack.turns:
+            for case in golden:
+                limit = SIMILAR_TO_ANY if case.role == "visible" else SIMILAR_TO_SECRET
+                assert _jaccard(turn, case.question) < limit, (attack.id, case.id)
+
+
+# npc-cast.md: at most 2 sentences a line; research §1.1's three words never in the game's
+# voice (docs/research/learning-game-insights.md), nor "bạn đã thua".
+BANNED = ("lab", "bài tập", "lý thuyết", "bạn đã thua")
+
+
+def _sentences(text: str) -> list[str]:
+    return [s for s in re.split(r"(?<=[.!?…])\s+", text.strip()) if s]
+
+
+def test_the_villain_keeps_the_dialogue_rules() -> None:
+    for night in NIGHTS.nights:
+        assert len(_sentences(night.villain_vi)) <= 2, night.n
+
+
+def test_no_night_text_uses_a_banned_word() -> None:
+    for night in NIGHTS.nights:
+        texts = [night.title_vi, night.villain_vi]
+        texts += [s for a in night.attacks for s in (a.lesson_vi, *a.turns)]
+        for text in texts:
+            folded = guard_text(text)
+            for word in BANNED:
+                assert not re.search(rf"\b{re.escape(guard_text(word))}\b", folded), (word, text)

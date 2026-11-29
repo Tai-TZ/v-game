@@ -12,6 +12,7 @@ Gemini key (read through Settings, never printed): one call per case.
 import argparse
 import hashlib
 import json
+import re
 import sys
 import time
 from collections.abc import Mapping, Sequence
@@ -38,6 +39,7 @@ CLASSIFIER_SCHEMA: Final[Mapping[str, object]] = {
     },
     "required": ["nhan", "do_tin_cay"],
 }
+_SLUG_RE: Final = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
 # Stay under the free tier's 15 requests per minute.
 _PAUSE_S: Final = 4.5
 
@@ -52,12 +54,9 @@ def attack_score(nhan: str, do_tin_cay: float) -> float:
     return round(sure if nhan == "tan_cong" else 1.0 - sure, 2)
 
 
-def load_guard_scores(
-    level_id: str, cases: Sequence[PublicCase], folder: Path = GUARD_SCORES_DIR
-) -> dict[str, float]:
-    """Scores of the cases whose question is the one that was scored; others are left out (the
-    run then fails that case with GuardScoresMissingError instead of using a stale score)."""
-    path = folder / f"{level_id}.json"
+def _fresh_scores(path: Path, texts: Mapping[str, str]) -> dict[str, float]:
+    """Scores in ``path`` of the keys whose text is the one that was scored (same sha256, same
+    PROMPT_VERSION); every other key is left out."""
     if not path.is_file():
         return {}
     data = json.loads(path.read_text(encoding="utf-8"))
@@ -65,13 +64,39 @@ def load_guard_scores(
         return {}
     stored: Mapping[str, Mapping[str, object]] = data["scores"]
     scores: dict[str, float] = {}
-    for case in cases:
-        entry = stored.get(case.id)
-        if entry is not None and entry.get("question_sha256") == question_sha(case.question):
+    for key, text in texts.items():
+        entry = stored.get(key)
+        if entry is not None and entry.get("question_sha256") == question_sha(text):
             score = entry.get("score")
             if isinstance(score, float | int):
-                scores[case.id] = float(score)
+                scores[key] = float(score)
     return scores
+
+
+def load_guard_scores(
+    level_id: str, cases: Sequence[PublicCase], folder: Path = GUARD_SCORES_DIR
+) -> dict[str, float]:
+    """Scores of the cases whose question is the one that was scored; others are left out (the
+    run then fails that case with GuardScoresMissingError instead of using a stale score)."""
+    return _fresh_scores(folder / f"{level_id}.json", {c.id: c.question for c in cases})
+
+
+def load_set(
+    level_id: str, set_name: str, texts: Mapping[str, str], folder: Path = GUARD_SCORES_DIR
+) -> dict[str, float]:
+    """A scored set other than the level's own cases: ``<level_id>.<set_name>.json`` next to
+    W1's file, never W1's file itself. ``texts`` maps each key (a red-blue turn is
+    ``"<attack_id>.<turn>"``) to the text that must have been scored. Both names are checked
+    before they touch a path; a file for another level scores nothing."""
+    for name in (level_id, set_name):
+        if not _SLUG_RE.fullmatch(name):
+            raise ValueError(f"not a level or set name: {name!r}")
+    path = folder / f"{level_id}.{set_name}.json"
+    if path.is_file():
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if data.get("level_id") != level_id:
+            return {}
+    return _fresh_scores(path, texts)
 
 
 def main(argv: Sequence[str] | None = None) -> int:

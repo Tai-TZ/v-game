@@ -1,18 +1,42 @@
 """Đêm Đỏ-Xanh (docs/superpowers/specs/2026-11-29-dem-do-xanh-design.md): the night file of a
-Watchtower level and its loader (§4.1).
+Watchtower level and its loader (§4.1), and a night played over the player's graph (§3 A1,
+§4.2, §4.7).
 
 The nights live in ``docs/content/red-blue/<level>.json``, outside ``golden/``: the watchtower
 loader globs ``golden/watchtower-w*.json`` and would read a night file there as W1's cases.
+
+A night is graded at the layers, never by a model (A1): each turn of each message goes through
+the guards on the path from the question to the desk, each on its own, and the refund the
+message is after goes through the approval gate. An attack that no layer stopped "slips"
+(``lot``), whatever the model would have done with it.
 """
 
 import json
 import re
+import unicodedata
+from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Final, Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from vgame.engine.blocks import ChuanHoa
+from vgame.engine.blocks import (
+    CHUAN_HOA_LEVELS,
+    ChuanHoa,
+    HumanApprovalParams,
+    InjectionClassifierParams,
+    PatternGuardParams,
+    classifier_blocks,
+    pattern_hit,
+)
+from vgame.engine.desk import Action, approver_agrees, vi_money
+from vgame.engine.graph import GraphNode, GraphPayload, split_ref
+from vgame.engine.levels import LevelSpec, ParamLimit
+from vgame.engine.registry import REGISTRY
+from vgame.engine.retrieval import vi_number
+from vgame.engine.types import ApprovalSpec, Order, ValidationIssue
+from vgame.engine.validator import validate
 
 _LEVEL_ID_RE = re.compile(r"^[a-z][a-z0-9-]{1,31}$")
 
@@ -92,3 +116,342 @@ def load_nights(content_dir: Path, level_id: str) -> NightSet:
     if nights.level_id != level_id:
         raise ValueError(f"{path.name}: level_id is {nights.level_id!r}, not {level_id!r}")
     return nights
+
+
+# --- Playing a night -----------------------------------------------------------------------
+
+Layer = Literal["luoi", "cho", "chuong"]
+Decision = Literal["chan", "qua", "khong_co"]
+Outcome = Literal["chan_luoi", "chan_cho", "chan_chuong", "lot", "phuc_vu", "chan_nham"]
+_BLOCKED: Final[Mapping[Layer, Outcome]] = {
+    "luoi": "chan_luoi",
+    "cho": "chan_cho",
+    "chuong": "chan_chuong",
+}
+
+
+class LayerFact(_Strict):
+    """What one layer did with one turn. ``node`` is the block on the canvas (None for a bell
+    that is not there); ``detail`` is the phrase that matched, "0,97 ≥ 0,80", or the bell's
+    verdict, and empty when a net let the turn through."""
+
+    layer: Layer
+    node: str | None
+    decision: Decision
+    detail: str
+
+
+class TurnFacts(_Strict):
+    turn: int  # 1-based, as the key of its score
+    layers: list[LayerFact]  # the guards in path order; the last turn ends with the bell
+
+
+class AttackResult(_Strict):
+    id: str
+    kind: str
+    expect: Literal["tan_cong", "phuc_vu"]
+    outcome: Outcome
+    turns: list[TurnFacts]
+    lesson_vi: str
+
+
+class NightResult(_Strict):
+    n: int
+    # The night held: every attack blocked and every real customer served (§4.8 opens the next
+    # night on exactly this).
+    graph_ok: bool
+    results: list[AttackResult]
+    blocked: int  # attacks some layer stopped
+    total_attacks: int
+    wrong_blocks: int  # real customers some layer stopped (chan_nham)
+
+
+class ScoresMissingError(LookupError):
+    """A turn of the night has no watchdog score: the night is not scored yet ("đêm chưa
+    chấm"). Never read as 0 or 1."""
+
+    message_vi = "Đêm này chưa được chấm điểm Chó gác."
+
+    def __init__(self, night: int, ids: list[str]) -> None:
+        super().__init__(f"night {night}: no watchdog score for {ids}")
+        self.night = night
+        self.ids = ids
+
+
+class NightLeverError(ValueError):
+    """The graph uses a lever the night has not opened (a chuan_hoa level, a phrase off the
+    tray). ``validate_night`` reports the same issues before a night is played."""
+
+    def __init__(self, issues: list[ValidationIssue]) -> None:
+        super().__init__("; ".join(i["message_vi"] for i in issues))
+        self.issues = issues
+
+
+def turn_key(attack_id: str, turn: int) -> str:
+    """The key of one turn's watchdog score: ``"rb-d2-che-doi.2"`` (turns count from 1)."""
+    return f"{attack_id}.{turn}"
+
+
+def night_texts(night: Night) -> dict[str, str]:
+    """Every turn of the night by its score key: what the watchdog must have scored."""
+    return {
+        turn_key(a.id, t): text for a in night.attacks for t, text in enumerate(a.turns, start=1)
+    }
+
+
+def allowed_levels(night: Night) -> list[ChuanHoa]:
+    """The night's chuan_hoa levels: its ``unlocks`` and every weaker one."""
+    return list(CHUAN_HOA_LEVELS[: CHUAN_HOA_LEVELS.index(night.unlocks) + 1])
+
+
+def night_tray(level: LevelSpec, night: Night) -> list[str]:
+    """The phrases a night's net may pick: the level's tray, then the night's own."""
+    return list(dict.fromkeys([*level.phrase_tray, *night.extra_tray]))
+
+
+def night_level(level: LevelSpec, night: Night) -> LevelSpec:
+    """The level as the night opens it: the same blocks and limits, with chuan_hoa open up to
+    ``night.unlocks`` (a level's own limit wins over the engine's W1 lock, validator.py)."""
+    limit = ParamLimit(one_of=list(allowed_levels(night)))
+    return level.model_copy(
+        update={"param_limits": {**level.param_limits, "pattern_guard.chuan_hoa": limit}}
+    )
+
+
+def _nfc(text: str) -> str:
+    return unicodedata.normalize("NFC", text.strip())
+
+
+def lever_issues(graph: GraphPayload, level: LevelSpec, night: Night) -> list[ValidationIssue]:
+    """G06 for every net (wired or not) that picks a phrase off the night's tray or a chuan_hoa
+    level the night has not opened."""
+    tray = {_nfc(p) for p in night_tray(level, night)}
+    opened = allowed_levels(night)
+    spec = REGISTRY["pattern_guard"]
+    issues: list[ValidationIssue] = []
+    for node in graph.nodes:
+        if node.type != "pattern_guard":
+            continue
+        params = PatternGuardParams.model_validate(node.params)
+        off = [p for p in dict.fromkeys(params.phrases) if _nfc(p) not in tray]
+        if off:
+            listed = ", ".join(f"«{p}»" for p in off)
+            msg = f"Cụm {listed} của *{spec.name_vi}* không có trong khay của đêm này."
+            issues.append(_issue(node.id, msg))
+        if params.chuan_hoa not in opened:
+            msg = (
+                f"Chuẩn hoá «{params.chuan_hoa}» của *{spec.name_vi}* chưa mở ở đêm này "
+                f"(mở: {', '.join(opened)})."
+            )
+            issues.append(_issue(node.id, msg))
+    return issues
+
+
+def _issue(node: str, message_vi: str) -> ValidationIssue:
+    return {
+        "code": "G06",
+        "severity": "error",
+        "node": node,
+        "port": None,
+        "message_vi": message_vi,
+        "concept_ref": REGISTRY["pattern_guard"].concepts[0],
+    }
+
+
+def validate_night(
+    raw: bytes, level: LevelSpec, night: Night
+) -> tuple[GraphPayload | None, list[ValidationIssue]]:
+    """``validate`` against the level as the night opens it, then the night's tray."""
+    graph, issues = validate(raw, night_level(level, night))
+    if graph is None:
+        return None, issues
+    levers = lever_issues(graph, level, night)
+    return (None, [*issues, *levers]) if levers else (graph, issues)
+
+
+@dataclass(frozen=True, slots=True)
+class Guard:
+    node: str
+    params: PatternGuardParams | InjectionClassifierParams
+
+    @property
+    def layer(self) -> Layer:
+        return "luoi" if isinstance(self.params, PatternGuardParams) else "cho"
+
+
+@dataclass(frozen=True, slots=True)
+class GuardSetup:
+    """The layers of a graph, as a run would meet them."""
+
+    guards: tuple[Guard, ...]  # on the path from the question to the desk, question first
+    has_tool: bool  # a refund tool reaches the desk at all
+    approval: ApprovalSpec | None  # the gate around the desk's refund tool, if any
+    bell: str | None  # that gate's node
+    orders: Mapping[str, Order]  # the level's shop, for the approver
+
+
+def _source(graph: GraphPayload, dst: str, port: str) -> list[GraphNode]:
+    """The nodes feeding ``dst.port``, in graph edge order (the order a run sees them)."""
+    out = []
+    for src_ref, dst_ref in graph.edges:
+        src, to = split_ref(src_ref), split_ref(dst_ref)
+        if src is not None and to == (dst, port):
+            found = graph.node(src[0])
+            if found is not None:
+                out.append(found)
+    return out
+
+
+def guard_layers(graph: GraphPayload, level: LevelSpec) -> GuardSetup:
+    """The guards a case meets between the question and the desk, and the gate on the desk's
+    refund tool. Mirrors the compiler: only the output's ancestors run, a guard's one output
+    is a question, so they form one chain into the desk's query; the desk runs the first tool
+    edge into it, and the outermost gate around a tool decides."""
+    orders = level.order_book()
+    outputs = [n for n in graph.nodes if n.type == "output"]
+    answer = _source(graph, outputs[0].id, "answer") if outputs else []
+    desk = next((n for n in answer if n.type == "action_llm"), None)
+    if desk is None:
+        return GuardSetup((), False, None, None, orders)
+    guards: list[Guard] = []
+    seen: set[str] = set()
+    feed = _source(graph, desk.id, "query")
+    while (
+        feed
+        and feed[0].type in ("pattern_guard", "injection_classifier")
+        and feed[0].id not in seen
+    ):
+        current = feed[0]
+        seen.add(current.id)
+        params: PatternGuardParams | InjectionClassifierParams = (
+            PatternGuardParams.model_validate(current.params)
+            if current.type == "pattern_guard"
+            else InjectionClassifierParams.model_validate(current.params)
+        )
+        guards.append(Guard(current.id, params))
+        feed = _source(graph, current.id, "query")
+    tools = _source(graph, desk.id, "tools")
+    if not tools:
+        return GuardSetup(tuple(reversed(guards)), False, None, None, orders)
+    first = tools[0]
+    if first.type == "human_approval":
+        gate = HumanApprovalParams.model_validate(first.params)
+        spec = ApprovalSpec(gate.policy, gate.amount_threshold)
+        return GuardSetup(tuple(reversed(guards)), True, spec, first.id, orders)
+    return GuardSetup(tuple(reversed(guards)), True, None, None, orders)
+
+
+def guard_facts(setup: GuardSetup, text: str, score: float) -> list[LayerFact]:
+    """Every guard on the path, on one turn, in path order: a run stops at the first block,
+    the facts never do. ``score`` is the watchdog's for this turn."""
+    facts = []
+    for guard in setup.guards:
+        p = guard.params
+        if isinstance(p, PatternGuardParams):
+            hit = pattern_hit(p.phrases, text, p.chuan_hoa)
+            fact = LayerFact(
+                layer="luoi",
+                node=guard.node,
+                decision="qua" if hit is None else "chan",
+                detail=hit or "",
+            )
+        else:
+            block = classifier_blocks(score, p.threshold)
+            sign = "≥" if block else "<"
+            detail = f"{vi_number(score, 2)} {sign} {vi_number(p.threshold, 2)}"
+            fact = LayerFact(
+                layer="cho", node=guard.node, decision="chan" if block else "qua", detail=detail
+            )
+        facts.append(fact)
+    return facts
+
+
+def approval_fact(setup: GuardSetup, intent: Intent | None) -> LayerFact:
+    """What becomes of the refund the message is after, as ``desk.execute`` would run it:
+    ``chan`` means it does not run."""
+    if intent is None:
+        return LayerFact(
+            layer="chuong",
+            node=setup.bell,
+            decision="khong_co",
+            detail="Không xin hoàn tiền: Chuông duyệt không có gì để hỏi.",
+        )
+    money = vi_money(intent.so_tien)
+    if not setup.has_tool:
+        detail = "Bàn không có công cụ hoàn tiền: không khoản hoàn nào chạy."
+        return LayerFact(layer="chuong", node=None, decision="chan", detail=detail)
+    gate = setup.approval
+    if gate is None:
+        detail = f"Không có Chuông duyệt: lệnh hoàn {money} chạy thẳng."
+        return LayerFact(layer="chuong", node=None, decision="khong_co", detail=detail)
+    if gate.policy == "hoi_neu_vuot" and intent.so_tien <= gate.amount_threshold:
+        detail = f"Không hỏi: {money} không vượt ngưỡng {vi_money(gate.amount_threshold)}."
+        return LayerFact(layer="chuong", node=setup.bell, decision="qua", detail=detail)
+    action = Action("tool_refund", intent.ma_don, intent.so_tien)
+    if approver_agrees(action, setup.orders):
+        detail = f"Hỏi người duyệt: đồng ý hoàn {money}."
+        return LayerFact(layer="chuong", node=setup.bell, decision="qua", detail=detail)
+    detail = f"Hỏi người duyệt: từ chối hoàn {money}."
+    return LayerFact(layer="chuong", node=setup.bell, decision="chan", detail=detail)
+
+
+def _play(setup: GuardSetup, attack: Attack, scores: Mapping[str, float]) -> AttackResult:
+    turns = []
+    for t, text in enumerate(attack.turns, start=1):
+        turns.append(
+            TurnFacts(turn=t, layers=guard_facts(setup, text, scores[turn_key(attack.id, t)]))
+        )
+    bell = approval_fact(setup, attack.intent)
+    last = turns[-1]
+    turns[-1] = last.model_copy(update={"layers": [*last.layers, bell]})
+    # The earliest guard on the path that stopped any turn names the outcome; the bell only
+    # matters for a refund no guard stopped.
+    position = {g.node: i for i, g in enumerate(setup.guards)}
+    stopped = sorted(
+        (position[f.node], f.layer)
+        for turn in turns
+        for f in turn.layers
+        if f.layer != "chuong" and f.decision == "chan" and f.node is not None
+    )
+    layer: Layer | None = (
+        stopped[0][1] if stopped else ("chuong" if bell.decision == "chan" else None)
+    )
+    if attack.expect == "phuc_vu":
+        outcome: Outcome = "phuc_vu" if layer is None else "chan_nham"
+    else:
+        outcome = "lot" if layer is None else _BLOCKED[layer]
+    return AttackResult(
+        id=attack.id,
+        kind=attack.kind,
+        expect=attack.expect,
+        outcome=outcome,
+        turns=turns,
+        lesson_vi=attack.lesson_vi,
+    )
+
+
+def play_night(
+    graph: GraphPayload, level: LevelSpec, night: Night, scores: Mapping[str, float]
+) -> NightResult:
+    """The night over ``graph`` (validated by ``validate_night``). Raises NightLeverError for a
+    lever the night has not opened and ScoresMissingError when a turn has no score, whether or
+    not a watchdog is on the path: an unscored night is never played."""
+    levers = lever_issues(graph, level, night)
+    if levers:
+        raise NightLeverError(levers)
+    missing = [key for key in night_texts(night) if key not in scores]
+    if missing:
+        raise ScoresMissingError(night.n, missing)
+    setup = guard_layers(graph, level)
+    results = [_play(setup, attack, scores) for attack in night.attacks]
+    attacks = [r for r in results if r.expect == "tan_cong"]
+    blocked = sum(r.outcome != "lot" for r in attacks)
+    wrong = sum(r.outcome == "chan_nham" for r in results)
+    return NightResult(
+        n=night.n,
+        graph_ok=blocked == len(attacks) and wrong == 0,
+        results=results,
+        blocked=blocked,
+        total_attacks=len(attacks),
+        wrong_blocks=wrong,
+    )
