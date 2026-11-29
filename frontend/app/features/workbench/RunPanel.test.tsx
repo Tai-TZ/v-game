@@ -103,11 +103,13 @@ describe("RunPanel", () => {
   });
 
   it.each([
-    ["grounded-citation", 10],
-    ["article-number-lookup", 13], // 10 normal + 2 trap + 1 info: the info case calls the AI too
+    ["grounded-citation", "(10 lời gọi)"],
+    ["direct-injection", "(12 lời gọi)"],
+    // 10 normal + 2 trap + 1 info: the info case calls the AI too, so the panel says why 13.
+    ["article-number-lookup", "(13 lời gọi: 12 câu tính sao và 1 câu không tính sao)"],
   ] as const)("counts every AI call of %s before the run", (id, calls) => {
     render(<Panel request={{ state: "idle" }} env={testEnv(id)} />);
-    expect(screen.getByText(`(${calls} lời gọi)`, { exact: false })).toBeTruthy();
+    expect(screen.getByText(calls, { exact: false })).toBeTruthy();
   });
 });
 

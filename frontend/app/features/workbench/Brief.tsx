@@ -3,6 +3,7 @@ import { microHref, warmupsBefore } from "~/features/micro/registry";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { IncidentBadge } from "~/features/zones/ui";
 
+import { caseTally } from "./caseCounts";
 import { LEVEL_COPY, npcOf, vaiVi } from "./copy";
 import { Scene } from "./Scene";
 import type { PublicLevel } from "./schema";
@@ -14,8 +15,7 @@ import type { PublicLevel } from "./schema";
  */
 export function Brief({ level, won = false }: { level: PublicLevel; won?: boolean }) {
   const copy = LEVEL_COPY[level.id];
-  const { normal, trap } = level.case_counts;
-  const visible = level.visible_cases.length;
+  const { samples: visible, hidden, trap, stars, unscored } = caseTally(level);
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="max-w-prose">
@@ -42,8 +42,9 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
           ))}
         </ol>
         <p className="mt-4 text-sm text-fg-muted">
-          Tối nay: {normal + trap} câu tính sao ({visible} câu mẫu, {normal - visible} câu ẩn,{" "}
-          {trap} câu bẫy). Câu ẩn và câu bẫy không hiện câu hỏi.
+          Tối nay: {stars} câu tính sao ({visible} câu mẫu, {hidden} câu ẩn, {trap} câu bẫy)
+          {unscored > 0 ? `, cộng ${unscored} câu không tính sao` : ""}. Câu ẩn và câu bẫy không
+          hiện câu hỏi.
         </p>
         {visible > 0 && (
           <details className="group mt-3">
