@@ -12,6 +12,7 @@ from vgame.config import Settings
 from vgame.engine.budget import DailyCap
 from vgame.engine.corpus import load_documents
 from vgame.engine.grading import GradingSpec, load_grading_spec, public_cases
+from vgame.engine.guard_scores import GUARD_SCORES_DIR
 from vgame.engine.index import (
     IndexNotBuiltError,
     IndexStaleError,
@@ -21,6 +22,7 @@ from vgame.engine.index import (
 )
 from vgame.engine.levels import LevelSpec
 from vgame.engine.llm import build_llm_client
+from vgame.engine.red_blue import NightSet, load_nights
 from vgame.engine.replay import SEED_PATH, ReplayStore
 from vgame.engine.run_store import RunStore
 from vgame.engine.types import LLMClient, LLMNotConfiguredError, PublicCase, Reranker
@@ -46,12 +48,19 @@ class EngineServices:
     daily_cap: DailyCap = field(default_factory=lambda: DailyCap(500))
     reserve: DailyCap = field(default_factory=lambda: DailyCap(17))  # R, refunds
     learner_daily: int = 13  # P
+    # Đêm Đỏ-Xanh: where the watchdog's scores of the night turns live (spec §4.2). Tests point
+    # it at a folder of their own, so the synthetic scores never need a production path.
+    guard_scores_dir: Path = GUARD_SCORES_DIR
 
     def spec(self, level_id: str) -> GradingSpec:
         return _spec(self.content_dir, level_id)
 
     def watch_spec(self, level_id: str) -> WatchSpec:
         return _watch_spec(self.content_dir, level_id)
+
+    def nights(self, level_id: str) -> NightSet:
+        """Raises NightsNotFoundError for a level with no night file."""
+        return _nights(self.content_dir, level_id)
 
     def level_cases(self, level: LevelSpec) -> list[PublicCase]:
         """The cases a run of this level plays, from the golden file of its kind."""
@@ -76,6 +85,11 @@ def _spec(content_dir: Path, level_id: str) -> GradingSpec:
 @cache
 def _watch_spec(content_dir: Path, level_id: str) -> WatchSpec:
     return load_watch_spec(content_dir, level_id)
+
+
+@cache
+def _nights(content_dir: Path, level_id: str) -> NightSet:
+    return load_nights(content_dir, level_id)
 
 
 def is_desk(level: LevelSpec) -> bool:
