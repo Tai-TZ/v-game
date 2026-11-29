@@ -90,6 +90,20 @@ describe("the three-kinds micro lesson", () => {
     expect(lessons.map((el) => el.dataset.missLesson)).toEqual(["vao_kho", "nhoi_loi_dan"]);
   });
 
+  it("names the cards that went wrong, under the kind of mistake, and no other card", () => {
+    show();
+    const lookup = firstOf("tra_cuu");
+    const store = firstOf("kho_vector");
+    pickAll({ [lookup.id]: "kho_vector", [store.id]: "loi_dan" });
+    fireEvent.click(check());
+    const lesson = (miss: string) =>
+      document.querySelector<HTMLElement>(`[data-miss-lesson="${miss}"]`)?.textContent ?? "";
+    expect(lesson("vao_kho")).toContain(`«${lookup.text}»`);
+    expect(lesson("vao_kho")).not.toContain(store.text);
+    expect(lesson("nhoi_loi_dan")).toContain(`«${store.text}»`);
+    expect(lesson("nhoi_loi_dan")).not.toContain(lookup.text);
+  });
+
   it("calls out a decoy that was followed by its wording", () => {
     show();
     const decoy = CARDS.find((c) => c.lure === "kho_vector");
