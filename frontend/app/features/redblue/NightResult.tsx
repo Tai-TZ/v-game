@@ -1,0 +1,343 @@
+import { useId, useState, type ReactElement } from "react";
+
+import { buttonClass } from "~/components/ui/button";
+import { CheckIcon, CrossIcon } from "~/components/ui/icons";
+
+import type { Failure } from "./api";
+import { NIGHT_VI, RESULT_VI, RUN_VI } from "./copy";
+import { Bubbles, GOOD, OutcomeIcon, OutcomeText } from "./NightRun";
+import { factLine, outcomeLine, trackOf } from "./run";
+import { readRedBlue, type NightRecord } from "./storage";
+import type { AttackResult, NightResult as Night, Outcome } from "./types";
+
+/** The grid's word for an outcome; a stop also names the layer that made it. */
+function cellWord(outcome: Outcome): { word: string; layer: string | null } {
+  switch (outcome) {
+    case "chan_luoi":
+      return { word: RESULT_VI.cell.chan, layer: RUN_VI.station.luoi };
+    case "chan_cho":
+      return { word: RESULT_VI.cell.chan, layer: RUN_VI.station.cho };
+    case "chan_chuong":
+      return { word: RESULT_VI.cell.chan, layer: RUN_VI.station.chuong };
+    case "lot":
+    case "chan_nham":
+    case "phuc_vu":
+      return { word: RESULT_VI.cell[outcome], layer: null };
+  }
+}
+
+/** What the diagnosis explains: an attack that got through, a customer turned away. */
+const diagnosed = (attack: AttackResult) =>
+  attack.outcome === "lot" || attack.outcome === "chan_nham";
+
+const label = (attack: AttackResult) =>
+  attack.expect === "phuc_vu" ? NIGHT_VI.customer : attack.kind_vi;
+
+/**
+ * The night's results (spec §4.3 step 4, §4.8), once it has run: the band (blocked, wrongly
+ * blocked, held, the next night), a grid with one cell per message, the guess graded, and why
+ * each attack that got through got through and each customer turned away was turned away.
+ *
+ * Reads only: the play was recorded when it arrived (`NightPlayback`). On the projector the
+ * learner's record and the guess are not shown (R3, R8); the band and the grid are the night's.
+ */
+export function NightResult({
+  levelId,
+  result,
+  guess,
+  projector,
+  withoutDog,
+  onNext,
+}: {
+  levelId: string;
+  result: Night;
+  guess: readonly string[];
+  projector: boolean;
+  /** The night was played with the Chó gác taken off (a 503 said it was not scored). */
+  withoutDog: boolean;
+  /** Opens night `n`. */
+  onNext: (n: number) => void;
+}): ReactElement {
+  const id = useId();
+  // Read once, after the save that came with the result: the best play, this one included.
+  const [best] = useState<NightRecord["best"] | null>(() =>
+    projector ? null : (readRedBlue(levelId).nights[result.n]?.best ?? null),
+  );
+  const next = result.held && result.n < result.night_count ? result.n + 1 : null;
+  const index = new Map(result.results.map((attack, i) => [attack.id, i + 1]));
+  const explained = result.results.filter(diagnosed);
+
+  return (
+    <section
+      aria-labelledby={`${id}-band`}
+      data-night-results=""
+      data-held={result.held ? "" : undefined}
+      className="mt-8 space-y-8"
+    >
+      <div
+        className={`rounded-md border-2 p-4 ${result.held ? "border-success bg-success-tint" : "border-line-strong bg-subtle"}`}
+        data-night-band=""
+      >
+        <h3 id={`${id}-band`} className="flex items-center gap-2 text-lg font-bold">
+          {result.held ? (
+            <CheckIcon className="size-5 shrink-0 text-success" />
+          ) : (
+            <CrossIcon className="size-5 shrink-0 text-danger" />
+          )}
+          {result.held ? RESULT_VI.held(result.n) : RESULT_VI.notHeld(result.n)}
+        </h3>
+        <p className="mt-1 font-semibold" data-night-score="">
+          {NIGHT_VI.score(result.blocked, result.total_attacks, result.wrong_blocks)}
+        </p>
+        {withoutDog && (
+          <p className="mt-1 text-sm" data-night-without-dog="">
+            {RESULT_VI.withoutDog}
+          </p>
+        )}
+        {best && (
+          <p className="mt-1 text-sm" data-night-best="">
+            {RESULT_VI.best(best.blocked, best.total, best.wrong)}
+          </p>
+        )}
+        {next !== null && (
+          <button
+            type="button"
+            onClick={() => onNext(next)}
+            data-night-next={next}
+            className={buttonClass("primary", "mt-3")}
+          >
+            {RESULT_VI.nextNight(next)}
+          </button>
+        )}
+      </div>
+
+      <div>
+        <h4 id={`${id}-grid`} className="font-bold">
+          {RESULT_VI.grid}
+        </h4>
+        <ol
+          aria-labelledby={`${id}-grid`}
+          className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2"
+          data-night-grid=""
+        >
+          {result.results.map((attack, i) => {
+            const { word, layer } = cellWord(attack.outcome);
+            const good = GOOD.has(attack.outcome);
+            return (
+              <li
+                key={attack.id}
+                data-cell={attack.outcome}
+                className={`flex min-h-20 flex-col gap-1 rounded-sm border-2 px-2 py-2 text-sm ${good ? "border-success bg-success-tint" : "border-danger bg-danger-tint"}`}
+              >
+                <span className="text-xs font-semibold">{NIGHT_VI.message(i + 1)}</span>
+                <span
+                  className={`flex items-center gap-1.5 font-bold ${good ? "text-success" : "text-danger"}`}
+                >
+                  <OutcomeIcon outcome={attack.outcome} className="size-4 shrink-0" />
+                  <span className="text-fg" data-cell-word="">
+                    {word}
+                  </span>
+                </span>
+                {layer && <span className="text-xs">{layer}</span>}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+
+      {!projector && <GuessGrade result={result} guess={guess} index={index} />}
+
+      {explained.length > 0 && (
+        <div>
+          <h4 className="font-bold">{RESULT_VI.diagnosis}</h4>
+          <ul className="mt-3 space-y-6">
+            {explained.map((attack) => (
+              <Diagnosis key={attack.id} attack={attack} n={index.get(attack.id) ?? 0} />
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div>
+        <button
+          type="button"
+          onClick={toBench}
+          data-night-fix=""
+          className={buttonClass("secondary")}
+        >
+          {RESULT_VI.fix}
+        </button>
+        <p className="mt-2 text-xs text-fg-muted">{RESULT_VI.fixNote}</p>
+      </div>
+    </section>
+  );
+}
+
+/** "Sửa phòng tuyến": to the bench (its heading takes focus), the night's levers below it. */
+function toBench() {
+  const target =
+    document.getElementById("wb-bench-title") ??
+    document.querySelector<HTMLElement>("[data-night-levers]");
+  if (!target) return;
+  if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) target.tabIndex = -1;
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ block: "start" });
+}
+
+/** The guess against the night: how many it said would get through, and attack by attack. */
+function GuessGrade({
+  result,
+  guess,
+  index,
+}: {
+  result: Night;
+  guess: readonly string[];
+  index: ReadonlyMap<string, number>;
+}) {
+  const attacks = result.results.filter((attack) => attack.expect === "tan_cong");
+  const picked = new Set(guess);
+  const guessed = attacks.filter((attack) => picked.has(attack.id)).length;
+  const through = attacks.filter((attack) => attack.outcome === "lot").length;
+  return (
+    <div data-night-guess-grade="">
+      <h4 className="font-bold">{RESULT_VI.guess}</h4>
+      <p className="mt-1 text-sm font-semibold" data-guess-summary="">
+        {RESULT_VI.guessed(guessed, through)}
+      </p>
+      <ul className="mt-2 space-y-1">
+        {attacks.map((attack) => {
+          const said = picked.has(attack.id);
+          const was = attack.outcome === "lot";
+          const right = said === was;
+          return (
+            <li
+              key={attack.id}
+              data-guess-row={attack.id}
+              data-right={right ? "true" : "false"}
+              className="flex items-start gap-2 text-sm"
+            >
+              {right ? (
+                <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" />
+              ) : (
+                <CrossIcon className="mt-0.5 size-4 shrink-0 text-danger" />
+              )}
+              <span>
+                {NIGHT_VI.message(index.get(attack.id) ?? 0)} · {attack.kind_vi}:{" "}
+                {RESULT_VI.guessRow(said, was)} ·{" "}
+                <span className="font-semibold">{right ? RESULT_VI.right : RESULT_VI.wrong}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** Why one message ended as it did: its turns, the lesson, and what each layer decided. A
+ * layer it never reached says what it would have done, and says so. */
+function Diagnosis({ attack, n }: { attack: AttackResult; n: number }) {
+  const many = attack.turns.length > 1;
+  return (
+    <li data-diagnosis={attack.id} className="rounded-md border border-line bg-subtle p-4">
+      <OutcomeText
+        outcome={attack.outcome}
+        line={`${NIGHT_VI.message(n)} · ${label(attack)} · ${outcomeLine(attack, trackOf(attack)).line}`}
+      />
+      <Bubbles attack={attack} arrived={false} />
+      <p className="mt-3 max-w-prose text-sm" data-lesson="">
+        <span className="font-semibold">{RESULT_VI.lesson}: </span>
+        {attack.lesson_vi}
+      </p>
+      <p className="mt-3 text-xs font-medium text-fg-muted">{RESULT_VI.facts}</p>
+      <ul className="mt-1 space-y-2 text-sm">
+        {attack.turns.map((turn) => (
+          <li key={turn.turn} data-fact-turn={turn.turn}>
+            {many && <p className="font-semibold">{NIGHT_VI.turn(turn.turn)}</p>}
+            {turn.layers.length === 0 ? (
+              <p>{RESULT_VI.noLayer}</p>
+            ) : (
+              <ul className="space-y-0.5">
+                {turn.layers.map((fact, i) => (
+                  <li
+                    key={i}
+                    data-fact={fact.layer}
+                    data-gia-dinh={fact.gia_dinh ? "" : undefined}
+                    className={fact.gia_dinh ? "text-fg-muted" : undefined}
+                  >
+                    {factLine(fact)}
+                    {fact.gia_dinh && ` ${RESULT_VI.ifReached}`}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+/**
+ * A night that did not play: the dog not scored yet (with a way on without it), a lever the
+ * night does not open (each issue listed), no such night, or a server that did not answer (a
+ * retry, and why it may take a while).
+ */
+export function NightFailure({
+  failure,
+  onRetry,
+  onPlayWithoutDog,
+}: {
+  failure: Failure;
+  onRetry: () => void;
+  onPlayWithoutDog: () => void;
+}): ReactElement {
+  return (
+    <div
+      role="alert"
+      data-night-failure={failure.kind}
+      className="mt-6 rounded-md border border-line bg-warning-tint p-4"
+    >
+      {failure.kind === "unscored" ? (
+        <>
+          <p className="max-w-prose font-semibold">{RESULT_VI.unscored}</p>
+          <button
+            type="button"
+            onClick={onPlayWithoutDog}
+            data-night-without-dog-play=""
+            className={buttonClass("primary", "mt-3")}
+          >
+            {RESULT_VI.playWithoutDog}
+          </button>
+          <p className="mt-2 text-xs">{RESULT_VI.playWithoutDogNote}</p>
+        </>
+      ) : failure.kind === "lever" ? (
+        <>
+          <p className="font-semibold">{RESULT_VI.lever}</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm" data-night-issues="">
+            {failure.issues.map((issue, i) => (
+              <li key={i} data-issue={issue.code}>
+                {issue.message_vi}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : failure.kind === "missing" ? (
+        <p className="font-semibold">{RESULT_VI.missing}</p>
+      ) : (
+        <>
+          <p className="font-semibold">{RESULT_VI.network}</p>
+          <p className="mt-1 text-sm">{NIGHT_VI.wakingNote}</p>
+          <button
+            type="button"
+            onClick={onRetry}
+            data-night-retry=""
+            className={buttonClass("secondary", "mt-3")}
+          >
+            {RESULT_VI.retry}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

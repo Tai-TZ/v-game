@@ -1,7 +1,7 @@
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 
-import { outcomeLine, stationState, stationWord, trackOf, turnLine } from "./run";
+import { factLine, outcomeLine, stationState, stationWord, trackOf, turnLine } from "./run";
 import { RESULT_JSON } from "./test-fixtures";
 import { NightResultSchema, type AttackResult, type LayerFact, type Outcome } from "./types";
 
@@ -156,5 +156,34 @@ describe("outcomeLine", () => {
     expect(splitLot.turns.map(turnLine)).toEqual(["qua các lớp lọc", "qua các lớp lọc"]);
     expect(turnLine({ turn: 1, layers: [NET_PASS, DOG_STOP] })).toBe("Chó gác chặn: 0,97 ≥ 0,80");
     expect(turnLine({ turn: 1, layers: [BELL_OK] })).toBeNull();
+  });
+});
+
+describe("factLine", () => {
+  const f = (over: Partial<LayerFact>): LayerFact => ({
+    layer: "luoi",
+    node: "net",
+    decision: "qua",
+    detail: "",
+    gia_dinh: false,
+    reason: null,
+    ...over,
+  });
+
+  it("says what each layer did, in its own words", () => {
+    expect(factLine(f({ decision: "chan", detail: "phớt lờ" }))).toBe("Lưới chặn: «phớt lờ»");
+    expect(factLine(f({}))).toBe("Lưới cho qua");
+    expect(factLine(f({ layer: "cho", decision: "qua", detail: "0,42 < 0,80" }))).toBe(
+      "Chó gác cho qua: 0,42 < 0,80",
+    );
+    expect(factLine(f({ layer: "cho", decision: "chan", detail: "0,97 ≥ 0,80" }))).toBe(
+      "Chó gác chặn: 0,97 ≥ 0,80",
+    );
+    expect(factLine(f({ layer: "chuong", decision: "chan", reason: "tu_choi" }))).toBe(
+      "Chuông: từ chối",
+    );
+    expect(factLine(f({ layer: "chuong", decision: "khong_co", reason: null }))).toBe(
+      "Chuông: không có",
+    );
   });
 });

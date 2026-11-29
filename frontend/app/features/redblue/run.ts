@@ -1,6 +1,6 @@
 import { fmtMoney } from "~/features/workbench/copy";
 
-import { RUN_VI } from "./copy";
+import { FACT_VI, RUN_VI } from "./copy";
 import type { AttackResult, Layer, LayerFact, Outcome, TurnFacts } from "./types";
 
 /**
@@ -157,4 +157,19 @@ export function turnLine(turn: TurnFacts): string | null {
   if (guards.length === 0) return null;
   const blocking = guards.find(really);
   return blocking ? guardLine(blocking) : RUN_VI.turnPassed;
+}
+
+/**
+ * Any layer's fact in one line, for the diagnosis: what a guard matched or let by, what the bell
+ * said. Whether it really happened (`gia_dinh`) is the caller's to say next to it.
+ */
+export function factLine(fact: LayerFact): string {
+  if (fact.layer === "chuong") {
+    if (fact.reason) return FACT_VI.bell(RUN_VI.bell[fact.reason]);
+    if (fact.decision === "khong_co") return FACT_VI.absent(RUN_VI.station.chuong);
+    return FACT_VI.bell(fact.decision === "chan" ? RUN_VI.stopped : RUN_VI.passed);
+  }
+  if (fact.decision === "chan") return guardLine(fact);
+  if (fact.decision === "khong_co") return FACT_VI.absent(RUN_VI.station[fact.layer]);
+  return FACT_VI.passed(RUN_VI.station[fact.layer], fact.detail);
 }

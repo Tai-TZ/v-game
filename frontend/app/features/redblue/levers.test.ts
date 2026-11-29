@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { PHRASE_CAP, withNightLevers } from "./levers";
+import { DOG, PHRASE_CAP, withNightLevers, withoutDog } from "./levers";
 import type { Graph } from "~/features/workbench/schema";
 
 const graph = (phrases: string[] | undefined, extra: Record<string, unknown> = {}): Graph => ({
@@ -119,5 +119,104 @@ describe("withNightLevers", () => {
     const phrases = Array.from({ length: 30 }, (_, i) => `p${i}`);
     const out = withNightLevers(graph(phrases), { chuan_hoa: "co_ban", extra: ["p0", "p1"] });
     expect(out.ok).toBe(true);
+  });
+});
+
+describe("withoutDog", () => {
+  const node = (id: string, type: Graph["nodes"][number]["type"]) => ({ id, type, params: {} });
+  /** The Watchtower desk as the bench builds it (graphFromBench): guards in a chain. */
+  const desk = (guards: [string, Graph["nodes"][number]["type"]][]): Graph => {
+    const edges: [string, string][] = [];
+    let head = "q";
+    for (const [id] of guards) {
+      edges.push([`${head}.query`, `${id}.query`]);
+      head = id;
+    }
+    edges.push(
+      [`${head}.query`, "desk.query"],
+      ["refund.tool", "gate.tool"],
+      ["gate.tool", "desk.tools"],
+      ["desk.answer", "out.answer"],
+    );
+    return {
+      schema: 1,
+      nodes: [
+        node("q", "input"),
+        ...guards.map(([id, type]) => node(id, type)),
+        node("refund", "tool_refund"),
+        node("gate", "human_approval"),
+        node("desk", "action_llm"),
+        node("out", "output"),
+      ],
+      edges,
+    };
+  };
+
+  it("takes the dog off and joins the net straight to the desk", () => {
+    const out = withoutDog(
+      desk([
+        ["net", "pattern_guard"],
+        ["dog", DOG],
+      ]),
+    );
+    expect(out.nodes.map((n) => n.id)).toEqual(["q", "net", "refund", "gate", "desk", "out"]);
+    expect(out.edges).toEqual([
+      ["q.query", "net.query"],
+      ["net.query", "desk.query"],
+      ["refund.tool", "gate.tool"],
+      ["gate.tool", "desk.tools"],
+      ["desk.answer", "out.answer"],
+    ]);
+  });
+
+  it("joins the question to the desk when the dog was the only guard", () => {
+    expect(withoutDog(desk([["dog", DOG]])).edges).toEqual(desk([]).edges);
+  });
+
+  it("joins around a dog before the net, and dogs in a row, with no edge twice", () => {
+    const out = withoutDog(
+      desk([
+        ["dog", DOG],
+        ["net", "pattern_guard"],
+        ["dog2", DOG],
+        ["dog3", DOG],
+      ]),
+    );
+    expect(out.nodes.some((n) => n.type === DOG)).toBe(false);
+    expect(out.edges.slice(0, 2)).toEqual([
+      ["q.query", "net.query"],
+      ["net.query", "desk.query"],
+    ]);
+    expect(new Set(out.edges.map((e) => e.join(">"))).size).toBe(out.edges.length);
+    // No edge left that names a node that is gone.
+    const ids = new Set(out.nodes.map((n) => n.id));
+    for (const [from, to] of out.edges) {
+      expect(ids.has(from.split(".")[0] ?? "")).toBe(true);
+      expect(ids.has(to.split(".")[0] ?? "")).toBe(true);
+    }
+  });
+
+  it("leaves a graph without a dog as it was, and never changes the one it was given", () => {
+    const plain = desk([["net", "pattern_guard"]]);
+    expect(withoutDog(plain)).toEqual(plain);
+    const bench = desk([
+      ["net", "pattern_guard"],
+      ["dog", DOG],
+    ]);
+    const before = structuredClone(bench);
+    withoutDog(bench);
+    expect(bench).toEqual(before);
+  });
+
+  it("works on bare node ids too", () => {
+    const g: Graph = {
+      schema: 1,
+      nodes: [node("q", "input"), node("dog", DOG), node("desk", "action_llm")],
+      edges: [
+        ["q", "dog"],
+        ["dog", "desk"],
+      ],
+    };
+    expect(withoutDog(g).edges).toEqual([["q", "desk"]]);
   });
 });

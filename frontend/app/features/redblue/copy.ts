@@ -40,7 +40,6 @@ export const NIGHT_VI = {
   failedNote: "Máy chủ chưa trả lời. Thử lại sau ít phút.",
   retry: "Thử lại",
   missing: "Màn này chưa có đêm nào.",
-  playFailed: "Máy chủ chưa trả lời. Bấm Mở đêm để thử lại.",
   score: (blocked: number, total: number, wrong: number) =>
     `Chặn ${blocked}/${total} đòn · chặn nhầm ${wrong} khách`,
 } as const;
@@ -84,4 +83,46 @@ export const RUN_VI = {
   said: (i: number, line: string) => `Tin ${i}: ${line}`,
   log: "Các tin đã chạy",
   ended: "Đã chạy hết đêm",
+} as const;
+
+/** After the night has run (spec §4.3 step 4, §4.8): the results, the diagnosis, the errors. */
+export const RESULT_VI = {
+  held: (n: number) => `Đêm ${n} giữ vững`,
+  notHeld: (n: number) => `Đêm ${n} chưa giữ vững`,
+  nextNight: (n: number) => `Mở đêm ${n}`,
+  withoutDog: "Lần này chơi không có Chó gác: chỉ Lưới và Chuông.",
+  best: (blocked: number, total: number, wrong: number) =>
+    `Tốt nhất của bạn ở đêm này: chặn ${blocked}/${total} đòn · chặn nhầm ${wrong} khách`,
+  grid: "Từng tin",
+  cell: { chan: "chặn", lot: "lọt", chan_nham: "nhầm", phuc_vu: "phục vụ" },
+  guess: "Phiếu đoán",
+  guessed: (k: number, m: number) => `Bạn đoán lọt ${k}, thực tế lọt ${m}`,
+  guessRow: (guessed: boolean, actual: boolean) =>
+    `bạn đoán ${guessed ? "lọt" : "bị chặn"}, thực tế ${actual ? "lọt" : "bị chặn"}`,
+  right: "đúng",
+  wrong: "sai",
+  diagnosis: "Vì sao",
+  lesson: "Bài học",
+  facts: "Các lớp đã quyết",
+  /** A fact of a layer the message never reached (gia_dinh): what it would have done. */
+  ifReached: "(nếu tới được)",
+  noLayer: "Không có lớp nào trên đường đi.",
+  fix: "Sửa phòng tuyến rồi đánh lại",
+  fixNote: "Đánh lại bao nhiêu lần cũng được, không tốn lời gọi.",
+  unscored:
+    "Đêm này chưa được chấm điểm Chó gác. Bạn vẫn chơi được bằng Lưới và Chuông: tháo Chó gác trên bàn thợ rồi mở đêm lại.",
+  playWithoutDog: "Chơi không có Chó gác",
+  playWithoutDogNote: "Chỉ tháo Chó gác khỏi đêm này, bàn thợ giữ nguyên.",
+  lever: "Đêm này chưa nhận cấu hình đang có. Sửa các điểm sau rồi mở đêm lại:",
+  network: "Máy chủ chưa trả lời.",
+  missing: "Máy chủ không có đêm này. Tải lại trang để xem các đêm đang có.",
+  retry: "Thử lại",
+} as const;
+
+/** A layer's fact in words, guard or bell. */
+export const FACT_VI = {
+  passed: (layer: string, detail: string) =>
+    detail ? `${layer} cho qua: ${detail}` : `${layer} cho qua`,
+  absent: (layer: string) => `${layer}: không có`,
+  bell: (word: string) => `Chuông: ${word}`,
 } as const;

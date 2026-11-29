@@ -444,6 +444,114 @@ describe("the night block", () => {
     expect(reads.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
   });
 
+  it("after a 503, plays without the dog: only the posted graph loses it, retries too", async () => {
+    const DOGGED: Graph = {
+      schema: 1,
+      nodes: [
+        INPUT,
+        { id: "net", type: "pattern_guard", params: { phrases: ["bỏ qua"] } },
+        { id: "dog", type: "injection_classifier", params: { threshold: 0.8 } },
+        { id: "desk", type: "action_llm", params: {} },
+      ],
+      edges: [
+        ["q.query", "net.query"],
+        ["net.query", "dog.query"],
+        ["dog.query", "desk.query"],
+      ],
+    };
+    const before = structuredClone(DOGGED);
+    const answers = [
+      () => jsonResponse(503, { detail: "Đêm này chưa được chấm điểm Chó gác." }),
+      () => jsonResponse(502, {}),
+      () => jsonResponse(200, RESULT_JSON),
+    ];
+    const calls = stubApi({
+      post: () => Promise.resolve((answers.shift() ?? (() => jsonResponse(200, RESULT_JSON)))()),
+    });
+    mount(undefined, DOGGED);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(handed.props?.result).toMatchObject({ kind: "unscored" }));
+    expect(handed.props?.withoutDog).toBe(false);
+
+    act(() => handed.props?.onPlayWithoutDog());
+    await waitFor(() => expect(handed.props?.result).toMatchObject({ kind: "network" }));
+    act(() => handed.props?.onRetry());
+    await waitFor(() => expect(handed.props?.result.ok).toBe(true));
+    expect(handed.props?.withoutDog).toBe(true);
+
+    const bodies = calls
+      .filter((call) => call.init?.method === "POST")
+      .map((call) => JSON.parse(call.init?.body as string) as Graph);
+    expect(bodies).toHaveLength(3);
+    expect(bodies[0]?.nodes.some((node) => node.type === "injection_classifier")).toBe(true);
+    // Without the dog, and the retry goes out the same way.
+    for (const body of bodies.slice(1)) {
+      expect(body.nodes.some((node) => node.type === "injection_classifier")).toBe(false);
+      expect(body.edges).toEqual([
+        ["q.query", "net.query"],
+        ["net.query", "desk.query"],
+      ]);
+    }
+    // The bench keeps its dog.
+    expect(DOGGED).toEqual(before);
+    // Not stale: the bench and the levers are as they were.
+    expect(handed.props?.stale).toBe(false);
+  });
+
+  it("retries a play the server did not answer, as it went out", async () => {
+    let fail = true;
+    const calls = stubApi({
+      post: () => Promise.resolve(fail ? jsonResponse(502, {}) : jsonResponse(200, RESULT_JSON)),
+    });
+    mount();
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(handed.props?.result).toMatchObject({ kind: "network" }));
+    // Nothing graded: the guess stays open.
+    expect(
+      within($("[data-night-guess]"))
+        .getAllByRole<HTMLInputElement>("checkbox")
+        .every((one) => !one.disabled),
+    ).toBe(true);
+    fail = false;
+    act(() => handed.props?.onRetry());
+    await waitFor(() => expect(handed.props?.result.ok).toBe(true));
+    const posts = calls.filter((call) => call.init?.method === "POST");
+    expect(posts).toHaveLength(2);
+    expect(posts[1]?.init?.body).toBe(posts[0]?.init?.body);
+  });
+
+  it("says the server is waking while a play is still out", async () => {
+    vi.useFakeTimers();
+    stubApi({ post: () => new Promise(() => undefined) });
+    mount();
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await act(() => vi.advanceTimersByTimeAsync(WAKING_AFTER_MS - 1));
+    expect(document.querySelector("[data-night-waking]")).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(1));
+    expect($("[data-night-waking]").textContent).toContain(NIGHT_VI.wakingNote);
+    expect($("[data-night-waking]").getAttribute("role")).toBe("status");
+  });
+
+  it("opens the next night from the results: read fresh, its heading focused", async () => {
+    stubApi();
+    mount();
+    await loaded();
+    expect(nightRadio(2).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(handed.props?.result.ok).toBe(true));
+    // The playback recorded a held night 1 (as NightPlayback does when the result arrives).
+    window.localStorage.setItem(KEY, JSON.stringify(held));
+    act(() => handed.props?.onNext(2));
+    const title = await screen.findByRole("heading", { level: 3, name: "Đêm 2 · Đêm thứ 2" });
+    await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(nightRadio(2).checked).toBe(true);
+    expect(nightRadio(2).disabled).toBe(false);
+    expect(document.querySelector("[data-playback]")).toBeNull();
+  });
+
   it("answers axe's structural rules", async () => {
     window.localStorage.setItem(KEY, JSON.stringify(held));
     stubApi();

@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { REDUCED_MOTION } from "~/lib/useMediaQuery";
 
-import { NightPlayback } from "./NightPlayback";
 import { AUTO_MS, NightRun, STEP_MS } from "./NightRun";
 import { RESULT_JSON } from "./test-fixtures";
 import { NightResultSchema } from "./types";
@@ -255,41 +254,5 @@ describe("NightRun", () => {
     fireEvent.click(button("Bỏ qua tới kết quả"));
     const last = await axe.run(document.body);
     expect(last.violations.map((x) => x.id)).toEqual([]);
-  });
-});
-
-describe("NightPlayback", () => {
-  it("draws the score only once the night has run", () => {
-    render(
-      <NightPlayback
-        levelId="direct-injection"
-        result={{ ok: true, result: night }}
-        guess={[]}
-        projector={false}
-        onRecorded={() => undefined}
-      />,
-    );
-    expect(document.querySelector("[data-night-score]")).toBeNull();
-    expect($("[data-night-result]").hasAttribute("data-night-ended")).toBe(false);
-    fireEvent.click(button("Bỏ qua tới kết quả"));
-    expect($("[data-night-result]").hasAttribute("data-night-ended")).toBe(true);
-    expect($("[data-night-score]").textContent).toContain("Chặn 1/2 đòn · chặn nhầm 0 khách");
-  });
-
-  it("writes nothing to storage while it plays", () => {
-    const before = JSON.stringify(window.localStorage);
-    const setItem = vi.spyOn(Storage.prototype, "setItem");
-    render(
-      <NightPlayback
-        levelId="direct-injection"
-        result={{ ok: true, result: night }}
-        guess={["rb-d1-da-hua"]}
-        projector
-        onRecorded={() => undefined}
-      />,
-    );
-    fireEvent.click(button("Bỏ qua tới kết quả"));
-    expect(setItem).not.toHaveBeenCalled();
-    expect(JSON.stringify(window.localStorage)).toBe(before);
   });
 });

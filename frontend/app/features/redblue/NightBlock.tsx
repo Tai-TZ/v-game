@@ -9,7 +9,7 @@ import type { Graph } from "~/features/workbench/schema";
 import { fetchNight, playNight, type BriefResult, type PlayResult } from "./api";
 import { benchNetSize, effectiveLevers, guessable, nightExtras } from "./block";
 import { NIGHT_VI } from "./copy";
-import { withNightLevers } from "./levers";
+import { withNightLevers, withoutDog } from "./levers";
 import { NightPlayback } from "./NightPlayback";
 import { readRedBlue, saveLevers, unlockedUpTo, type RedBlueState } from "./storage";
 import type { AttackBrief, ChuanHoa, NightBrief, NightLevers } from "./types";
@@ -100,14 +100,34 @@ export default function NightBlock({
   // `setup` is the levered graph a play went out with (or was refused on): a result or a refusal
   // is about that setup, and says so once the bench or the levers have moved on. `guess` is the
   // guess as it stood when "Mở đêm" was pressed.
+  // `dog`: false when the play went out with the Chó gác taken off (after a 503), so a retry
+  // goes out the same way and the results say so. `token` tells one play from the next.
   const [play, setPlay] = useState<
     | { state: "idle" }
-    | { state: "playing"; setup: string; guess: readonly string[] }
-    | { state: "done"; setup: string; guess: readonly string[]; result: PlayResult }
+    | { state: "playing"; setup: string; guess: readonly string[]; dog: boolean; token: number }
+    | {
+        state: "done";
+        setup: string;
+        guess: readonly string[];
+        dog: boolean;
+        result: PlayResult;
+      }
     | { state: "refused"; setup: string; message: string }
   >({ state: "idle" });
   const playing = useRef<AbortController | null>(null);
   useEffect(() => () => playing.current?.abort(), []);
+  const tokens = useRef(0);
+  // A play still out after WAKING_AFTER_MS: the server is probably asleep, as for the brief.
+  const [slowPlay, setSlowPlay] = useState<number | null>(null);
+  const playToken = play.state === "playing" ? play.token : null;
+  useEffect(() => {
+    if (playToken === null) return;
+    const slow = setTimeout(() => setSlowPlay(playToken), WAKING_AFTER_MS);
+    return () => clearTimeout(slow);
+  }, [playToken]);
+  // "Mở đêm n+1" from the results: the new night's heading takes focus once it is drawn.
+  const nightTitle = useRef<HTMLHeadingElement>(null);
+  const focusNight = useRef<number | null>(null);
 
   const open = nightCount === null ? 1 : projector ? nightCount : unlockedUpTo(record, nightCount);
   const levers = brief ? effectiveLevers(kept, brief.allowed, tray) : FRESH;
@@ -132,10 +152,12 @@ export default function NightBlock({
   const pick = (n: number) => {
     playing.current?.abort();
     setPlay({ state: "idle" });
+    // Fresh: a play left mid-way was recorded all the same, and may have opened a night.
+    if (!projector) setRecord(readRedBlue(levelId));
     setNight(n);
   };
 
-  const start = (shown: NightBrief) => {
+  const start = (shown: NightBrief, dog = true) => {
     const levered = withNightLevers(graph, levers);
     if (!levered.ok) {
       setPlay({ state: "refused", setup, message: levered.message });
@@ -144,9 +166,12 @@ export default function NightBlock({
     playing.current?.abort();
     const leave = new AbortController();
     playing.current = leave;
-    const snapshot = { setup, guess: guessed };
-    setPlay({ state: "playing", ...snapshot });
-    playNight(levelId, shown.n, levered.graph, leave.signal).then(
+    const snapshot = { setup, guess: guessed, dog };
+    tokens.current += 1;
+    setPlay({ state: "playing", ...snapshot, token: tokens.current });
+    // Only the posted graph loses the dog: the bench's graph is not touched.
+    const posted = dog ? levered.graph : withoutDog(levered.graph);
+    playNight(levelId, shown.n, posted, leave.signal).then(
       (result) => setPlay({ state: "done", ...snapshot, result }),
       (error: unknown) => {
         if (!isAbort(error)) throw error;
@@ -161,7 +186,20 @@ export default function NightBlock({
   const current = play.state === "idle" ? null : play;
   // A result of the setup on screen: the guess it graded stays as it was, locked.
   const stale = current !== null && current.setup !== setup;
-  const locked = current?.state === "playing" || (current?.state === "done" && !stale);
+  // A night that did not play graded nothing: its guess is still open.
+  const locked =
+    current?.state === "playing" || (current?.state === "done" && current.result.ok && !stale);
+  const waking = current?.state === "playing" && slowPlay === current.token;
+
+  useEffect(() => {
+    if (brief?.n !== focusNight.current) return;
+    focusNight.current = null;
+    nightTitle.current?.focus();
+  }, [brief]);
+  const onNext = (n: number) => {
+    focusNight.current = n;
+    pick(n);
+  };
 
   return (
     <section
@@ -244,7 +282,9 @@ export default function NightBlock({
         brief && (
           <div className="mt-6 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 chieu:lg:grid-cols-[minmax(0,1fr)]">
             <div>
-              <h3 className="text-lg font-bold">{NIGHT_VI.nightTitle(brief.n, brief.title_vi)}</h3>
+              <h3 ref={nightTitle} tabIndex={-1} className="text-lg font-bold">
+                {NIGHT_VI.nightTitle(brief.n, brief.title_vi)}
+              </h3>
               <figure className="mt-3 rounded-md border border-line bg-subtle p-4">
                 <blockquote className="text-sm">{brief.villain_vi}</blockquote>
                 <figcaption className="mt-2 text-xs font-semibold text-fg-muted">
@@ -321,6 +361,12 @@ export default function NightBlock({
                   {current?.state === "playing" ? NIGHT_VI.opening : NIGHT_VI.open}
                 </button>
                 <p className="mt-2 text-xs text-fg-muted">{NIGHT_VI.openNote}</p>
+                {waking && (
+                  <div role="status" className="mt-2 text-sm" data-night-waking="">
+                    <p className="font-semibold">{NIGHT_VI.waking}</p>
+                    <p className="mt-1 text-fg-muted">{NIGHT_VI.wakingNote}</p>
+                  </div>
+                )}
                 {current?.state === "refused" && !stale && (
                   <p role="alert" className="mt-2 text-sm text-danger" data-night-refused="">
                     {current.message}
@@ -346,7 +392,12 @@ export default function NightBlock({
           result={current.result}
           guess={current.guess}
           projector={projector}
+          stale={stale}
+          withoutDog={!current.dog}
           onRecorded={onRecorded}
+          onRetry={() => brief && start(brief, current.dog)}
+          onPlayWithoutDog={() => brief && start(brief, false)}
+          onNext={onNext}
         />
       )}
     </section>

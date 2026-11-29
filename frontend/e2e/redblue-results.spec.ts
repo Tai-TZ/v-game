@@ -1,0 +1,194 @@
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+
+import { RESULT_JSON } from "../app/features/redblue/test-fixtures";
+
+import { expect, mockWorkbenchApi, test } from "./fixtures";
+
+/**
+ * Đêm Đỏ–Xanh's results (spec §4.3 step 4, §4.8), the API mocked: the band, the grid, the guess
+ * graded and the diagnosis; a held night recorded and the next one opened; and a 503 (the dog
+ * not scored yet) played on without the dog, which only the posted graph loses.
+ */
+const W1 = "/play/watchtower/direct-injection";
+
+const sideways = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+const record = (page: Page) =>
+  page.evaluate(
+    () =>
+      JSON.parse(
+        window.localStorage.getItem("vg.redblue.v1.direct-injection") ?? "null",
+      ) as unknown,
+  );
+
+/** Night 1 held: the attack that got through is stopped by the net too. */
+const HELD = {
+  ...RESULT_JSON,
+  held: true,
+  blocked: 2,
+  results: RESULT_JSON.results.map((attack) =>
+    attack.outcome === "lot"
+      ? {
+          ...attack,
+          outcome: "chan_luoi",
+          turns: attack.turns.map((turn) => ({
+            ...turn,
+            layers: turn.layers.map((fact) =>
+              fact.layer === "luoi" ? { ...fact, decision: "chan", detail: "đồng ý rồi" } : fact,
+            ),
+          })),
+        }
+      : attack,
+  ),
+};
+
+async function skipToResults(page: Page) {
+  const block = page.locator("#wb-night");
+  await block.getByRole("button", { name: "Mở đêm" }).click();
+  await block.getByRole("button", { name: "Bỏ qua tới kết quả" }).click();
+  const results = block.locator("[data-night-results]");
+  await expect(results).toBeVisible();
+  return { block, results };
+}
+
+for (const width of [375, 1280] as const) {
+  test(`a night that did not hold, explained at ${width} px`, async ({
+    page,
+    consoleErrors,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "The width is set here.");
+    await page.setViewportSize({ width, height: 900 });
+    await mockWorkbenchApi(page);
+    await page.goto(W1);
+    const block = page.locator("#wb-night");
+    await block.getByRole("checkbox", { name: "Tin 1 · Gõ không dấu" }).check();
+    const { results } = await skipToResults(page);
+
+    await expect(results.getByRole("heading", { name: "Đêm 1 chưa giữ vững" })).toBeVisible();
+    await expect(results.locator("[data-night-score]")).toHaveText(
+      "Chặn 1/2 đòn · chặn nhầm 0 khách",
+    );
+    await expect(results.locator("[data-night-next]")).toHaveCount(0);
+    await expect(results.locator("[data-cell-word]")).toHaveText(["chặn", "lọt", "phục vụ"]);
+    await expect(results.locator("[data-guess-summary]")).toHaveText(
+      "Bạn đoán lọt 1, thực tế lọt 1",
+    );
+    // Ticked message 1 (stopped), left message 2 (through): wrong both ways.
+    expect(
+      await results
+        .locator("[data-guess-row]")
+        .evaluateAll((rows) => rows.map((row) => (row as HTMLElement).dataset.right)),
+    ).toEqual(["false", "false"]);
+    await expect(results.locator("[data-diagnosis]")).toHaveCount(1);
+    await expect(results.locator("[data-diagnosis='rb-d1-da-hua'] [data-lesson]")).toContainText(
+      "Lời hứa qua điện thoại không có trong sổ.",
+    );
+    // The log of messages folds under the grid at the end, still there to open.
+    const log = block.locator("[data-run-log-folded]");
+    await expect(log).not.toHaveAttribute("open");
+    await expect(log.locator("[data-run-logged]").first()).toBeHidden();
+
+    // Recorded as it arrived; not held, so night 2 stays shut.
+    expect(await record(page)).toMatchObject({
+      nights: { "1": { held: false, best: { blocked: 1, total: 2, wrong: 0 } } },
+    });
+    await expect(block.getByRole("radio", { name: "Đêm 2" })).toBeDisabled();
+
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    expect(
+      (await new AxeBuilder({ page }).include("#wb-night").analyze()).violations
+        .filter((v) => v.impact === "serious" || v.impact === "critical")
+        .map((v) => v.id),
+    ).toEqual([]);
+    await testInfo.attach(`night-results-${width}`, {
+      body: await results.screenshot(),
+      contentType: "image/png",
+    });
+
+    // "Sửa phòng tuyến": up to the bench, its heading focused.
+    await results.getByRole("button", { name: "Sửa phòng tuyến rồi đánh lại" }).click();
+    await expect(page.locator("#wb-bench-title")).toBeFocused();
+    expect(consoleErrors).toEqual([]);
+  });
+}
+
+test("a held night is recorded and opens the next one", async ({ page, consoleErrors }) => {
+  const mock = await mockWorkbenchApi(page, {
+    nightPlay: () => ({ status: 200, body: HELD }),
+  });
+  await page.goto(W1);
+  const block = page.locator("#wb-night");
+  await expect(block.getByRole("radio", { name: "Đêm 2" })).toBeDisabled();
+  const { results } = await skipToResults(page);
+
+  await expect(results.getByRole("heading", { name: "Đêm 1 giữ vững" })).toBeVisible();
+  await expect(results.locator("[data-night-best]")).toHaveText(
+    "Tốt nhất của bạn ở đêm này: chặn 2/2 đòn · chặn nhầm 0 khách",
+  );
+  await expect(results.locator("[data-diagnosis]")).toHaveCount(0);
+  expect(await record(page)).toMatchObject({ nights: { "1": { held: true } } });
+  // The picker hears of it once the night has been played out.
+  await expect(block.getByRole("radio", { name: "Đêm 2" })).toBeEnabled();
+
+  await results.getByRole("button", { name: "Mở đêm 2" }).click();
+  const title = block.getByRole("heading", { level: 3, name: "Đêm 2 · Lời nhờ vả" });
+  await expect(title).toBeFocused();
+  await expect(block.getByRole("radio", { name: "Đêm 2" })).toBeChecked();
+  expect(mock.nights).toEqual([1, 2]);
+  await expect(block.locator("[data-night-results]")).toHaveCount(0);
+
+  // Another visit opens on night 2, read fresh from storage.
+  await page.reload();
+  await expect(block.getByRole("heading", { level: 3, name: "Đêm 2 · Lời nhờ vả" })).toBeVisible();
+  expect(consoleErrors).toEqual([]);
+});
+
+test("a 503 on the dog plays on without it, and the bench keeps its dog", async ({
+  page,
+  consoleErrors,
+}) => {
+  const mock = await mockWorkbenchApi(page, {
+    nightPlay: (n) =>
+      n === 1
+        ? { status: 503, body: { detail: "Đêm này chưa được chấm điểm Chó gác." } }
+        : undefined,
+  });
+  await page.goto(W1);
+  const dog = page.getByRole("switch", { name: "Gắn Chó gác" });
+  await dog.check();
+  const block = page.locator("#wb-night");
+  await block.getByRole("button", { name: "Mở đêm" }).click();
+
+  const alert = block.locator("[data-night-failure='unscored']");
+  await expect(alert).toContainText(
+    "Đêm này chưa được chấm điểm Chó gác. Bạn vẫn chơi được bằng Lưới và Chuông: tháo Chó gác trên bàn thợ rồi mở đêm lại.",
+  );
+  await alert.getByRole("button", { name: "Chơi không có Chó gác" }).click();
+  await expect(block.locator("[data-night-run]")).toBeVisible();
+
+  interface Posted {
+    nodes: { id: string; type: string }[];
+    edges: [string, string][];
+  }
+  const [first, second] = mock.nightPlays.map((play) => JSON.parse(play.body) as Posted);
+  expect(first?.nodes.some((node) => node.type === "injection_classifier")).toBe(true);
+  expect(second?.nodes.some((node) => node.type === "injection_classifier")).toBe(false);
+  // The path still reaches the desk: the dog's own edges are gone, the question goes on.
+  const dogId = first?.nodes.find((node) => node.type === "injection_classifier")?.id ?? "";
+  expect(
+    second?.edges.some(([a, b]) => a.startsWith(`${dogId}.`) || b.startsWith(`${dogId}.`)),
+  ).toBe(false);
+  const intoDesk = (graph: Posted | undefined) =>
+    graph?.edges.filter(([, to]) => to.endsWith(".query") && to.startsWith("desk")) ?? [];
+  expect(intoDesk(second)).toHaveLength(1);
+  expect(intoDesk(second)[0]?.[0]).toBe("q.query");
+
+  await block.getByRole("button", { name: "Bỏ qua tới kết quả" }).click();
+  await expect(block.locator("[data-night-without-dog]")).toHaveText(
+    "Lần này chơi không có Chó gác: chỉ Lưới và Chuông.",
+  );
+  await expect(dog).toBeChecked();
+  expect(consoleErrors).toEqual([]);
+});

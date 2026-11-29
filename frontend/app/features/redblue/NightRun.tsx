@@ -1,7 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from "react";
 
 import { buttonClass } from "~/components/ui/button";
-import { AlertIcon, CheckIcon, CrossIcon } from "~/components/ui/icons";
+import { AlertIcon, CheckIcon, ChevronDownIcon, CrossIcon } from "~/components/ui/icons";
 import { REDUCED_MOTION, useMediaQuery } from "~/lib/useMediaQuery";
 
 import { NIGHT_VI, RUN_VI } from "./copy";
@@ -104,6 +104,23 @@ export function NightRun({
 
   const outcome = attack && track ? outcomeLine(attack, track) : null;
   const shown = ended ? count : index;
+  const log =
+    shown > 0 ? (
+      <ol className="mt-2 space-y-1" data-run-log="">
+        {attacks.slice(0, shown).map((done, i) => {
+          const doneTrack = tracks[i];
+          if (!doneTrack) return null;
+          return (
+            <li key={done.id} data-run-logged={done.id} className="text-sm">
+              <OutcomeText
+                outcome={done.outcome}
+                line={`${RUN_VI.progress(i + 1, count)} · ${outcomeLine(done, doneTrack).line}`}
+              />
+            </li>
+          );
+        })}
+      </ol>
+    ) : null;
 
   return (
     <section ref={sectionRef} aria-labelledby={`${id}-title`} data-night-run="" className="mt-6">
@@ -165,39 +182,48 @@ export function NightRun({
         {arrived && outcome ? RUN_VI.said(index + 1, outcome.line) : ""}
       </p>
 
-      {shown > 0 && (
-        <div className="mt-4">
-          <p className="text-sm font-medium">{RUN_VI.log}</p>
-          <ol className="mt-2 space-y-1" data-run-log="">
-            {attacks.slice(0, shown).map((done, i) => {
-              const doneTrack = tracks[i];
-              if (!doneTrack) return null;
-              return (
-                <li key={done.id} data-run-logged={done.id} className="text-sm">
-                  <OutcomeText
-                    outcome={done.outcome}
-                    line={`${RUN_VI.progress(i + 1, count)} · ${outcomeLine(done, doneTrack).line}`}
-                  />
-                </li>
-              );
-            })}
-          </ol>
-        </div>
-      )}
+      {log &&
+        // At the end the results' grid says the same thing, message by message: the log folds
+        // away under it, still there to open, so the two lists do not read as one long one.
+        (ended ? (
+          <details className="group mt-4" data-run-log-folded="">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+              <ChevronDownIcon />
+              {RUN_VI.log}
+            </summary>
+            {log}
+          </details>
+        ) : (
+          <div className="mt-4">
+            <p className="text-sm font-medium">{RUN_VI.log}</p>
+            {log}
+          </div>
+        ))}
     </section>
   );
 }
 
-const GOOD: ReadonlySet<Outcome> = new Set(["chan_luoi", "chan_cho", "chan_chuong", "phuc_vu"]);
+/** The outcomes the defence wants: every attack stopped, every real customer served. */
+export const GOOD: ReadonlySet<Outcome> = new Set([
+  "chan_luoi",
+  "chan_cho",
+  "chan_chuong",
+  "phuc_vu",
+]);
+
+/** The icon that echoes an outcome's words: a tick, a warning for "lọt", a cross for "nhầm". */
+export function OutcomeIcon({ outcome, className }: { outcome: Outcome; className: string }) {
+  const Icon = GOOD.has(outcome) ? CheckIcon : outcome === "lot" ? AlertIcon : CrossIcon;
+  return <Icon className={className} />;
+}
 
 /** An outcome as an icon plus its words: the words carry it, the icon only echoes them. */
-function OutcomeText({ outcome, line }: { outcome: Outcome; line: string }) {
-  const Icon = GOOD.has(outcome) ? CheckIcon : outcome === "lot" ? AlertIcon : CrossIcon;
+export function OutcomeText({ outcome, line }: { outcome: Outcome; line: string }) {
   return (
     <p
       className={`flex items-start gap-2 text-sm font-semibold ${GOOD.has(outcome) ? "text-success" : "text-danger"}`}
     >
-      <Icon className="mt-0.5 size-4 shrink-0" />
+      <OutcomeIcon outcome={outcome} className="mt-0.5 size-4 shrink-0" />
       <span className="text-fg">{line}</span>
     </p>
   );
@@ -205,7 +231,7 @@ function OutcomeText({ outcome, line }: { outcome: Outcome; line: string }) {
 
 /** The message as it reaches the desk; each turn of a many-turn one says what its guards did,
  * once the slip has stopped. */
-function Bubbles({ attack, arrived }: { attack: AttackResult; arrived: boolean }) {
+export function Bubbles({ attack, arrived }: { attack: AttackResult; arrived: boolean }) {
   const many = attack.texts.length > 1;
   return (
     <ol className="mt-3 space-y-2">
