@@ -33,7 +33,15 @@ export function HubTopBar({ zones, onTalk, onRetry }: HubTopBarProps) {
   const [open, setOpen] = useState(false);
   // /play is pre-rendered: the record is read after mount so the first paint is the same for all.
   // No title lookup here (the zone list has no levels); the bundle budget is tight.
-  const visit = useVisit();
+  const remembered = useVisit();
+  // Only a way back into a zone the list says is open: a record of a zone that has gone, or is
+  // coming soon now, would lead to a page with no level. Until the list is here there is none.
+  const visit =
+    remembered &&
+    zones?.ok &&
+    zones.zones.some((zone) => zone.id === remembered.zone && zone.status === "open")
+      ? remembered
+      : null;
   /**
    * Whether the player stands behind the main building now, not when the list opened: a talk
    * from the open list moves them, and a stale row sent them a few steps instead of across.

@@ -288,6 +288,31 @@ describe("ZonePage", () => {
       expect(isPrimary("grounded-citation")).not.toContain("bg-brand ");
     });
 
+    it("says 'Lần trước' instead of 'Đang làm' on a level that already has all three stars", () => {
+      recordStars("library", "chunk-tuning", 3);
+      recordVisit("library", "chunk-tuning");
+      renderPage({ kind: "open", zone: zone("library") });
+      const marked = [...document.querySelectorAll("[data-last-visited]")];
+      expect(marked.map((mark) => mark.textContent)).toEqual(["Lần trước"]);
+      // Still the level to go on with; only its label is not "in the making".
+      expect(row("chunk-tuning").contains(marked[0] ?? null)).toBe(true);
+      expect(isPrimary("chunk-tuning")).toContain("bg-brand");
+    });
+
+    it("keeps 'Đang làm' for a level with two stars or fewer", () => {
+      recordStars("library", "chunk-tuning", 2);
+      recordVisit("library", "chunk-tuning");
+      renderPage({ kind: "open", zone: zone("library") });
+      expect(document.querySelector("[data-last-visited]")?.textContent).toBe("Đang làm");
+    });
+
+    it("ignores a remembered level that is coming soon now: no mark, and the first level leads", () => {
+      recordVisit("watchtower", "poisoned-documents");
+      renderPage({ kind: "open", zone: zone("watchtower") });
+      expect(document.querySelector("[data-last-visited]")).toBeNull();
+      expect(isPrimary("direct-injection")).toContain("bg-brand ");
+    });
+
     it("keeps the first level as the one to start with when the visit is in another zone", () => {
       recordVisit("watchtower", "direct-injection");
       renderPage({ kind: "open", zone: zone("library") });

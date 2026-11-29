@@ -78,10 +78,14 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
   const mine = useMyRecord();
   switch (data.kind) {
     case "open": {
-      // The level last opened in this zone is the one to go back to; with none, the first.
+      // The level last opened in this zone is the one to go back to; with none, the first. A
+      // level that has gone back to "coming soon" since is not a place to go back to.
       const levels = byOrder(data.zone);
       const visited = levels.find(
-        (level) => mine?.visit?.zone === data.zone.id && mine.visit.level === level.id,
+        (level) =>
+          level.status === "open" &&
+          mine?.visit?.zone === data.zone.id &&
+          mine.visit.level === level.id,
       );
       return (
         <Frame back={hubAt(data.zone)}>
@@ -133,12 +137,15 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                     {level.status === "open" && mine && (
                       <StarRow stars={levelStars(mine.progress, data.zone.id, level.id)} />
                     )}
-                    {visited?.id === level.id && (
+                    {visited?.id === level.id && mine && (
                       <span
                         data-last-visited=""
                         className="rounded-sm bg-brand-tint px-2 py-0.5 text-xs font-semibold text-brand"
                       >
-                        Đang làm
+                        {/* A level with all three stars is done, not in the making. */}
+                        {levelStars(mine.progress, data.zone.id, level.id) >= 3
+                          ? "Lần trước"
+                          : "Đang làm"}
                       </span>
                     )}
                   </div>

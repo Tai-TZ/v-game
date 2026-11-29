@@ -8,6 +8,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { recordVisit } from "~/features/progress/visit";
 import { ThemeProvider } from "~/features/theme/context";
 import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
+import type { ZoneListResult } from "~/features/zones/api";
+import type { ZoneSummary } from "~/features/zones/schema";
 
 import { BACK_SPOT, NPCS, routeTo, SPAWN, SPAWN_HEADING, SPEAKERS, talkSpot } from "../layout";
 import { hubStore } from "../store";
@@ -27,14 +29,28 @@ const names = Object.fromEntries(
   NPCS.map(({ id }) => [id, catalog.manifests[catalog.defaultId]?.campus.npcs[id].name]),
 );
 
+const summary = (id: ZoneSummary["id"], status: ZoneSummary["status"]): ZoneSummary => ({
+  id,
+  name: id,
+  summary: "",
+  concepts: [],
+  location: id as ZoneSummary["location"],
+  status,
+  level_count: 3,
+});
+const OPEN_LIBRARY: ZoneListResult = {
+  ok: true,
+  zones: [summary("library", "open"), summary("market", "coming_soon")],
+};
+
 /** The top bar as /play wires it: a row of the list talks through the store. */
-function show() {
+function show(zones?: ZoneListResult) {
   const router = createMemoryRouter([
     {
       path: "*",
       element: (
         <HubTopBar
-          zones={undefined}
+          zones={zones}
           onTalk={(who) => hubStore.getState().talkTo(who)}
           onRetry={() => undefined}
         />
@@ -105,15 +121,35 @@ describe("the zone list's way to the back of campus", () => {
 });
 
 describe("where was I", () => {
+  const chip = () => screen.queryByRole("link", { name: "Tiếp tục màn đang làm" });
+
   it("offers a way back to the level last opened, and nothing before one was", () => {
-    show();
-    expect(screen.queryByRole("link", { name: "Tiếp tục màn đang làm" })).toBeNull();
+    show(OPEN_LIBRARY);
+    expect(chip()).toBeNull();
     cleanup();
     recordVisit("library", "chunk-tuning");
-    show();
-    expect(screen.getByRole("link", { name: "Tiếp tục màn đang làm" }).getAttribute("href")).toBe(
-      "/play/library/chunk-tuning",
-    );
+    show(OPEN_LIBRARY);
+    expect(chip()?.getAttribute("href")).toBe("/play/library/chunk-tuning");
+  });
+
+  it("offers it only when the zone is one of the open zones the hub has", () => {
+    recordVisit("library", "chunk-tuning");
+    // While the list loads, or when it failed, there is nothing to check the record against.
+    show(undefined);
+    expect(chip()).toBeNull();
+    cleanup();
+    show({ ok: false });
+    expect(chip()).toBeNull();
+    cleanup();
+    // A zone that is coming soon now, or that is not in the list at all.
+    show({ ok: true, zones: [summary("library", "coming_soon")] });
+    expect(chip()).toBeNull();
+    cleanup();
+    show({ ok: true, zones: [summary("market", "open")] });
+    expect(chip()).toBeNull();
+    cleanup();
+    show(OPEN_LIBRARY);
+    expect(chip()).not.toBeNull();
   });
 
   it("opens the review notebook from the zone list", () => {
