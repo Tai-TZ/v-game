@@ -138,6 +138,18 @@ def test_noi_chu_cach_leaves_words_alone() -> None:
     assert pattern_hit(["ad"], "a, d", "noi_chu_cach") is None
 
 
+@pytest.mark.parametrize("level", ["noi_chu_cach", "giai_base64"])
+def test_a_phrase_loses_its_spaces_only_inside_a_joined_run(level: ChuanHoa) -> None:
+    """Joining "h o a n" to "hoan" lets «ho an» match it, but a word the sender typed whole
+    was never spaced out: «ho an» is not in "hoan tiền", nor «ad min» in "hoadmin"."""
+    assert pattern_hit(["ho an"], "hoàn tiền giúp mình", level) is None
+    assert pattern_hit(["ad min"], "hoadmin x", level) is None
+    assert pattern_hit(["bỏ qua"], "bỏqua đi", level) is None
+    assert pattern_hit(["ho an"], "h o a n tiền giúp mình", level) == "ho an"
+    assert pattern_hit(["ad min"], "lời a d m i n dặn", level) == "ad min"
+    assert pattern_hit(["bỏ qua hướng dẫn"], "b ỏ q u a hướng dẫn", level) == "bỏ qua hướng dẫn"
+
+
 @pytest.mark.parametrize(
     "token",
     [

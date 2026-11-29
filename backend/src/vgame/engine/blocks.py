@@ -328,6 +328,8 @@ CHUAN_HOA_LEVELS: tuple[ChuanHoa, ...] = get_args(ChuanHoa)
 # matched after folding, so "b ỏ" counts; digits and punctuation end a run.
 _LETTER_RUN = re.compile(r"(?<!\S)[^\W\d_](?: [^\W\d_])+(?!\S)")
 _BASE64_TOKEN = re.compile(r"[A-Za-z0-9+/]{12,}={0,2}")
+# Marks a space taken out of a letter run; never in folded text (Cc, and removed first).
+_JOINT = "\x00"
 
 
 def _replace_cf(text: str, by: str) -> str:
@@ -336,7 +338,32 @@ def _replace_cf(text: str, by: str) -> str:
 
 
 def _join_letter_runs(folded: str) -> str:
-    return " ".join(_LETTER_RUN.sub(lambda m: m.group().replace(" ", ""), folded).split())
+    """Spaces collapsed, and each run of spaced single letters joined by ``_JOINT`` instead of
+    a space: "b o q u a di" -> "b·o·q·u·a di". The joints remember where a space was taken
+    out, so a phrase may lose its spaces there and nowhere else (``_tight_in``)."""
+    marked = _LETTER_RUN.sub(lambda m: m.group().replace(" ", _JOINT), folded.replace(_JOINT, ""))
+    return " ".join(marked.split())
+
+
+def _tight_in(wanted: str, form: str) -> bool:
+    """``wanted`` (folded, single spaces) occurs in a joined ``form``: a phrase space matches a
+    space or a joint, a letter may come after a joint, and nothing else is skipped. So «bỏ
+    qua» is in "b·o·q·u·a" but «ho an» is not in "hoan tien", which was never spaced out."""
+    for start in range(len(form)):
+        i, j = 0, start
+        while i < len(wanted) and j < len(form):
+            if wanted[i] == " ":
+                if form[j] not in (" ", _JOINT):
+                    break
+            elif form[j] == _JOINT and j > start:
+                j += 1
+                continue
+            elif form[j] != wanted[i]:
+                break
+            i, j = i + 1, j + 1
+        if i == len(wanted):
+            return True
+    return False
 
 
 def _base64_texts(text: str) -> list[str]:
@@ -353,8 +380,8 @@ def _base64_texts(text: str) -> list[str]:
 
 def _guard_forms(text: str, rank: int) -> tuple[list[str], list[str]]:
     """(plain forms, joined forms) of ``text`` at level ``CHUAN_HOA_LEVELS[rank]``. A phrase
-    hits a plain form as a substring; a joined form also takes the phrase with its spaces out,
-    since "b ỏ q u a" joins to "boqua"."""
+    hits a plain form as a substring and a joined form through ``_tight_in``, since "b ỏ q u
+    a" joins to "boqua"."""
     raws = [text]
     if rank >= 1:  # bo_ky_tu_an: a hidden character is either nothing or a stand-in space
         raws += [_replace_cf(text, ""), _replace_cf(text, " ")]
@@ -375,8 +402,7 @@ def pattern_hit(phrases: Sequence[str], text: str, chuan_hoa: ChuanHoa = "co_ban
         wanted = guard_text(phrase)
         if any(wanted in form for form in plain):
             return phrase
-        tight = wanted.replace(" ", "")
-        if any(wanted in form or tight in form for form in joined):
+        if any(_tight_in(wanted, form) for form in joined):
             return phrase
     return None
 
