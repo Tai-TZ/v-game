@@ -9,9 +9,21 @@ import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { namesOf } from "./match";
 import { TERMS, type GlossaryTerm } from "./terms";
 
-/** Lower case with the marks off, so "vom sao" finds "Vòm Sao" and "dieu" finds "điều". */
+/**
+ * Lower case with the marks off, so "vom sao" finds "Vòm Sao" and "dieu" finds "điều". Lower case
+ * comes first: "Đ" has to become "đ" before it can become "d".
+ */
 const fold = (text: string) =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").toLowerCase();
+  text.normalize("NFD").toLowerCase().replace(/\p{M}/gu, "").replace(/đ/g, "d");
+
+/** The id a `#hash` asks for; "" for none, and for a hash that is not valid percent-encoding. */
+function hashId(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}
 
 /** Every term, A to Z in Vietnamese order. */
 export const ALPHABETICAL: readonly GlossaryTerm[] = [...TERMS].sort((a, b) =>
@@ -25,14 +37,15 @@ export function filterTerms(query: string): readonly GlossaryTerm[] {
   return ALPHABETICAL.filter((term) => namesOf(term).some((name) => fold(name).includes(wanted)));
 }
 
-function Entry({ term }: { term: GlossaryTerm }) {
+function Entry({ term, current }: { term: GlossaryTerm; current: boolean }) {
   const lesson = term.lesson ? findMicro(term.lesson.zone, term.lesson.id) : null;
   return (
     <li
       id={term.id}
       data-entry={term.id}
+      data-current={current}
       tabIndex={-1}
-      className="scroll-mt-6 rounded-md border border-line bg-surface p-4 target:border-brand target:bg-brand-tint"
+      className="scroll-mt-6 rounded-md border border-line bg-surface p-4 data-[current=true]:border-brand data-[current=true]:bg-brand-tint"
     >
       <h2 className="text-lg font-semibold">{term.term}</h2>
       {term.aka.length > 0 && (
@@ -59,22 +72,24 @@ export function GlossaryPage() {
   const shown = useMemo(() => filterTerms(query), [query]);
 
   // A link with `#<id>` lands on the word. The page is drawn by the client, so the browser's own
-  // jump has nothing to find on a first visit.
+  // jump has nothing to find on a first visit, and a router link never moves `:target`: the
+  // highlight follows the location's hash instead.
   const { hash } = useLocation();
+  const wanted = hashId(hash);
   useEffect(() => {
-    if (hash.length < 2) return;
-    const entry = document.getElementById(decodeURIComponent(hash.slice(1)));
+    if (wanted === "") return;
+    const entry = document.getElementById(wanted);
     entry?.scrollIntoView({ block: "start" });
     entry?.focus({ preventScroll: true });
-  }, [hash]);
+  }, [wanted]);
 
   return (
     <PageFrame back="/play" backLabel="Về khuôn viên">
       <div aria-hidden="true" className="h-[5px] w-12 bg-brand" />
       <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Từ điển một chạm</h1>
       <p className="mt-3 max-w-prose text-lg text-fg-muted">
-        Mọi từ của game, xếp A đến Z. Trong màn chơi, chạm vào từ có gạch chấm là hiện đúng thẻ ở
-        đây.
+        Những từ chính của game, xếp A đến Z. Trong màn chơi, chạm vào từ có gạch chấm là hiện đúng
+        thẻ ở đây.
       </p>
 
       <div className="mt-6 max-w-sm">
@@ -107,7 +122,7 @@ export function GlossaryPage() {
 
       <ul className="mt-6 space-y-4">
         {shown.map((term) => (
-          <Entry key={term.id} term={term} />
+          <Entry key={term.id} term={term} current={term.id === wanted} />
         ))}
       </ul>
     </PageFrame>

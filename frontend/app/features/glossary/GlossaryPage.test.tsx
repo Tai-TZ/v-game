@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderLesson } from "~/features/micro/test-render";
@@ -40,6 +40,16 @@ describe("filterTerms", () => {
     expect(ids(filterTerms("system prompt"))).toEqual(["lang-kinh"]);
     expect(ids(filterTerms("móc kéo"))).toEqual(["top-k"]);
     expect(ids(filterTerms("ledger"))).toEqual(["so-ghi"]);
+  });
+
+  it("finds a name that has a capital Đ, typed with or without the marks", () => {
+    // "Đ" must be lower-cased before it is folded to "d".
+    expect(ids(filterTerms("Độ chồng lấp"))).toEqual(["bang-keo"]);
+    expect(ids(filterTerms("do chong lap"))).toEqual(["bang-keo"]);
+    expect(ids(filterTerms("ĐỘ NGHIÊNG"))).toEqual(["bap-benh"]);
+    // "Nam châm bám Điều" is the chunker's way of cutting, an other name of Lược dao.
+    expect(ids(filterTerms("Điều"))).toEqual(["luoc-dao"]);
+    expect(ids(filterTerms("bám dieu"))).toEqual(["luoc-dao"]);
   });
 
   it("matches the words of a term, not of its meaning", () => {
@@ -107,6 +117,31 @@ describe("the glossary page", () => {
     expect(entry).not.toBeNull();
     expect(document.activeElement).toBe(entry);
     expect(scrollIntoView).toHaveBeenCalled();
+  });
+
+  it("marks the entry of the #id as current, and moves the mark when a link changes the hash", () => {
+    const current = () =>
+      [...document.querySelectorAll("[data-entry]")]
+        .filter((entry) => entry.getAttribute("data-current") === "true")
+        .map((entry) => entry.id);
+    const { router } = renderLesson(<GlossaryPage />, "/play/tu-dien#top-k");
+    expect(current()).toEqual(["top-k"]);
+    // A router link pushes the hash: the browser's `:target` does not move, the mark must.
+    act(() => {
+      void router.navigate("/play/tu-dien#rag");
+    });
+    expect(current()).toEqual(["rag"]);
+    expect(document.activeElement).toBe(document.getElementById("rag"));
+    act(() => {
+      void router.navigate("/play/tu-dien");
+    });
+    expect(current()).toEqual([]);
+  });
+
+  it("marks nothing for a #id with no entry, or a hash that is not valid", () => {
+    renderLesson(<GlossaryPage />, "/play/tu-dien#%E0%A4%A");
+    expect(document.querySelector("[data-current='true']")).toBeNull();
+    expect(document.querySelectorAll("[data-entry]")).toHaveLength(TERMS.length);
   });
 
   it("does not jump, and does not fail, for a #id it has no entry for", () => {

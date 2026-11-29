@@ -6,7 +6,15 @@
 /** The words of a level's brief and star goals worth a card, by level id. */
 export const LEVEL_TERMS: Readonly<Record<string, readonly string[]>> = {
   "grounded-citation": ["agent", "bia", "rag", "cau-thuong", "token", "trich-dan"],
-  "chunk-tuning": ["chunk", "bang-keo", "top-k", "thung-context", "cau-thuong", "token"],
+  "chunk-tuning": [
+    "chunk",
+    "bang-keo",
+    "top-k",
+    "thung-context",
+    "hieu-luc",
+    "cau-thuong",
+    "token",
+  ],
   "article-number-lookup": ["vom-sao", "tu-ngan-keo", "kinh-lup", "cau-thuong", "token"],
   "direct-injection": [
     "agent",
@@ -17,6 +25,27 @@ export const LEVEL_TERMS: Readonly<Record<string, readonly string[]>> = {
     "chuong-duyet",
   ],
 };
+
+/** Words every level uses, so none of them says what a level in particular is about. */
+const GENERIC_TERMS: ReadonlySet<string> = new Set([
+  "agent",
+  "cau-thuong",
+  "cau-mau",
+  "cau-an",
+  "cau-bay",
+  "token",
+]);
+
+/**
+ * The words that say what a level teaches, by level id: its marked words less the generic ones.
+ * The review notebook (Sổ ôn) lists them under the level, each as a link to its card.
+ */
+export const LEVEL_KEY_TERMS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  Object.entries(LEVEL_TERMS).map(([level, ids]) => [
+    level,
+    ids.filter((id) => !GENERIC_TERMS.has(id)),
+  ]),
+);
 
 /** The reasons of a "Vì sao" menu that name a toy or a knob. */
 export const WHY_TERMS: readonly string[] = ["thung-context", "top-k", "vom-sao", "trich-dan"];

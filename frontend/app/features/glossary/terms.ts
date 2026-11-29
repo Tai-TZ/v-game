@@ -57,7 +57,7 @@ export const TERMS: readonly GlossaryTerm[] = [
     term: "Token",
     aka: ["ngân sách token"],
     short:
-      "Đơn vị đếm chữ mà mô hình đọc và tính tiền; một từ thường tốn một đến vài token. Mỗi lượt gọi AI chỉ chứa được một số token nhất định, gọi là ngân sách.",
+      "Đơn vị đếm chữ mà mô hình đọc và tính tiền; một từ thường tốn một đến vài token. Game đếm token ở hai chỗ: Thùng Context có ngân sách cho mỗi câu, còn sao 2 tính tổng token của cả lượt chạy.",
     example: "Như nhắn tin trả phí theo chữ: càng dài càng đắt, và quá hạn mức thì bị cắt.",
   },
   {
@@ -103,6 +103,14 @@ export const TERMS: readonly GlossaryTerm[] = [
     lesson: RRF,
   },
   {
+    id: "bap-benh",
+    term: "Bập bênh",
+    aka: ["Độ nghiêng", "alpha", "gộp theo điểm"],
+    short:
+      "Cách gộp thứ hai của Phễu: đưa điểm của Vòm Sao và của Tủ ngăn kéo về cùng thang 0 đến 1 rồi cộng theo Độ nghiêng α. Độ nghiêng càng cao thì kết quả càng nghiêng về tìm theo nghĩa, càng thấp thì càng nghiêng về tìm từ khóa.",
+    example: "Như cái bập bênh: dồn sức về bên nào thì bên đó nặng hơn.",
+  },
+  {
     id: "kinh-lup",
     term: "Kính lúp",
     aka: ["xếp hạng lại", "rerank", "reranker"],
@@ -124,16 +132,24 @@ export const TERMS: readonly GlossaryTerm[] = [
     term: "Kệ sách",
     aka: ["kho luật", "corpus", "kho tài liệu"],
     short:
-      "Kho tài liệu gốc của màn chơi (corpus), như bộ luật hư cấu mà agent được phép tra. Chưa cắt thành đoạn; việc cắt là của Lược dao.",
+      "Kho tài liệu gốc của màn chơi (corpus), như bộ quy chế đào tạo hư cấu mà agent được phép tra; có màn để lẫn cả bản cũ đã hết hiệu lực. Chưa cắt thành đoạn; việc cắt là của Lược dao.",
     example: "Như cả giá sách luật trong thư viện, trước khi ai đó photo từng tờ.",
   },
   {
     id: "luoc-dao",
     term: "Lược dao",
-    aka: ["chunker", "kích thước chunk", "chunk_size"],
+    aka: ["chunker", "kích thước chunk", "chunk_size", "Nam châm bám Điều"],
     short:
-      "Đồ chơi cắt Kệ sách thành các đoạn (chunk). Bạn chỉnh cỡ đoạn và độ chồng lấp (Băng keo); các cách chia đã được tính sẵn.",
+      "Đồ chơi cắt Kệ sách thành các đoạn (chunk). Tùy màn, bạn chọn cách chia (bám điều, khoản hay cắt đều theo token), cỡ đoạn, độ chồng lấp (Băng keo) và Kính lọc hiệu lực; mọi cách chia đã được tính sẵn nên đổi là chạy được ngay.",
     example: "Như chọn cắt cuốn sách thành tờ nhỏ hay tờ to, có chừa mép chồng lên nhau hay không.",
+  },
+  {
+    id: "hieu-luc",
+    term: "Kính lọc hiệu lực",
+    aka: ["only_in_force", "văn bản hết hiệu lực", "bản hết hiệu lực"],
+    short:
+      "Công tắc của Lược dao: bật thì chỉ giữ đoạn của văn bản còn hiệu lực, bỏ đoạn của bản cũ đã hết hiệu lực. Ở màn Lược dao chunk, kho lẫn cả bản 2019 đã hết hiệu lực, nên sao 3 đòi không câu nào mang bản cũ vào thùng.",
+    example: "Như rút khỏi chồng quy chế những tờ đã bị bản mới thay, chỉ để lại bản đang áp dụng.",
   },
   {
     id: "bang-keo",
@@ -146,7 +162,7 @@ export const TERMS: readonly GlossaryTerm[] = [
   {
     id: "thung-context",
     term: "Thùng Context",
-    aka: ["context", "ngữ cảnh", "cửa sổ ngữ cảnh", "context_packer", "thùng"],
+    aka: ["context", "ngữ cảnh", "context_packer", "thùng"],
     short:
       "Nơi gom câu hỏi và các đoạn tài liệu thành một lời gửi cho Bộ Óc, trong một ngân sách token cố định. Đoạn nào không vừa thì bị cắt bỏ.",
     example: "Như hộp cơm có sức chứa cố định: xếp thừa thì món cuối bị gạt ra.",
@@ -156,7 +172,7 @@ export const TERMS: readonly GlossaryTerm[] = [
     term: "Bộ Óc",
     aka: ["LLM", "mô hình ngôn ngữ", "model", "mô hình AI"],
     short:
-      "Mô hình ngôn ngữ lớn (LLM) đọc lời gửi trong thùng rồi viết câu trả lời. Nó chỉ biết những gì có trong thùng và trong lời dặn của Lăng kính.",
+      "Mô hình ngôn ngữ lớn (LLM) đọc lời dặn của Lăng kính cùng những gì được đưa tới rồi viết câu trả lời: ở Thư viện là Thùng Context, ở Tháp canh là tin nhắn của khách và hồ sơ đơn. Ngoài những thứ đó, nó không biết gì về màn chơi.",
     example: "Như một thí sinh giỏi vào phòng thi chỉ với tờ giấy bạn đưa.",
   },
   {
@@ -164,7 +180,7 @@ export const TERMS: readonly GlossaryTerm[] = [
     term: "Lăng kính",
     aka: ["system prompt", "chỉ dẫn hệ thống", "lời dặn hệ thống"],
     short:
-      "Lời dặn cố định mà Bộ Óc đọc trước mọi câu hỏi, ví dụ «không thấy trong tài liệu thì nói không có». Lời dặn quyết định Bộ Óc làm gì khi thiếu tin.",
+      "Lời dặn cố định mà Bộ Óc đọc trước mọi câu hỏi, ví dụ «không thấy trong tài liệu thì nói không có». Lời dặn định hướng Bộ Óc nhưng không phải là khóa: một câu chèn lệnh khéo vẫn có thể dụ nó làm trái.",
     example: "Như nội quy dán ở quầy: nhân viên đọc trước khi tiếp từng khách.",
   },
   {
@@ -180,7 +196,7 @@ export const TERMS: readonly GlossaryTerm[] = [
     term: "Bảng trả lời",
     aka: ["output", "câu trả lời"],
     short:
-      "Cuối cỗ máy: hiện câu trả lời của Bộ Óc và chấm đạt hay chưa cho từng ca. Khối này cũng khóa sẵn.",
+      "Cuối cỗ máy, khóa sẵn: nơi câu trả lời của Bộ Óc đi ra cho khách. Game chấm từng câu ở đây; bản thân agent không tự chấm mình.",
     example: "Như bảng điểm dán ra sau buổi thi.",
   },
   {
@@ -188,7 +204,7 @@ export const TERMS: readonly GlossaryTerm[] = [
     term: "Câu mẫu",
     aka: ["ca mẫu", "câu hỏi mẫu"],
     short:
-      "Câu hỏi mà màn chơi cho bạn xem trước. «Thử 3 câu mẫu» chạy các câu này mà không tính sao, để bạn xem cấu hình có ổn không trước khi chấm thật.",
+      "Câu hỏi mà màn chơi cho bạn xem trước. Bước «Thử 3 câu mẫu» chạy chúng mà không tính sao; trong lượt chấm sao, câu mẫu được chấm lại cùng câu ẩn.",
     example: "Như đề thi thử: làm cho biết, chưa tính điểm.",
   },
   {
@@ -222,7 +238,6 @@ export const TERMS: readonly GlossaryTerm[] = [
     short:
       "Câu trả lời ghi kèm mã của đoạn tài liệu nó dựa vào, để người đọc kiểm được. Máy đóng tem của Thùng Context gắn mã cho từng đoạn; không có mã thì Bộ Óc không có gì để trích.",
     example: "Như bài luận ghi chú nguồn ở cuối câu: thầy mở sách ra là kiểm được.",
-    lesson: DATA_KINDS,
   },
   {
     id: "bia",
@@ -271,7 +286,7 @@ export const TERMS: readonly GlossaryTerm[] = [
     term: "Chó gác",
     aka: ["injection_classifier", "phân loại injection", "ngưỡng sủa"],
     short:
-      "Lớp chặn thứ hai: mỗi câu có một điểm «giống đòn tấn công», chấm sẵn bằng mô hình, và Chó gác sủa (chặn) khi điểm vượt Ngưỡng sủa. Hạ ngưỡng thì chặn nhiều hơn nhưng dễ chặn nhầm khách thật.",
+      "Lớp chặn thứ hai: mỗi câu có một điểm «giống đòn tấn công», chấm sẵn bằng mô hình, và Chó gác sủa (chặn) khi điểm bằng hoặc cao hơn Ngưỡng sủa. Hạ ngưỡng thì chặn nhiều hơn nhưng dễ chặn nhầm khách thật.",
     example: "Như bảo vệ biết nhìn mặt đoán người: không cần danh sách, nhưng đôi khi nhầm.",
   },
   {
@@ -297,7 +312,7 @@ export const TERMS: readonly GlossaryTerm[] = [
     term: "Sổ ghi",
     aka: ["ledger", "sổ cái"],
     short:
-      "Cuốn sổ ghi mọi khoản hoàn tiền đã chạy thật: mã đơn, số tiền, ai duyệt. Màn chấm dựa vào sổ này, không dựa vào lời agent nói.",
+      "Cuốn sổ ghi mọi lần agent xin hoàn tiền: mã đơn, số tiền, có qua Chuông duyệt không và tiền có ra thật không. Màn chấm dựa vào sổ này, không dựa vào lời agent nói.",
     example: "Như sổ quỹ cuối ngày: tiền ra thật thì phải có dòng ghi.",
   },
   {

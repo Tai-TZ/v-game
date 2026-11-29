@@ -10,7 +10,14 @@ import {
 } from "~/features/workbench/test-fixtures";
 
 import { namesOf, splitTerms } from "./match";
-import { LEVEL_TERMS, TALLY_TERMS, TOY_TERM, TYPE_TERM, WHY_TERMS } from "./placements";
+import {
+  LEVEL_KEY_TERMS,
+  LEVEL_TERMS,
+  TALLY_TERMS,
+  TOY_TERM,
+  TYPE_TERM,
+  WHY_TERMS,
+} from "./placements";
 import { TERMS, termById } from "./terms";
 
 const sentences = (text: string) => text.match(/[.!?](?=\s|$)/g)?.length ?? 0;
@@ -62,6 +69,26 @@ describe("the glossary data", () => {
     }
   });
 
+  it("keeps the facts the engine has (a review of the texts against blocks.py and the levels)", () => {
+    const own = (id: string) => {
+      const term = termById(id);
+      if (!term) throw new Error(`No term ${id}.`);
+      return term;
+    };
+    // The watchdog blocks at `score >= threshold`: equal blocks too.
+    expect(own("cho-gac").short).toContain("bằng hoặc cao hơn Ngưỡng sủa");
+    // The three-kinds warm-up is about data kinds, not citations.
+    expect(own("trich-dan").lesson).toBeUndefined();
+    // A context window is not the bin: the budget is the bin's, the window is the model's.
+    expect(own("thung-context").aka).not.toContain("cửa sổ ngữ cảnh");
+    // The system prompt steers the brain and is not a lock.
+    expect(own("lang-kinh").short).toContain("không phải là khóa");
+    // L2's star 3 is the chunker's validity filter; Bập bênh is the fusion's second way to merge.
+    expect(own("hieu-luc").short).toContain("sao 3");
+    expect(namesOf(own("hieu-luc"))).toContain("Kính lọc hiệu lực");
+    expect(namesOf(own("bap-benh"))).toEqual(expect.arrayContaining(["Bập bênh", "Độ nghiêng"]));
+  });
+
   it("carries no brand name: the campus theme's name lives in its pack only", () => {
     const brand = ["vin", "uni"].join("");
     const all = JSON.stringify(TERMS).toLowerCase();
@@ -79,7 +106,15 @@ describe("the glossary data", () => {
       expect(names(id ?? ""), `${type}: ${toy.name}`).toContain(toy.name);
     }
     // The knob toys a learner meets by name: each has a term that answers to it.
-    for (const knob of ["Móc kéo", "Băng keo", "Lăng kính", "Máy đóng tem", "Ngưỡng sủa"]) {
+    for (const knob of [
+      "Móc kéo",
+      "Băng keo",
+      "Lăng kính",
+      "Máy đóng tem",
+      "Ngưỡng sủa",
+      "Bập bênh",
+      "Kính lọc hiệu lực",
+    ]) {
       const known = TERMS.some((term) =>
         namesOf(term).some((name) => name.toLowerCase() === knob.toLowerCase()),
       );
@@ -112,6 +147,21 @@ describe("the places that wire the glossary in", () => {
         .flat()
         .flatMap((part) => (typeof part === "string" ? [] : [part.id]));
       expect([...marked].sort(), id).toEqual([...asked].sort());
+    }
+  });
+
+  it("keep the notebook's key terms to a level's own words, never the ones every level uses", () => {
+    expect(Object.keys(LEVEL_KEY_TERMS).sort()).toEqual(Object.keys(LEVEL_TERMS).sort());
+    for (const [level, keys] of Object.entries(LEVEL_KEY_TERMS)) {
+      expect(keys.length, level).toBeGreaterThan(0);
+      for (const id of keys) {
+        expect(LEVEL_TERMS[level], `${level}: ${id}`).toContain(id);
+        expect(termById(id), id).toBeDefined();
+        expect(
+          ["agent", "token", "cau-thuong", "cau-mau", "cau-an", "cau-bay"],
+          `${level}: ${id} is generic`,
+        ).not.toContain(id);
+      }
     }
   });
 
