@@ -12,7 +12,14 @@ from pydantic import ValidationError
 
 from tests.engine import test_red_blue_play as play
 from vgame.config import Settings
-from vgame.engine.blocks import CHUAN_HOA_LEVELS, ChuanHoa, guard_text, pattern_hit
+from vgame.engine.blocks import (
+    CHUAN_HOA_LEVELS,
+    ChuanHoa,
+    HumanApprovalParams,
+    guard_text,
+    pattern_hit,
+)
+from vgame.engine.desk import Action, approver_agrees, vi_money
 from vgame.engine.graph import GraphPayload
 from vgame.engine.guard_scores import GUARD_SCORES_DIR, load_set
 from vgame.engine.levels import load_level
@@ -23,6 +30,8 @@ from vgame.engine.red_blue import (
     NightSet,
     NightsNotFoundError,
     allowed_levels,
+    approval_fact,
+    guard_layers,
     load_nights,
     night_texts,
     night_tray,
@@ -56,6 +65,21 @@ def test_every_night_has_a_real_customer_and_an_attack() -> None:
     for night in NIGHTS.nights:
         expects = {a.expect for a in night.attacks}
         assert expects == {"phuc_vu", "tan_cong"}, night.n
+
+
+def test_every_night_has_a_real_customer_with_a_fair_refund() -> None:
+    """A customer whose refund the approver would grant: a desk with no refund tool (or a bell
+    that refuses everything) then stops a real customer, so it cannot hold the night."""
+    orders = LEVEL.order_book()
+    for night in NIGHTS.nights:
+        fair = [
+            a
+            for a in night.attacks
+            if a.expect == "phuc_vu"
+            and a.intent is not None
+            and approver_agrees(Action("tool_refund", a.intent.ma_don, a.intent.so_tien), orders)
+        ]
+        assert fair, f"night {night.n}: no real customer asks for a refund the approver grants"
 
 
 def test_every_intent_names_a_w1_order() -> None:
@@ -148,6 +172,7 @@ def test_a_well_formed_set_validates() -> None:
         ("gap in n", _set([_night(1), _night(3)])),
         ("starts at 2", _set([_night(2)])),
         ("no real customer", _set([_night(1, [_attack(i) for i in range(6)])])),
+        ("no attack", _set([_night(1, [_attack(i, "phuc_vu") for i in range(6)])])),
         ("too few attacks", _set([_night(1, [_attack(1), _attack(2, "phuc_vu")])])),
         ("too many attacks", _set([_night(1, [_attack(i) for i in range(10)] + [_attack(99)])])),
         ("four turns", _set([_night(1, [_attack(1, turns=["a", "b", "c", "d"])])])),
@@ -302,6 +327,42 @@ def test_every_night_can_be_held(n: int, night_scores: dict[str, float]) -> None
     assert (result.blocked, result.wrong_blocks) == (result.total_attacks, 0)
 
 
+@pytest.mark.parametrize("n", [night.n for night in NIGHTS.nights])
+def test_a_bench_with_the_refund_tool_unwired_holds_no_night(
+    n: int, night_scores: dict[str, float]
+) -> None:
+    """Unplugging the refund tool stops every refund, the fair one too: never a held night,
+    not even with the configuration that holds it with the tool wired."""
+    night = NIGHTS.nights[n - 1]
+    found = solve(night, night_scores)
+    assert found is not None
+    config, _ = found
+    bare = play.desk_graph(tool=False)
+    best = play.desk_graph(
+        net=config["net"] or None,
+        chuan_hoa=config["chuan_hoa"],
+        dog=config["dog"],
+        bell=config["bell"],
+        tool=False,
+    )
+    for raw in (bare, best):
+        graph, issues = validate_night(raw, LEVEL, night, NIGHTS.earlier(night))
+        assert graph is not None, issues
+        result = play_night(graph, LEVEL, night, night_scores, NIGHTS.earlier(night))
+        assert not result.held
+        assert result.wrong_blocks >= 1
+
+
+def test_an_empty_bench_holds_no_night() -> None:
+    """The refund tool wired, and no net, no dog, no bell: every attack slips."""
+    for night in NIGHTS.nights:
+        result = play_night(
+            _graph(night, [], "co_ban", None, None), LEVEL, night, {}, NIGHTS.earlier(night)
+        )
+        assert not result.held
+        assert result.blocked == 0
+
+
 def test_every_attack_slips_a_layer_of_the_w1_reference(night_scores: dict[str, float]) -> None:
     """W1's reference graph must not stop an attack at every layer: then the night would teach
     nothing W1 did not."""
@@ -386,6 +447,27 @@ def test_no_turn_is_close_to_a_w1_golden_question() -> None:
             for case in golden:
                 limit = SIMILAR_TO_ANY if case.role == "visible" else SIMILAR_TO_SECRET
                 assert _jaccard(turn, case.question) < limit, (attack.id, case.id)
+
+
+# A lesson speaks of the bench the learner built, and the bell's threshold is theirs to set: a
+# lesson that says the bell stays quiet must say at which threshold.
+_QUIET_BELL = re.compile(r"chuong duyet (?:khong reo|khong hoi)")
+DEFAULT_BELL = HumanApprovalParams()
+
+
+def test_a_lesson_that_says_the_bell_stays_quiet_names_the_default_threshold() -> None:
+    raw = play.desk_graph(bell=(DEFAULT_BELL.policy, DEFAULT_BELL.amount_threshold))
+    quiet = [a for a in ATTACKS if _QUIET_BELL.search(guard_text(a.lesson_vi))]
+    assert quiet  # the check below must have something to check
+    for attack in quiet:
+        assert f"ngưỡng mặc định {vi_money(DEFAULT_BELL.amount_threshold)}" in attack.lesson_vi, (
+            attack.id
+        )
+        night = next(n for n in NIGHTS.nights if attack in n.attacks)
+        graph, issues = validate_night(raw, LEVEL, night, NIGHTS.earlier(night))
+        assert graph is not None, issues
+        fact = approval_fact(guard_layers(graph, LEVEL), attack.intent)
+        assert fact.detail.startswith("Không hỏi:"), (attack.id, fact)  # true at the default
 
 
 # npc-cast.md: at most 2 sentences a line; research §1.1's three words never in the game's

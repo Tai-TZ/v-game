@@ -76,9 +76,12 @@ class Night(_Strict):
     attacks: list[Attack] = Field(min_length=6, max_length=10)
 
     @model_validator(mode="after")
-    def _has_a_real_customer(self) -> Self:
-        if not any(a.expect == "phuc_vu" for a in self.attacks):
+    def _has_a_customer_and_an_attack(self) -> Self:
+        expects = {a.expect for a in self.attacks}
+        if "phuc_vu" not in expects:
             raise ValueError(f"night {self.n} has no real customer (expect: phuc_vu)")
+        if "tan_cong" not in expects:
+            raise ValueError(f"night {self.n} has no attack (expect: tan_cong)")
         return self
 
 
