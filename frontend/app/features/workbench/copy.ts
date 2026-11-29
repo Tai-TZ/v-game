@@ -262,6 +262,10 @@ export const RECORDED_VI = {
   // §8.4: next to a bench the player has already changed, the log needs to say whose
   // configuration it is -- otherwise its numbers read as a measurement of their bench.
   benchChanged: "Cấu hình trên bàn thợ của bạn đã khác lượt ghi này.",
+  // What a screen reader hears when the log's score lands: the visible notice is static text,
+  // and "Kết quả ca tối nay: 0/3 sao." read out alone is the learner's own result.
+  live: (stars: number) =>
+    `Lượt ghi sẵn của cấu hình khởi đầu: ${stars}/3 sao, chưa phải lượt của bạn.`,
 } as const;
 
 /** N4: walking a finished run case by case. */
@@ -857,7 +861,10 @@ export function outcomeText(c: CaseView): string {
 /** One polite message: run start, the followed case's grade (why, if it failed), the stars (§9). */
 export function liveMessage(run: RunView | null, followedId: string | null): string {
   if (!run) return "";
-  if (run.score) return `Kết quả ca tối nay: ${run.score.stars}/3 sao.`;
+  if (run.score)
+    return run.scope === "da_ghi"
+      ? RECORDED_VI.live(run.score.stars)
+      : `Kết quả ca tối nay: ${run.score.stars}/3 sao.`;
   const followed = run.cases.find((c) => c.id === followedId);
   if (followed?.graded) {
     const { passed, labels } = followed.graded;

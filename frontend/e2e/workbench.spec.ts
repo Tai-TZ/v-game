@@ -1132,6 +1132,10 @@ test.describe("the cheap try (B5)", () => {
     );
     expect(above).toBe(true);
     await expect(page.getByText("0/3 sao", { exact: true })).toBeVisible();
+    // What a screen reader hears says the same: not "Kết quả ca tối nay: 0/3 sao.".
+    await expect(page.locator('[aria-live="polite"]')).toHaveText(
+      "Lượt ghi sẵn của cấu hình khởi đầu: 0/3 sao, chưa phải lượt của bạn.",
+    );
 
     // The slip, graded like a live run's.
     const result = page.getByRole("region", { name: "Phiếu đoán của bạn" });
