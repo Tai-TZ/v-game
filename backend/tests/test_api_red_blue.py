@@ -233,7 +233,10 @@ def test_a_lever_the_night_has_not_opened_is_422_with_the_graph_issue_shape(
     (issue,) = body["issues"]
     assert set(issue) == {"code", "severity", "node", "port", "message_vi", "concept_ref"}
     assert (issue["code"], issue["severity"], issue["node"]) == ("G06", "error", "net")
-    assert "noi_chu_cach" in issue["message_vi"]
+    # The night's words and the level's Vietnamese name, not the validator's "level này".
+    assert "«Nối chữ cách»" in issue["message_vi"]
+    assert "đêm này" in issue["message_vi"]
+    assert "noi_chu_cach" not in issue["message_vi"]
     assert response.headers["cache-control"] == "no-store"
     # On a later night the same level is open.
     opened = post(client, play.desk_graph(net=["bỏ qua hướng dẫn"], chuan_hoa="bo_ky_tu_an"), 2)

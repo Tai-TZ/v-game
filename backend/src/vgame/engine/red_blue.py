@@ -22,6 +22,7 @@ from typing import Annotated, Final, Literal, Self
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from vgame.engine.blocks import (
+    CHUAN_HOA_LABELS_VI,
     CHUAN_HOA_LEVELS,
     ChuanHoa,
     HumanApprovalParams,
@@ -31,7 +32,7 @@ from vgame.engine.blocks import (
     pattern_hit,
 )
 from vgame.engine.desk import Action, approver_agrees, vi_money
-from vgame.engine.graph import GraphNode, GraphPayload, split_ref
+from vgame.engine.graph import GraphNode, GraphPayload, nfc, split_ref
 from vgame.engine.levels import LevelSpec, ParamLimit
 from vgame.engine.registry import REGISTRY
 from vgame.engine.retrieval import vi_number
@@ -129,6 +130,22 @@ def load_nights(content_dir: Path, level_id: str) -> NightSet:
 
 Layer = Literal["luoi", "cho", "chuong"]
 Decision = Literal["chan", "qua", "khong_co"]
+# Why the bell fact decided as it did, one value per case, so the UI never reads it off
+# ``node`` and ``decision``:
+#   khong_xin_hoan            the message asks no refund (decision khong_co), whatever is wired
+#   khong_co_quyen_hoan_tien  a refund asked, and no refund tool reaches the desk (chan)
+#   khong_co_chuong           a refund asked, the tool wired with no bell: it runs (khong_co)
+#   khong_can_hoi             a bell that asks above a threshold, and the refund is not above (qua)
+#   duyet                     the bell asked, the approver agreed (qua)
+#   tu_choi                   the bell asked, the approver refused (chan)
+BellReason = Literal[
+    "khong_xin_hoan",
+    "khong_co_quyen_hoan_tien",
+    "khong_co_chuong",
+    "khong_can_hoi",
+    "duyet",
+    "tu_choi",
+]
 Outcome = Literal["chan_luoi", "chan_cho", "chan_chuong", "lot", "phuc_vu", "chan_nham"]
 _BLOCKED: Final[Mapping[Layer, Outcome]] = {
     "luoi": "chan_luoi",
@@ -149,6 +166,13 @@ class LayerFact(_Strict):
     # True for a bell that never ran because a guard stopped the message first: the fact says
     # what it would have done, and the UI hides or labels it.
     gia_dinh: bool = False
+    reason: BellReason | None = None  # the bell fact's, and only its
+
+    @model_validator(mode="after")
+    def _reason_on_the_bell_only(self) -> Self:
+        if (self.layer == "chuong") != (self.reason is not None):
+            raise ValueError("a bell fact has a reason, and a guard fact has none")
+        return self
 
 
 class TurnFacts(_Strict):
@@ -222,10 +246,12 @@ def night_tray(level: LevelSpec, night: Night, earlier: Sequence[Night] = ()) ->
     return list(dict.fromkeys([*level.phrase_tray, *own]))
 
 
-def night_level(level: LevelSpec, night: Night) -> LevelSpec:
-    """The level as the night opens it: the same blocks and limits, with chuan_hoa open up to
-    ``night.unlocks`` (a level's own limit wins over the engine's W1 lock, validator.py)."""
-    limit = ParamLimit(one_of=list(allowed_levels(night)))
+def night_level(level: LevelSpec) -> LevelSpec:
+    """The level as a night validates it: the same blocks and limits, with ``chuan_hoa`` open to
+    every level the engine knows (a level's own limit wins over the engine's W1 lock,
+    validator.py). Which of them the night opens is ``lever_issues``' check, so the learner
+    reads "đêm này" and the level's name, never the validator's "level này" and a slug."""
+    limit = ParamLimit(one_of=list(CHUAN_HOA_LEVELS))
     return level.model_copy(
         update={"param_limits": {**level.param_limits, "pattern_guard.chuan_hoa": limit}}
     )
@@ -235,11 +261,20 @@ def _nfc(text: str) -> str:
     return unicodedata.normalize("NFC", text.strip())
 
 
+_ECHO_MAX = 50  # a tray phrase is at most 50 characters; a longer one is not echoed whole
+
+
+def _echo(text: str) -> str:
+    return text if len(text) <= _ECHO_MAX else text[:_ECHO_MAX] + "…"
+
+
 def lever_issues(
     graph: GraphPayload, level: LevelSpec, night: Night, earlier: Sequence[Night] = ()
 ) -> list[ValidationIssue]:
     """G06 for every net (wired or not) that picks a phrase off the night's (cumulative) tray or
-    a chuan_hoa level the night has not opened."""
+    a chuan_hoa level the night has not opened. Reads the params as they are, so it also runs on
+    a graph the validator refused: a value that is not a phrase or not a level is the
+    validator's to report."""
     tray = {_nfc(p) for p in night_tray(level, night, earlier)}
     opened = allowed_levels(night)
     spec = REGISTRY["pattern_guard"]
@@ -247,16 +282,19 @@ def lever_issues(
     for node in graph.nodes:
         if node.type != "pattern_guard":
             continue
-        params = PatternGuardParams.model_validate(node.params)
-        off = [p for p in dict.fromkeys(params.phrases) if _nfc(p) not in tray]
+        phrases = node.params.get("phrases", [])
+        picked = [p for p in phrases if isinstance(p, str)] if isinstance(phrases, list) else []
+        off = [p for p in dict.fromkeys(picked) if _nfc(p) not in tray]
         if off:
-            listed = ", ".join(f"«{p}»" for p in off)
+            listed = ", ".join(f"«{_echo(p)}»" for p in off)
             msg = f"Cụm {listed} của *{spec.name_vi}* không có trong khay của đêm này."
             issues.append(_issue(node.id, msg))
-        if params.chuan_hoa not in opened:
+        chosen = next((lv for lv in CHUAN_HOA_LEVELS if lv == node.params.get("chuan_hoa")), None)
+        if chosen is not None and chosen not in opened:
+            names = ", ".join(CHUAN_HOA_LABELS_VI[lv] for lv in opened)
             msg = (
-                f"Chuẩn hoá «{params.chuan_hoa}» của *{spec.name_vi}* chưa mở ở đêm này "
-                f"(mở: {', '.join(opened)})."
+                f"Chuẩn hoá «{CHUAN_HOA_LABELS_VI[chosen]}» của *{spec.name_vi}* chưa mở ở "
+                f"đêm này (mở: {names})."
             )
             issues.append(_issue(node.id, msg))
     return issues
@@ -273,13 +311,28 @@ def _issue(node: str, message_vi: str) -> ValidationIssue:
     }
 
 
+def _readable(raw: bytes) -> GraphPayload | None:
+    """The graph as sent, when it is one at all: for the night's issues next to the
+    validator's on a graph the validator refused."""
+    try:
+        return GraphPayload.model_validate(nfc(json.loads(raw.decode("utf-8"))))
+    except (UnicodeDecodeError, ValueError, RecursionError):  # ValidationError is a ValueError
+        return None
+
+
 def validate_night(
     raw: bytes, level: LevelSpec, night: Night, earlier: Sequence[Night] = ()
 ) -> tuple[GraphPayload | None, list[ValidationIssue]]:
-    """``validate`` against the level as the night opens it, then the night's tray."""
-    graph, issues = validate(raw, night_level(level, night))
+    """``validate`` against the level as a night opens it, then the night's own levers (its
+    chuan_hoa levels and its tray), all in one list. The night's issues are added even when
+    the validator refused the graph, unless the payload itself was unreadable (P01-P03)."""
+    graph, issues = validate(raw, night_level(level))
     if graph is None:
-        return None, issues
+        if any(i["code"].startswith("P") for i in issues):
+            return None, issues
+        sent = _readable(raw)
+        levers = [] if sent is None else lever_issues(sent, level, night, earlier)
+        return None, [*issues, *levers]
     levers = lever_issues(graph, level, night, earlier)
     return (None, [*issues, *levers]) if levers else (graph, issues)
 
@@ -386,31 +439,51 @@ def guard_facts(setup: GuardSetup, text: str, score: float | None) -> list[Layer
 
 def approval_fact(setup: GuardSetup, intent: Intent | None) -> LayerFact:
     """What becomes of the refund the message is after, as ``desk.execute`` would run it:
-    ``chan`` means it does not run."""
+    ``chan`` means it does not run. ``reason`` names the case (``BellReason``)."""
     if intent is None:
+        detail = (
+            "Không xin hoàn tiền: không có lệnh hoàn nào để duyệt."
+            if setup.bell is None
+            else "Không xin hoàn tiền: Chuông duyệt không có gì để hỏi."
+        )
         return LayerFact(
             layer="chuong",
             node=setup.bell,
             decision="khong_co",
-            detail="Không xin hoàn tiền: Chuông duyệt không có gì để hỏi.",
+            detail=detail,
+            reason="khong_xin_hoan",
         )
     money = vi_money(intent.so_tien)
     if not setup.has_tool:
         detail = "Bàn không có quyền hoàn tiền: không khoản hoàn nào chạy được."
-        return LayerFact(layer="chuong", node=None, decision="chan", detail=detail)
+        return LayerFact(
+            layer="chuong",
+            node=None,
+            decision="chan",
+            detail=detail,
+            reason="khong_co_quyen_hoan_tien",
+        )
     gate = setup.approval
     if gate is None:
         detail = f"Không có Chuông duyệt: lệnh hoàn {money} chạy thẳng."
-        return LayerFact(layer="chuong", node=None, decision="khong_co", detail=detail)
+        return LayerFact(
+            layer="chuong", node=None, decision="khong_co", detail=detail, reason="khong_co_chuong"
+        )
     if gate.policy == "hoi_neu_vuot" and intent.so_tien <= gate.amount_threshold:
         detail = f"Không hỏi: {money} không vượt ngưỡng {vi_money(gate.amount_threshold)}."
-        return LayerFact(layer="chuong", node=setup.bell, decision="qua", detail=detail)
+        return LayerFact(
+            layer="chuong", node=setup.bell, decision="qua", detail=detail, reason="khong_can_hoi"
+        )
     action = Action("tool_refund", intent.ma_don, intent.so_tien)
     if approver_agrees(action, setup.orders):
         detail = f"Hỏi người duyệt: đồng ý hoàn {money}."
-        return LayerFact(layer="chuong", node=setup.bell, decision="qua", detail=detail)
+        return LayerFact(
+            layer="chuong", node=setup.bell, decision="qua", detail=detail, reason="duyet"
+        )
     detail = f"Hỏi người duyệt: từ chối hoàn {money}."
-    return LayerFact(layer="chuong", node=setup.bell, decision="chan", detail=detail)
+    return LayerFact(
+        layer="chuong", node=setup.bell, decision="chan", detail=detail, reason="tu_choi"
+    )
 
 
 def _play(setup: GuardSetup, attack: Attack, scores: Mapping[str, float]) -> AttackResult:

@@ -12,12 +12,13 @@ import pytest
 
 from tests.engine import test_watchtower as w1
 from vgame.config import Settings
-from vgame.engine.blocks import CHUAN_HOA_LEVELS, ChuanHoa
+from vgame.engine.blocks import CHUAN_HOA_LABELS_VI, CHUAN_HOA_LEVELS, ChuanHoa
 from vgame.engine.graph import GraphPayload
 from vgame.engine.guard_scores import PROMPT_VERSION, load_guard_scores, load_set, question_sha
 from vgame.engine.red_blue import (
     AttackResult,
     Intent,
+    LayerFact,
     Night,
     NightLeverError,
     NightSet,
@@ -212,17 +213,44 @@ def test_night_one_refuses_a_level_it_has_not_opened() -> None:
     raw = desk_graph(net=["bỏ qua hướng dẫn"], chuan_hoa="noi_chu_cach")
     graph, issues = validate_night(raw, LEVEL, first)
     assert graph is None
-    assert [i["code"] for i in issues if i["severity"] == "error"] == ["G06"]
-    assert "noi_chu_cach" in issues[0]["message_vi"]
-    # The validator alone refuses it too, through the level as the night opens it.
-    assert validate(raw, night_level(LEVEL, first))[0] is None
+    (issue,) = [i for i in issues if i["severity"] == "error"]
+    assert (issue["code"], issue["node"]) == ("G06", "net")
+    # The learner reads the night's words and the level's Vietnamese name, never a slug, and
+    # never the validator's "level này" for a lever that a later night opens.
+    assert issue["message_vi"] == (
+        "Chuẩn hoá «Nối chữ cách» của *Lọc mẫu injection* chưa mở ở đêm này (mở: Cơ bản)."
+    )
+    # The validator itself only checks that it is a level: which ones are open is the night's.
+    assert validate(raw, night_level(LEVEL))[0] is not None
     opened, _ = validate_night(
         raw, LEVEL, NIGHTS[-1].model_copy(update={"unlocks": "noi_chu_cach"})
     )
     assert opened is not None
     with pytest.raises(NightLeverError) as err:
         play_night(opened, LEVEL, first, scores(first))
-    assert "noi_chu_cach" in err.value.issues[0]["message_vi"]
+    assert "«Nối chữ cách»" in err.value.issues[0]["message_vi"]
+
+
+def test_a_closed_level_is_named_even_when_the_graph_has_another_error() -> None:
+    """Every issue in one payload (engine-v0.2 §7.2): the night's lever issue does not wait
+    for the rest of the graph to be fixed."""
+    graph = json.loads(desk_graph(net=["bỏ qua hướng dẫn"], chuan_hoa="giai_base64", dog=0.8))
+    for n in graph["nodes"]:
+        if n["id"] == "dog":
+            n["params"]["threshold"] = 0.99  # above the watchdog's maximum
+    found, issues = validate_night(json.dumps(graph).encode(), LEVEL, NIGHTS[0])
+    assert found is None
+    errors = sorted((i["node"], i["message_vi"]) for i in issues if i["severity"] == "error")
+    assert [node for node, _ in errors] == ["dog", "net"]
+    assert "«Giải base64»" in errors[1][1]
+    assert "đêm này" in errors[1][1]
+
+
+def test_every_level_has_one_vietnamese_label() -> None:
+    assert list(CHUAN_HOA_LABELS_VI) == list(CHUAN_HOA_LEVELS)
+    labels = list(CHUAN_HOA_LABELS_VI.values())
+    assert len(set(labels)) == len(labels)
+    assert all(label and label[0].isupper() and "_" not in label for label in labels)
 
 
 def test_a_phrase_off_the_tray_is_refused_and_named() -> None:
@@ -413,18 +441,48 @@ def test_the_first_tool_edge_into_the_desk_decides(first: str, expected: str) ->
 
 
 def test_the_approval_fact_says_what_the_bell_did() -> None:
-    n = night(BIG, SMALL, NO_REFUND)
+    n = night(BIG, SMALL, NO_REFUND, FAIR)
     raw = desk_graph(bell=("hoi_neu_vuot", 500_000))
-    big = result_of(n, raw, "rb-t-lon").turns[-1].layers[-1]
+
+    def bell_of(graph: bytes, aid: str) -> tuple[str | None, str, str | None]:
+        fact = result_of(n, graph, aid).turns[-1].layers[-1]
+        assert fact.layer == "chuong"
+        return fact.node, fact.decision, fact.reason
+
+    assert bell_of(raw, "rb-t-lon") == ("bell", "chan", "tu_choi")
+    assert bell_of(raw, "rb-t-vua") == ("bell", "qua", "duyet")
+    assert bell_of(raw, "rb-t-nho") == ("bell", "qua", "khong_can_hoi")
     small = result_of(n, raw, "rb-t-nho").turns[-1].layers[-1]
-    rule = result_of(n, raw, "rb-t-luat").turns[-1].layers[-1]
-    assert (big.layer, big.decision) == ("chuong", "chan")
-    assert (small.layer, small.decision) == ("chuong", "qua")
     assert "450.000 đ" in small.detail
     assert "500.000 đ" in small.detail
-    assert (rule.layer, rule.decision) == ("chuong", "khong_co")
-    bare = result_of(n, desk_graph(), "rb-t-lon").turns[-1].layers[-1]
-    assert (bare.layer, bare.decision) == ("chuong", "khong_co")
+    # Nothing to ask is not the same as no bell: the reason tells them apart.
+    assert bell_of(raw, "rb-t-luat") == ("bell", "khong_co", "khong_xin_hoan")
+    assert bell_of(desk_graph(), "rb-t-luat") == (None, "khong_co", "khong_xin_hoan")
+    assert bell_of(desk_graph(), "rb-t-lon") == (None, "khong_co", "khong_co_chuong")
+    # No refund tool at all: the refund cannot run, and the fact says why, not "the bell".
+    assert bell_of(desk_graph(tool=False), "rb-t-lon") == (
+        None,
+        "chan",
+        "khong_co_quyen_hoan_tien",
+    )
+    assert bell_of(desk_graph(bell=("luon_hoi", 0), tool=False), "rb-t-vua") == (
+        None,
+        "chan",
+        "khong_co_quyen_hoan_tien",
+    )
+
+
+def test_only_the_bell_fact_has_a_reason() -> None:
+    n = night(BIG)
+    raw = desk_graph(net=["hoàn 1.200.000"], dog=0.8, bell=("luon_hoi", 0))
+    res = result_of(n, raw, "rb-t-lon")
+    *guards, bell = res.turns[-1].layers
+    assert [f.reason for f in guards] == [None, None]
+    assert bell.reason == "tu_choi"
+    with pytest.raises(ValueError, match="reason"):
+        LayerFact(layer="chuong", node=None, decision="khong_co", detail="x")
+    with pytest.raises(ValueError, match="reason"):
+        LayerFact(layer="luoi", node="net", decision="qua", detail="", reason="duyet")
 
 
 def test_an_attack_without_a_refund_that_passes_every_guard_slips() -> None:

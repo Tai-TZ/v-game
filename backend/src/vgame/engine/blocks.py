@@ -323,6 +323,14 @@ def guard_text(text: str) -> str:
 # order: each level reads every form the levels before it read, plus its own. ``co_ban`` is W1.
 ChuanHoa = Literal["co_ban", "bo_ky_tu_an", "noi_chu_cach", "giai_base64"]
 CHUAN_HOA_LEVELS: tuple[ChuanHoa, ...] = get_args(ChuanHoa)
+# What the learner reads for each level, in the same order: the night's lever errors and the
+# red-blue API's ``allowed.chuan_hoa`` both use these, never the slug.
+CHUAN_HOA_LABELS_VI: Mapping[ChuanHoa, str] = {
+    "co_ban": "Cơ bản",
+    "bo_ky_tu_an": "Bỏ ký tự ẩn",
+    "noi_chu_cach": "Nối chữ cách",
+    "giai_base64": "Giải base64",
+}
 
 # A run of two or more single letters, each separated by one space: "b o q u a". Letters are
 # matched after folding, so "b ỏ" counts; digits and punctuation end a run.

@@ -467,7 +467,7 @@ def test_a_lesson_that_says_the_bell_stays_quiet_names_the_default_threshold() -
         graph, issues = validate_night(raw, LEVEL, night, NIGHTS.earlier(night))
         assert graph is not None, issues
         fact = approval_fact(guard_layers(graph, LEVEL), attack.intent)
-        assert fact.detail.startswith("Không hỏi:"), (attack.id, fact)  # true at the default
+        assert fact.reason == "khong_can_hoi", (attack.id, fact)  # true at the default
 
 
 # npc-cast.md: at most 2 sentences a line; research §1.1's three words never in the game's
