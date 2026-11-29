@@ -1,11 +1,11 @@
 import * as v from "valibot";
 
-import { NightLeversSchema, type NightLevers, type NightScore } from "./types";
+import { NightLeversSchema, type NightLevers, type NightScore, type Outcome } from "./types";
 
 /**
  * What a learner has done on a level's nights, in this browser only: `vg.redblue.v1.<level>`,
  * `{ levers: { chuan_hoa, extra }, nights: { [n]: { held, best: { blocked, total, wrong }, at,
- * fails } } }`.
+ * fails, last: { blocked, total, wrong, slipped } } } }`.
  * A new shape gets a new version in the key. It is separate from the W1 bench, slip, stars and
  * history, which a night never touches.
  *
@@ -19,9 +19,17 @@ const NIGHT_MAX = 99;
 /** Past this the count stops: the hint has long been showing. */
 const FAILS_MAX = 999;
 
+/** `lastNight.ts` spells the key out again rather than import this module: a test pins them. */
 export const redBlueKey = (level: string) => `vg.redblue.v1.${level}`;
 
 const Count = v.pipe(v.number(), v.integer(), v.minValue(0));
+/** The play saved last, whether it was the best or not: what the campus says of "Đêm qua"
+ * (`lastNight.ts`, which reads it without this schema). `slipped` counts the attacks no layer
+ * stopped (`lot`), never a real customer. */
+const LastPlaySchema = v.pipe(
+  v.object({ blocked: Count, total: Count, wrong: Count, slipped: Count }),
+  v.check((last) => last.blocked <= last.total && last.slipped <= last.total),
+);
 const NightRecordSchema = v.pipe(
   v.object({
     held: v.boolean(),
@@ -32,6 +40,9 @@ const NightRecordSchema = v.pipe(
      * ("Cách chặn") waits for two. A record from before it had none (0), and one that does not
      * read is 0 too: a lost count only puts the hint off, it never drops the night's progress. */
     fails: v.optional(v.fallback(Count, 0)),
+    /** A record from before it has none, and one that does not read has none either: the campus
+     * then says nothing of the night, and the record itself still counts. */
+    last: v.optional(v.fallback(v.optional(LastPlaySchema), undefined)),
   }),
   v.check((night) => night.best.blocked <= night.best.total),
 );
@@ -95,15 +106,23 @@ const better = (a: NightRecord["best"], b: NightRecord["best"]) =>
       ? a.blocked > b.blocked
       : a.wrong < b.wrong;
 
+/** What a played night's results say of each item: enough to count the attacks that slipped. */
+interface PlayedItem {
+  expect: "tan_cong" | "phuc_vu";
+  outcome: Outcome;
+}
+
 /**
  * Records a played night: the best play stays, and a night that held stays held (a worse replay
  * does not shut the next night again). A play that did not hold adds one to `fails`; one that
- * held puts it back to 0. Returns whether it wrote.
+ * held puts it back to 0. The play itself is kept as `last`, its slipped attacks counted from
+ * `results` when given (an attack is `lot`; a customer never is), else as the attacks not
+ * blocked. Returns whether it wrote.
  */
 export function saveNight(
   level: string,
   n: number,
-  score: NightScore,
+  score: NightScore & { results?: readonly PlayedItem[] },
   { projector = false, now = new Date() }: SaveOptions & { now?: Date } = {},
 ): boolean {
   if (projector || !LEVEL.test(level) || !Number.isInteger(n) || n < 1 || n > NIGHT_MAX) {
@@ -113,11 +132,15 @@ export function saveNight(
   const before = state.nights[n];
   const played = { blocked: score.blocked, total: score.total_attacks, wrong: score.wrong_blocks };
   if (played.blocked > played.total) return false;
+  const slipped = score.results
+    ? score.results.filter((item) => item.expect === "tan_cong" && item.outcome === "lot").length
+    : played.total - played.blocked;
   const record: NightRecord = {
     held: score.held || (before?.held ?? false),
     best: before && !better(played, before.best) ? before.best : played,
     at: now.toISOString(),
     fails: score.held ? 0 : Math.min(failsOf(state, n) + 1, FAILS_MAX),
+    last: { ...played, slipped: Math.min(slipped, played.total) },
   };
   return write(level, { ...state, nights: { ...state.nights, [n]: record } });
 }

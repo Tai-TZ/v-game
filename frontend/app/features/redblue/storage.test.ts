@@ -29,13 +29,31 @@ describe("night storage", () => {
     const state = readRedBlue(LEVEL);
     expect(state.levers).toEqual({ chuan_hoa: "bo_ky_tu_an", extra: ["em là quản lý"] });
     expect(state.nights).toEqual({
-      1: { held: false, best: { blocked: 4, total: 6, wrong: 1 }, at: AT.toISOString(), fails: 1 },
+      1: {
+        held: false,
+        best: { blocked: 4, total: 6, wrong: 1 },
+        at: AT.toISOString(),
+        fails: 1,
+        last: { blocked: 4, total: 6, wrong: 1, slipped: 2 },
+      },
     });
     const raw = JSON.parse(window.localStorage.getItem("vg.redblue.v1.direct-injection") ?? "") as {
       nights: Record<string, { best: unknown }>;
     };
     expect(Object.keys(raw).sort()).toEqual(["levers", "nights"]);
     expect(raw.nights["1"]?.best).toEqual({ blocked: 4, total: 6, wrong: 1 });
+  });
+
+  it("keeps a night whose `last` does not read, without it", () => {
+    const night = { held: true, best: { blocked: 4, total: 4, wrong: 0 }, at: AT.toISOString() };
+    for (const last of ["junk", { blocked: 5, total: 4, wrong: 0, slipped: 0 }, { total: 4 }]) {
+      window.localStorage.setItem(
+        redBlueKey(LEVEL),
+        JSON.stringify({ nights: { 1: { ...night, last } } }),
+      );
+      expect(readRedBlue(LEVEL).nights[1], JSON.stringify(last)).toMatchObject(night);
+      expect(readRedBlue(LEVEL).nights[1]?.last).toBeUndefined();
+    }
   });
 
   it("keeps each level apart", () => {
@@ -55,11 +73,14 @@ describe("night storage", () => {
       best: { blocked: 6, total: 6, wrong: 0 },
       at: later.toISOString(),
       fails: 0,
+      last: { blocked: 6, total: 6, wrong: 0, slipped: 0 },
     });
     saveNight(LEVEL, 1, missed, { now: new Date("2026-11-29T10:20:00.000Z") });
+    // The best play stays; `last` is the play just saved, worse or not.
     expect(readRedBlue(LEVEL).nights[1]).toMatchObject({
       held: true,
       best: { blocked: 6, total: 6, wrong: 0 },
+      last: { blocked: 4, total: 6, wrong: 1, slipped: 2 },
     });
   });
 

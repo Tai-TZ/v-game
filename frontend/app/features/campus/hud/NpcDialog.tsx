@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from "react";
 
 import { buttonClass } from "~/components/ui/button";
+import type { LastNight } from "~/features/redblue/lastNight";
 
 import type { NpcId } from "../layout";
 import { linesFor, NPC_ROLES } from "../npcs";
@@ -19,13 +20,24 @@ interface NpcDialogProps {
   onClose: () => void;
   /** The zone's card or its loading frame, under the buttons when the role has a zone. */
   zoneCard: ReactNode;
+  /** The watchtower's last night (`useLastNight`, null on the projector): the guard's extra turn. */
+  night?: LastNight | null;
 }
 
 /**
  * Conversation with one of the four hub NPCs (HubDialog shell): the written lines for this
  * visit, "Vào {zone}" while their zone is open, then "Để sau". Focus starts on the first button.
  */
-export function NpcDialog({ who, name, visits, site, onEnter, onClose, zoneCard }: NpcDialogProps) {
+export function NpcDialog({
+  who,
+  name,
+  visits,
+  site,
+  onEnter,
+  onClose,
+  zoneCard,
+  night = null,
+}: NpcDialogProps) {
   const firstRef = useRef<HTMLButtonElement>(null);
   const role = NPC_ROLES[who];
   const open = site?.status === "open";
@@ -39,7 +51,7 @@ export function NpcDialog({ who, name, visits, site, onEnter, onClose, zoneCard 
       onClose={onClose}
     >
       <div className="mt-3 space-y-3 text-base leading-relaxed text-fg">
-        {linesFor(who, visits, site?.status ?? "coming_soon").map((line) => (
+        {linesFor(who, visits, site?.status ?? "coming_soon", night).map((line) => (
           <p key={line}>{line}</p>
         ))}
       </div>

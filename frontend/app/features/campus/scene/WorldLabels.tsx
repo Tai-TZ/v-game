@@ -41,8 +41,10 @@ const BADGE =
  * positions each element through its ref, only in frames that render, and reveals it there
  * (labels start `hidden` so none flashes at the corner before the first frame). Hidden from
  * assistive tech and out of the tab order: the "Các khu" list has the same names and actions.
+ * The open watchtower's label adds `night`, the last night played there ("Đêm qua: ...", spec
+ * §4.6): DOM only, no draw call.
  */
-export function WorldLabels({ sites }: { sites: SiteInfoMap }) {
+export function WorldLabels({ sites, night }: { sites: SiteInfoMap; night: string | null }) {
   // A string, so the selector's result compares by value: the speakers whose badge shows.
   const badges = useHub((state) =>
     state.dialog
@@ -81,6 +83,11 @@ export function WorldLabels({ sites }: { sites: SiteInfoMap }) {
             className="pointer-events-auto cursor-pointer rounded-sm border border-line bg-surface px-2 py-1 text-xs font-semibold whitespace-nowrap text-fg"
           >
             {sites[id].name} · <ZoneStatusText status={sites[id].status} />
+            {id === "watchtower" && sites[id].status === "open" && night && (
+              <span data-last-night="" className="block font-medium text-fg-muted">
+                {night}
+              </span>
+            )}
           </button>
         </div>
       ))}

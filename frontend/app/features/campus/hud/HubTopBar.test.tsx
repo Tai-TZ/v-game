@@ -44,7 +44,7 @@ const OPEN_LIBRARY: ZoneListResult = {
 };
 
 /** The top bar as /play wires it: a row of the list talks through the store. */
-function show(zones?: ZoneListResult) {
+function show(zones?: ZoneListResult, night: string | null = null) {
   const router = createMemoryRouter([
     {
       path: "*",
@@ -53,6 +53,7 @@ function show(zones?: ZoneListResult) {
           zones={zones}
           onTalk={(who) => hubStore.getState().talkTo(who)}
           onRetry={() => undefined}
+          night={night}
         />
       ),
     },
@@ -158,5 +159,31 @@ describe("where was I", () => {
     expect(
       within(list()).getByRole("link", { name: "Mở sổ ôn", hidden: true }).getAttribute("href"),
     ).toBe("/play/so-on");
+  });
+});
+
+describe("the watchtower's last night", () => {
+  const zones: ZoneListResult = {
+    ok: true,
+    zones: [summary("library", "open"), summary("watchtower", "open")],
+  };
+  const lines = () => [...list().querySelectorAll("[data-last-night]")].map((p) => p.textContent);
+
+  it("says the line on the open watchtower's card, and on no other", () => {
+    show(zones, "Đêm qua: 2 đòn lọt");
+    expect(lines()).toEqual(["Đêm qua: 2 đòn lọt"]);
+    const card = list().querySelector("[data-last-night]")?.closest("article");
+    expect(card?.textContent).toContain("watchtower");
+  });
+
+  it("says nothing without a line, or while the watchtower is not open", () => {
+    show(zones, null);
+    expect(lines()).toEqual([]);
+    cleanup();
+    show(
+      { ok: true, zones: [summary("library", "open"), summary("watchtower", "coming_soon")] },
+      "Đêm qua: giữ vững",
+    );
+    expect(lines()).toEqual([]);
   });
 });

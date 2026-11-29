@@ -22,6 +22,9 @@ interface HubTopBarProps {
   zones: ZoneListResult | undefined;
   onTalk: (who: Speaker) => void;
   onRetry: () => void;
+  /** The watchtower's "Đêm qua" line, as on its label over the scene (which assistive tech
+   * skips); null for none. */
+  night?: string | null;
 }
 
 /**
@@ -29,7 +32,7 @@ interface HubTopBarProps {
  * path through the hub that needs no canvas: talk to the librarian and the four NPCs, read
  * every zone card, enter open zones.
  */
-export function HubTopBar({ zones, onTalk, onRetry }: HubTopBarProps) {
+export function HubTopBar({ zones, onTalk, onRetry, night = null }: HubTopBarProps) {
   const [open, setOpen] = useState(false);
   // /play is pre-rendered: the record is read after mount so the first paint is the same for all.
   // No title lookup here (the zone list has no levels); the bundle budget is tight.
@@ -186,6 +189,11 @@ export function HubTopBar({ zones, onTalk, onRetry }: HubTopBarProps) {
             zones.zones.map((zone) => (
               <li key={zone.id}>
                 <ZoneCard zone={zone} variant="compact">
+                  {zone.location === "watchtower" && zone.status === "open" && night && (
+                    <p data-last-night="" className="mt-2 text-sm font-medium text-fg-muted">
+                      {night}
+                    </p>
+                  )}
                   {zone.status === "open" && (
                     <Link to={`/play/${zone.id}`} className={buttonClass("primary", "mt-4 w-full")}>
                       Vào {zone.name}
