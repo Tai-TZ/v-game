@@ -19,6 +19,7 @@ import { levelStars, readProgress, recordStars, type Stars } from "~/features/pr
 import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type LevelPageData } from "./api";
 import { benchFromGraph, graphFromBench, type Bench, type Env } from "./bench";
 import { BenchSection, slotTargets } from "./BenchView";
+import { caseTally } from "./caseCounts";
 import { Brief } from "./Brief";
 import { ComingSoon } from "./ComingSoon";
 import { BACK_TO_LEVELS, FIRST_TOUCH_VI, liveMessage, PROJECTOR_VI } from "./copy";
@@ -574,6 +575,11 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
     null,
   );
   const [slip, setSlip] = useState(() => loadSlip(level.id));
+  // What the page holds NOW, for the one handler that answers after an await (`showRecorded`):
+  // its own closure is from the click, and the player may have done something since.
+  const latestSlip = useRef(slip);
+  /** How many runs of their own the player has started, so a late answer can tell. */
+  const ownRuns = useRef(0);
   /** The slip that went with a run, graded once that run finishes. */
   const [ranSlip, setRanSlip] = useState<{ runId: string; slip: Slip } | null>(null);
   const focusLater = useFocusLater();
@@ -588,6 +594,9 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
   // Everything the player looks at reads `run`: the recorded log stands in until they run
   // something of their own, and `scope` keeps the two apart wherever that matters.
   const run = ours ?? recorded.run;
+  useEffect(() => {
+    latestSlip.current = slip;
+  }, [slip]);
   // Projector mode (lesson plan R4): every run's outcome stays covered until the teacher opens
   // it, so the room guesses first. Keyed by run, so the next run is covered again.
   const projector = useProjector().on;
@@ -634,7 +643,7 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
   );
   const quota = useQuota({
     levelId: level.id,
-    cases: level.case_counts.normal + level.case_counts.trap + level.case_counts.info,
+    cases: caseTally(level).calls,
     ours,
     samplesCached: sample !== null && lastBody === body,
     slipOf,
@@ -650,21 +659,20 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
     ranBody: lastBody,
     gate: {
       left: quota.left,
-      starPrice: level.case_counts.normal + level.case_counts.trap + level.case_counts.info,
+      starPrice: caseTally(level).calls,
     },
   });
 
   const issues = serverIssues ?? clientIssues;
   const active = isActive(run);
   const locked = active || request.state === "sending";
-  const changed = lastBody !== null && body !== lastBody;
   // The graph that ran. The recorded run was not posted from this page, so `lastBody` knows
-  // nothing of it: it is the level's starter, which is what B0 recorded.
-  const starterGraph = useMemo(() => graphFromBench(env, starter), [env, starter]);
-  const runGraph = useMemo(
-    () => (run?.scope === "da_ghi" ? starterGraph : parseGraph(lastBody)),
-    [run?.scope, starterGraph, lastBody],
-  );
+  // nothing of it: it is the level's starter, which is what B0 recorded. One body for the bench
+  // (`changed`) and the results (`runGraph`), so the two cannot disagree about what ran.
+  const starterBody = useMemo(() => JSON.stringify(graphFromBench(env, starter)), [env, starter]);
+  const ranBody = run?.scope === "da_ghi" ? starterBody : lastBody;
+  const changed = ranBody !== null && body !== ranBody;
+  const runGraph = useMemo(() => parseGraph(ranBody), [ranBody]);
   const benchRun: BenchRun = !run ? "none" : changed ? "stale" : isActive(run) ? "active" : "done";
 
   // The dome previews the sample case the player follows, or the level's first sample before a
@@ -828,6 +836,7 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
     setFollowed(null);
     setAttempt(0);
     dispatch({ kind: "reset", runId: result.runId });
+    ownRuns.current += 1;
     setRequest({ state: "idle" });
     focusLater("#wb-running");
   }
@@ -847,6 +856,7 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
   /** The pool is spent: the recorded run stands in for the player's own on the panel. */
   function showRecorded() {
     if (ours !== null && !isActive(ours)) dispatch({ kind: "clear" });
+    const startedBefore = ownRuns.current;
     void recorded.show().then((shown) => {
       // The slip is graded against what is on screen, so a learner who only ever sees the
       // recorded run (4 AI calls a day) still hears how their guess compared. Same hand-off as
@@ -854,8 +864,12 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
       // Only once the log is in -- a log that never came must not eat the draft. It is graded
       // for the learner to read and nothing else: `useRecordStars`, `useRecordHistory` and the
       // hints all skip a run with a scope, so no star, history row or hint comes of it.
-      if (shown === null || projector || isEmptySlip(slip)) return;
-      setRanSlip({ runId: RECORDED_RUN_ID, slip });
+      // The log may land after the player opened a shift of their own: that run is on screen,
+      // it took the slip with it, and the recorded handler must not take either back.
+      const latest = latestSlip.current;
+      if (shown === null || projector || ownRuns.current !== startedBefore || isEmptySlip(latest))
+        return;
+      setRanSlip({ runId: RECORDED_RUN_ID, slip: latest });
       editSlip(EMPTY_SLIP);
     });
   }

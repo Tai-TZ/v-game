@@ -6,6 +6,7 @@ import {
   renderHook,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -15,7 +16,7 @@ import { PROGRESS_KEY, readProgress, recordStars } from "~/features/progress/pro
 
 import { graphFromBench, setAttached, setParam, starterBench } from "./bench";
 import { runReducer, type RunView } from "./run";
-import { parseSse, readText, replay, testEnv } from "./test-fixtures";
+import { parseSse, readText, replay, RUN, testEnv } from "./test-fixtures";
 import { loadHistory, recordRun, type RunMark } from "./storage";
 import {
   revealable,
@@ -145,6 +146,31 @@ describe("the recorded run on the page", () => {
     expect(loadHistory(L1)[0]?.next).toBeUndefined();
   });
 
+  it("does not announce the recorded log's 0/3 as the player's own result to a screen reader", async () => {
+    await openRecorded();
+    const live = [...document.querySelectorAll('[aria-live="polite"]')].map((el) => el.textContent);
+    expect(live).toContain("Lượt ghi sẵn của cấu hình khởi đầu: 0/3 sao, chưa phải lượt của bạn.");
+    expect(live.join(" ")).not.toContain("Kết quả ca tối nay");
+  });
+
+  it("does not put the debrief's why-pick on the player's last real run either", async () => {
+    recordRun(L1, {
+      body: "{}",
+      at: 1,
+      stars: 1,
+      tokens: 100,
+      budget: 200,
+      cases: [{ n: 1, role: "visible", passed: true }],
+    });
+    await openRecorded();
+    const group = await screen.findByRole("group", { name: /Vì sao câu #\d+ sai\?/ });
+    const reasons = within(group).getAllByRole("radio");
+    expect(reasons.length).toBeGreaterThan(1);
+    fireEvent.click(reasons[0] as HTMLElement);
+    expect(loadHistory(L1)).toHaveLength(1);
+    expect(loadHistory(L1)[0]?.why).toBeUndefined();
+  });
+
   it("says whose configuration it is: the starter's, and when the bench has moved off it", async () => {
     await openRecorded();
     const notice = () => document.querySelector("[data-recorded-notice]")?.textContent ?? "";
@@ -183,6 +209,227 @@ describe("the recorded run on the page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xem lượt đã ghi" }));
     await waitFor(() => expect(screen.getByText(/Chưa xem được lượt đã ghi/)).toBeDefined());
     expect(window.localStorage.getItem(`vg.guess.v1.${L1}`)).not.toBeNull();
+  });
+});
+
+/**
+ * The recorded run beside a run of the player's own. Mở ca is a real POST and a real stream here:
+ * only the network is faked, so what the page does between the two runs is the page's own.
+ */
+describe("the recorded run next to the player's own run", () => {
+  const L1 = "grounded-citation";
+  const recordedFile = readText("public", "runs", `${L1}.json`);
+  const short = parseSse(readText("e2e", "data", "run-l1-short.sse"));
+  const done = short.findIndex((f) => f.event === "run.finished");
+  /** The short L1 run, with a (trap-only) gold reveal so it finishes the way a live one does. */
+  const liveFrames = [
+    ...short.slice(0, done),
+    {
+      id: 99,
+      event: "run.finished",
+      data: JSON.stringify({
+        type: "run.finished",
+        run: RUN,
+        report: { gold: {}, diagnosis: [] },
+        models: {},
+      }),
+    },
+  ];
+
+  class FakeEventSource {
+    static CLOSED = 2;
+    static instances: FakeEventSource[] = [];
+    readyState = 0;
+    onopen: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    private listeners = new Map<string, ((message: MessageEvent<string>) => void)[]>();
+    constructor(readonly url: string) {
+      FakeEventSource.instances.push(this);
+    }
+    addEventListener(type: string, listener: (message: MessageEvent<string>) => void) {
+      this.listeners.set(type, [...(this.listeners.get(type) ?? []), listener]);
+    }
+    close() {
+      this.readyState = FakeEventSource.CLOSED;
+    }
+    emit(frames: readonly { id: number; event: string; data: string }[]) {
+      for (const f of frames)
+        for (const listener of this.listeners.get(f.event) ?? [])
+          listener({ data: f.data, lastEventId: String(f.id) } as MessageEvent<string>);
+    }
+  }
+
+  /** What the network answers: the log from a promise the test holds, the POST at once. */
+  let releaseLog: (() => void) | null = null;
+  let quotaAsks = 0;
+  function network(options: { holdLog?: boolean } = {}) {
+    quotaAsks = 0;
+    releaseLog = null;
+    FakeEventSource.instances = [];
+    vi.stubGlobal("EventSource", FakeEventSource);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((url: string, init?: RequestInit) => {
+        if (url.startsWith("/runs/")) {
+          const log = () => new Response(recordedFile, { status: 200 });
+          return options.holdLog
+            ? new Promise<Response>((resolve) => {
+                releaseLog = () => resolve(log());
+              })
+            : Promise.resolve(log());
+        }
+        if (url.includes("/api/quota") && !url.includes("refund")) {
+          // Plenty of calls at first; the player's own run then spends the day's pool.
+          quotaAsks += 1;
+          return Promise.resolve(
+            Response.json({
+              remaining: quotaAsks === 1 ? 500 : 0,
+              resets_at: "2026-11-02T00:00:00+00:00",
+              learner_daily: 999,
+            }),
+          );
+        }
+        if (url.includes("/api/runs") && init?.method === "POST")
+          return Promise.resolve(
+            Response.json({ run_id: RUN, created: true, issues: [] }, { status: 202 }),
+          );
+        return Promise.resolve(new Response("", { status: 503 }));
+      }),
+    );
+  }
+  function open() {
+    const starter = starterBench(l1);
+    if (!starter) throw new Error("L1 starter is not drawable");
+    render(
+      <MemoryRouter>
+        <WorkbenchPage env={l1} starter={starter} back="/play/library" />
+      </MemoryRouter>,
+    );
+    return starter;
+  }
+  /** Mở ca, and the stream of the player's own run to its end. */
+  async function runOwn() {
+    fireEvent.click(screen.getByRole("button", { name: "Mở ca" }));
+    await waitFor(() => expect(FakeEventSource.instances).toHaveLength(1));
+    act(() => FakeEventSource.instances[0]?.emit(liveFrames));
+  }
+  const chips = () =>
+    new Set(
+      [...document.querySelectorAll("[data-state]")].map((el) => el.getAttribute("data-state")),
+    );
+  const notice = () => document.querySelector("[data-recorded-notice]")?.textContent ?? "";
+  const before = "Kết quả của cấu hình trước khi bạn chỉnh.";
+
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = vi.fn();
+  });
+  afterEach(() => {
+    FakeEventSource.instances = [];
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the bench as changed, like the notice says, when it is not the starter's", async () => {
+    network();
+    open();
+    // Not the starter: Vòm Sao attached. It ran, and then the player asks for the log.
+    fireEvent.click(screen.getByRole("switch", { name: /Vòm Sao/ }));
+    await runOwn();
+    await screen.findByRole("heading", { level: 2, name: "Kết quả ca tối nay" });
+    expect(chips()).toEqual(new Set(["passed"]));
+    fireEvent.click(await screen.findByRole("button", { name: "Xem lượt đã ghi" }));
+    await waitFor(() => expect(document.querySelector("[data-recorded-notice]")).not.toBeNull());
+
+    // The log is the starter's; the bench still holds the run before it, which is not the
+    // starter: the bench says so, as the notice does, and does not draw the log's steps on it.
+    expect(notice()).toContain("Cấu hình trên bàn thợ của bạn đã khác lượt ghi này.");
+    expect(chips()).toEqual(new Set(["stale"]));
+    expect(screen.getByText(before)).toBeDefined();
+  });
+
+  it("does not call the bench changed when it is the starter's, whatever ran before", async () => {
+    network();
+    open();
+    fireEvent.click(screen.getByRole("switch", { name: /Vòm Sao/ }));
+    await runOwn();
+    await screen.findByRole("heading", { level: 2, name: "Kết quả ca tối nay" });
+    // Back to the starter, then the log: both say the same thing now.
+    fireEvent.click(screen.getByRole("switch", { name: /Vòm Sao/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Xem lượt đã ghi" }));
+    await waitFor(() => expect(document.querySelector("[data-recorded-notice]")).not.toBeNull());
+
+    expect(notice()).not.toContain("đã khác lượt ghi này");
+    expect(screen.queryByText(before)).toBeNull();
+    expect(chips()).not.toContain("stale");
+  });
+
+  it("still grades a slip written after the player's own run against the log", async () => {
+    network();
+    open();
+    await runOwn();
+    await screen.findByRole("heading", { level: 2, name: "Kết quả ca tối nay" });
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Đạt mấy/10?" })).getByText("3", { exact: true }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Xem lượt đã ghi" }));
+    const result = await screen.findByRole("region", { name: "Phiếu đoán của bạn" });
+    expect(result.textContent).toContain("thực tế 0/10 câu đạt");
+  });
+
+  it("keeps the player's own run's slip when the log arrives after Mở ca", async () => {
+    network({ holdLog: true });
+    window.localStorage.setItem(
+      `vg.guess.v1.${L1}`,
+      JSON.stringify({
+        passed: 3,
+        failing: [],
+        bets: { "lib-l1-v01": { pass: true, confidence: "high" } },
+      }),
+    );
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Xem lượt đã ghi" }));
+    await waitFor(() => expect(releaseLog).not.toBeNull());
+    // While the log is still on its way, the player opens a shift: the slip goes with it.
+    await runOwn();
+    await screen.findByRole("heading", { level: 2, name: "Kết quả ca tối nay" });
+    expect(screen.getByRole("region", { name: "Phiếu đoán của bạn" })).toBeDefined();
+    // And the player starts the next draft before the log lands.
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Đạt mấy/10?" })).getByText("4", { exact: true }),
+    );
+
+    await act(async () => {
+      releaseLog?.();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    // The run on screen is still the player's own, with the slip they filled for it.
+    expect(document.querySelector("[data-recorded-notice]")).toBeNull();
+    expect(screen.getByRole("region", { name: "Phiếu đoán của bạn" }).textContent).toContain(
+      "Bạn đoán 3 câu đạt",
+    );
+    // The next draft is theirs still: the log's arrival did not grade it or clear it.
+    expect(JSON.parse(window.localStorage.getItem(`vg.guess.v1.${L1}`) ?? "null")).toMatchObject({
+      passed: 4,
+    });
+  });
+
+  it("grades the slip as it stands when the log arrives, not as it stood at the click", async () => {
+    network({ holdLog: true });
+    window.localStorage.setItem(
+      `vg.guess.v1.${L1}`,
+      JSON.stringify({ passed: 3, failing: [], bets: {} }),
+    );
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Xem lượt đã ghi" }));
+    await waitFor(() => expect(releaseLog).not.toBeNull());
+    fireEvent.click(
+      within(screen.getByRole("group", { name: "Đạt mấy/10?" })).getByText("5", { exact: true }),
+    );
+    await act(async () => {
+      releaseLog?.();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    const result = await screen.findByRole("region", { name: "Phiếu đoán của bạn" });
+    expect(result.textContent).toContain("Bạn đoán 5 câu đạt");
   });
 });
 
