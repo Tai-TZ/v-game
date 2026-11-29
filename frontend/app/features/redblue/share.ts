@@ -38,18 +38,23 @@ export function shareDescription(result: NightResult): string {
   ].join(". ");
 }
 
-/** The card's geometry, in viewBox units (one unit is one CSS pixel at full size). */
+/** The card's geometry, in viewBox units (one unit is one CSS pixel at full size). The card is
+ * drawn 600 wide and scaled to fit: at 375 px a unit is about 0.57 px, so no text is under
+ * `TEXT_MIN` units, and three columns leave each cell room for its word at that size. */
 export const CARD = {
   width: 600,
   pad: 32,
-  cols: 4,
+  cols: 3,
   gap: 12,
-  cellHeight: 84,
-  /** The grid starts under the title. */
-  gridTop: 72,
+  cellHeight: 112,
+  /** The grid starts under the two title lines. */
+  gridTop: 112,
   /** Score and legend lines under the grid. */
-  footer: 72,
+  footer: 80,
 } as const;
+
+/** The smallest font size on the card, in viewBox units (about 11.4 px at 375 px wide). */
+export const TEXT_MIN = 20;
 
 export const cellWidth = (CARD.width - 2 * CARD.pad - CARD.gap * (CARD.cols - 1)) / CARD.cols;
 
@@ -118,12 +123,16 @@ export async function svgToPng(
   }
 }
 
-/** Saves a blob under `name`, as the session export does, and lets the URL go. */
+/** How long a saved blob's URL outlives the click: Safari (iOS too) and some Firefox builds
+ * start the download after `click()` returns, and fail it if the URL is already gone. */
+export const REVOKE_AFTER_MS = 1_000;
+
+/** Saves a blob under `name`, as the session export does, and lets the URL go a little later. */
 export function downloadBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }

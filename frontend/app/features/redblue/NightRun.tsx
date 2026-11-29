@@ -124,7 +124,13 @@ export function NightRun({
 
   return (
     <section ref={sectionRef} aria-labelledby={`${id}-title`} data-night-run="" className="mt-6">
-      <h3 ref={titleRef} id={`${id}-title`} tabIndex={-1} className="text-lg font-bold">
+      <h3
+        ref={titleRef}
+        id={`${id}-title`}
+        tabIndex={-1}
+        data-night-landing=""
+        className="text-lg font-bold"
+      >
         {ended ? RUN_VI.ended : RUN_VI.title}
       </h3>
 

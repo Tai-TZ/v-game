@@ -35,8 +35,9 @@ const Rejected = v.looseObject({ detail: v.optional(v.string()), issues: v.array
 
 const query = (level: string, night: number) => `level=${encodeURIComponent(level)}&night=${night}`;
 
-/** A cold Render instance answers in about 30 s; a call that outlasts this is a dead one. */
-export const REQUEST_TIMEOUT_MS = 45_000;
+/** The free-tier API sleeps: a cold start takes 30 to 50 s and can reach about a minute (the
+ * workbench says "khoảng một phút"). A call that outlasts this is a dead one. */
+export const REQUEST_TIMEOUT_MS = 90_000;
 
 const aborted = () => new DOMException("Aborted", "AbortError");
 

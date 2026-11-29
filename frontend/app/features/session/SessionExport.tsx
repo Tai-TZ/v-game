@@ -21,7 +21,8 @@ export function SessionExport() {
     link.href = url;
     link.download = `v-game-${own}.csv`;
     link.click();
-    URL.revokeObjectURL(url);
+    // Not at once: Safari and some Firefox builds start the download after click() returns.
+    setTimeout(() => URL.revokeObjectURL(url), 1_000);
   };
   return (
     <section

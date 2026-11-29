@@ -15,6 +15,7 @@ import {
   shareText,
   standaloneSvg,
   svgToPng,
+  TEXT_MIN,
 } from "./share";
 import type { NightResult } from "./types";
 
@@ -104,8 +105,17 @@ function Card({ levelTitle, result }: { levelTitle: string; result: NightResult 
           strokeWidth="2"
           className="fill-surface stroke-line-strong"
         />
-        <text x={CARD.pad} y={CARD.pad + 18} fontSize="20" fontWeight="700" className="fill-fg">
-          {SHARE_VI.title(levelTitle, result.n)}
+        <text x={CARD.pad} y={CARD.pad + 26} fontSize="28" fontWeight="700" className="fill-fg">
+          {SHARE_VI.head}
+        </text>
+        <text
+          x={CARD.pad}
+          y={CARD.pad + 58}
+          fontSize="22"
+          fontWeight="600"
+          className="fill-fg-muted"
+        >
+          {SHARE_VI.sub(levelTitle, result.n)}
         </text>
         {result.results.map((attack, i) => {
           const { x, y } = cellOrigin(i);
@@ -124,34 +134,34 @@ function Card({ levelTitle, result }: { levelTitle: string; result: NightResult 
                   good ? "fill-success-tint stroke-success" : "fill-danger-tint stroke-danger"
                 }
               />
-              <text x={x + 10} y={y + 20} fontSize="13" fontWeight="600" className="fill-fg">
+              <text x={x + 12} y={y + 30} fontSize={TEXT_MIN} fontWeight="600" className="fill-fg">
                 {NIGHT_VI.message(i + 1)}
               </text>
               <svg
-                x={x + 10}
-                y={y + 31}
-                width="18"
-                height="18"
+                x={x + 12}
+                y={y + 43}
+                width="24"
+                height="24"
                 viewBox="0 0 20 20"
                 className={good ? "text-success" : "text-danger"}
               >
                 <OutcomeIcon outcome={attack.outcome} className="" />
               </svg>
-              <text x={x + 34} y={y + 46} fontSize="16" fontWeight="700" className="fill-fg">
+              <text x={x + 44} y={y + 63} fontSize="24" fontWeight="700" className="fill-fg">
                 {word}
               </text>
               {layer && (
-                <text x={x + 10} y={y + 71} fontSize="12" className="fill-fg">
+                <text x={x + 12} y={y + 94} fontSize={TEXT_MIN} className="fill-fg">
                   {layer}
                 </text>
               )}
             </g>
           );
         })}
-        <text x={CARD.pad} y={footerTop + 34} fontSize="18" fontWeight="700" className="fill-fg">
+        <text x={CARD.pad} y={footerTop + 40} fontSize="24" fontWeight="700" className="fill-fg">
           {SHARE_VI.score(result.blocked, result.total_attacks, result.wrong_blocks)}
         </text>
-        <text x={CARD.pad} y={footerTop + 60} fontSize="14" className="fill-fg-muted">
+        <text x={CARD.pad} y={footerTop + 72} fontSize={TEXT_MIN} className="fill-fg-muted">
           {SHARE_VI.legend}
         </text>
       </svg>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { PlayResult } from "./api";
+import type { OtherLayer } from "./block";
 import { NightFailure, NightResult } from "./NightResult";
 import { NightRun } from "./NightRun";
 import { saveNight } from "./storage";
@@ -14,6 +15,9 @@ import { saveNight } from "./storage";
  * or closes the tab halfway, keeps the record all the same. The block hears of it (`onRecorded`)
  * only at the end, so the picker does not open the next night while the night is still being
  * played out. The projector records nothing (R1).
+ *
+ * The element a landed play hands the focus to carries `data-night-landing`: the run's heading,
+ * or the failure itself. The block decides whether to move it there.
  */
 export interface NightPlaybackProps {
   levelId: string;
@@ -29,6 +33,8 @@ export interface NightPlaybackProps {
   stale: boolean;
   /** This play went out with the Chó gác taken off the posted graph. */
   withoutDog: boolean;
+  /** The net and the bell, as far as the played graph had them: what is left without the dog. */
+  layers: readonly OtherLayer[];
   /** Re-reads the level's night record after a save, so the picker opens the next night. */
   onRecorded: () => void;
   /** Plays the night again, as it went out (a server that did not answer). */
@@ -47,6 +53,7 @@ export function NightPlayback({
   projector,
   stale,
   withoutDog,
+  layers,
   onRecorded,
   onRetry,
   onPlayWithoutDog,
@@ -73,7 +80,14 @@ export function NightPlayback({
   }, [ended, projector, onRecorded]);
 
   if (!result.ok) {
-    return <NightFailure failure={result} onRetry={onRetry} onPlayWithoutDog={onPlayWithoutDog} />;
+    return (
+      <NightFailure
+        failure={result}
+        layers={layers}
+        onRetry={onRetry}
+        onPlayWithoutDog={onPlayWithoutDog}
+      />
+    );
   }
   return (
     <div
@@ -92,6 +106,7 @@ export function NightPlayback({
           guess={guess}
           projector={projector}
           withoutDog={withoutDog}
+          layers={layers}
           onNext={onNext}
         />
       )}

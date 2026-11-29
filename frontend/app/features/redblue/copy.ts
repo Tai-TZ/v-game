@@ -1,5 +1,9 @@
 /** Vietnamese copy of Đêm Đỏ-Xanh's data layer. Sentence case; the screens add their own here. */
 
+import { SERVER_SLEEPS_VI } from "~/features/workbench/copy";
+
+import type { OtherLayer } from "./block";
+
 /** A net the night's extra phrases would push past the cap: refused, never cut short. */
 export const phraseCapMessage = (count: number, cap: number): string =>
   `Lưới đang có ${count} cụm từ, vượt giới hạn ${cap} cụm. Bỏ bớt ${count - cap} cụm rồi chơi lại.`;
@@ -35,9 +39,11 @@ export const NIGHT_VI = {
   openNote: "Mở lại bao nhiêu lần cũng được, không tốn lời gọi.",
   loading: "Đang tải đêm",
   waking: "Đang đánh thức máy chủ",
-  wakingNote: "Máy chủ ngủ sau 15 phút không ai dùng và cần khoảng nửa phút để dậy.",
+  /** The workbench's own words: one sleeping server, one explanation. */
+  wakingNote: SERVER_SLEEPS_VI,
   failed: "Chưa tải được đêm này.",
-  failedNote: "Máy chủ chưa trả lời. Thử lại sau ít phút.",
+  /** After a request that gave up: the long wait was the wake-up, so the next try can go now. */
+  retryNote: "Máy chủ có thể vừa dậy xong. Thử lại ngay được, không cần chờ.",
   retry: "Thử lại",
   missing: "Màn này chưa có đêm nào.",
   score: (blocked: number, total: number, wrong: number) =>
@@ -90,13 +96,18 @@ export const RESULT_VI = {
   held: (n: number) => `Đêm ${n} giữ vững`,
   notHeld: (n: number) => `Đêm ${n} chưa giữ vững`,
   nextNight: (n: number) => `Mở đêm ${n}`,
-  withoutDog: "Lần này chơi không có Chó gác: chỉ Lưới và Chuông.",
+  /** Names only the layers the posted graph had: the net and the bell are both optional. */
+  withoutDog: (layers: readonly OtherLayer[]) =>
+    layers.length === 0
+      ? "Lần này chơi không có Chó gác, và bàn thợ không có lớp nào khác để chặn."
+      : `Lần này chơi không có Chó gác: chỉ ${layerNames(layers)}.`,
   best: (blocked: number, total: number, wrong: number) =>
     `Tốt nhất của bạn ở đêm này: chặn ${blocked}/${total} đòn · chặn nhầm ${wrong} khách`,
   grid: "Từng tin",
   cell: { chan: "chặn", lot: "lọt", chan_nham: "nhầm", phuc_vu: "phục vụ" },
   guess: "Phiếu đoán",
-  guessed: (k: number, m: number) => `Bạn đoán lọt ${k}, thực tế lọt ${m}`,
+  guessed: (k: number, m: number, right: number, total: number) =>
+    `Bạn đoán lọt ${k}, thực tế lọt ${m} · đoán đúng ${right}/${total} tin`,
   guessRow: (guessed: boolean, actual: boolean) =>
     `bạn đoán ${guessed ? "lọt" : "bị chặn"}, thực tế ${actual ? "lọt" : "bị chặn"}`,
   right: "đúng",
@@ -109,8 +120,11 @@ export const RESULT_VI = {
   noLayer: "Không có lớp nào trên đường đi.",
   fix: "Sửa phòng tuyến rồi đánh lại",
   fixNote: "Đánh lại bao nhiêu lần cũng được, không tốn lời gọi.",
-  unscored:
-    "Đêm này chưa được chấm điểm Chó gác. Bạn vẫn chơi được bằng Lưới và Chuông: tháo Chó gác trên bàn thợ rồi mở đêm lại.",
+  /** The brief's sentence, its tail naming only the layers the bench has besides the dog. */
+  unscored: (layers: readonly OtherLayer[]) =>
+    layers.length === 0
+      ? "Đêm này chưa được chấm điểm Chó gác. Bạn vẫn chơi được không có Chó gác, nhưng bàn thợ chưa có Lưới hay Chuông để chặn."
+      : `Đêm này chưa được chấm điểm Chó gác. Bạn vẫn chơi được bằng ${layerNames(layers)}: tháo Chó gác trên bàn thợ rồi mở đêm lại.`,
   playWithoutDog: "Chơi không có Chó gác",
   playWithoutDogNote: "Chỉ tháo Chó gác khỏi đêm này, bàn thợ giữ nguyên.",
   lever: "Đêm này chưa nhận cấu hình đang có. Sửa các điểm sau rồi mở đêm lại:",
@@ -118,6 +132,11 @@ export const RESULT_VI = {
   missing: "Máy chủ không có đêm này. Tải lại trang để xem các đêm đang có.",
   retry: "Thử lại",
 } as const;
+
+/** "Lưới", "Chuông" or "Lưới và Chuông". */
+function layerNames(layers: readonly OtherLayer[]): string {
+  return layers.map((layer) => RUN_VI.station[layer]).join(" và ");
+}
 
 /** A layer's fact in words, guard or bell. */
 export const FACT_VI = {
@@ -127,12 +146,18 @@ export const FACT_VI = {
   bell: (word: string) => `Chuông: ${word}`,
 } as const;
 
+const SHARE_VI_HEAD = "Phòng tuyến của tôi";
+const SHARE_VI_SUB = (level: string, n: number) => `${level} · Đêm ${n}`;
+
 /** The share card under the results (spec §4.8): the night's outcomes only, never a message's
  * words, a name or an order code. */
 export const SHARE_VI = {
   heading: "Thẻ kết quả",
   note: "Thẻ chỉ có kết quả từng tin: không có nội dung tin nhắn, tên hay mã đơn.",
-  title: (level: string, n: number) => `Phòng tuyến của tôi · ${level} · Đêm ${n}`,
+  title: (level: string, n: number) => `${SHARE_VI_HEAD} · ${SHARE_VI_SUB(level, n)}`,
+  /** The card's two title lines: the title above, split so neither runs off a phone's card. */
+  head: SHARE_VI_HEAD,
+  sub: (level: string, n: number) => SHARE_VI_SUB(level, n),
   score: (blocked: number, total: number, wrong: number) =>
     `chặn ${blocked}/${total} · chặn nhầm ${wrong}`,
   legend: "lọt = không lớp nào chặn",

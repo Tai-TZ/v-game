@@ -229,6 +229,11 @@ export const FIRST_TOUCH_VI: Partial<Record<BlockType, string>> = {
 };
 
 /** Projector mode (`?chieu=1`, lesson-plan appendix R1-R10). */
+/** Why the first call of a while is slow: the free-tier API sleeps (Render, X9). One sentence,
+ * shared by every screen that waits on it. */
+export const SERVER_SLEEPS_VI =
+  "Máy chủ ngủ sau 15 phút không ai dùng và cần khoảng một phút để dậy.";
+
 export const PROJECTOR_VI = {
   guessHeading: "Cả lớp đoán",
   // The lesson plan's own question for minute 0-5.
@@ -246,8 +251,7 @@ export const PROJECTOR_VI = {
   reveal: "Mở kết quả",
   revealNote: "Kết quả đang được che để cả lớp đoán trước. Bấm nút, hoặc nhấn Space hay Enter.",
   waking: "Đang đánh thức máy chủ",
-  wakingNote:
-    "Máy chủ ngủ sau 15 phút không ai dùng và cần khoảng một phút để dậy. Trong lúc chờ, xem lượt đã ghi.",
+  wakingNote: `${SERVER_SLEEPS_VI} Trong lúc chờ, xem lượt đã ghi.`,
   left: (n: number) => `Máy chiếu còn ${fmt(n)} lời gọi hôm nay (ước tính)`,
 } as const;
 

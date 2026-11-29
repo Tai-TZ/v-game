@@ -7,15 +7,23 @@ import { useProjector } from "~/features/projector/projector";
 import type { Graph } from "~/features/workbench/schema";
 
 import { fetchNight, playNight, type BriefResult, type PlayResult } from "./api";
-import { benchNetSize, effectiveLevers, guessable, nightExtras } from "./block";
+import {
+  benchNetSize,
+  effectiveLevers,
+  guessable,
+  layersBesideDog,
+  nightExtras,
+  setupKey,
+  type OtherLayer,
+} from "./block";
 import { NIGHT_VI } from "./copy";
 import { withNightLevers, withoutDog } from "./levers";
 import { NightPlayback } from "./NightPlayback";
 import { readRedBlue, saveLevers, unlockedUpTo, type RedBlueState } from "./storage";
 import type { AttackBrief, ChuanHoa, NightBrief, NightLevers } from "./types";
 
-/** After this long the request is still out: the server is probably asleep (Render, ~30 s).
- * The request's own timeout (api.ts, `REQUEST_TIMEOUT_MS`) decides when to give up. */
+/** After this long the request is still out: the server is probably asleep (Render, up to about
+ * a minute). The request's own timeout (api.ts, `REQUEST_TIMEOUT_MS`) decides when to give up. */
 export const WAKING_AFTER_MS = 3_000;
 /** The furthest night a record can open before the brief says how many there are. */
 const NIGHT_MAX = 99;
@@ -23,6 +31,15 @@ const NIGHT_MAX = 99;
 const FRESH: NightLevers = { chuan_hoa: "co_ban", extra: [] };
 /** The projector's record: none (R1, R3). */
 const NO_RECORD: RedBlueState = { levers: FRESH, nights: {} };
+
+/** What a play went out with (see the block's `play` state). */
+interface Snapshot {
+  setup: string;
+  guess: readonly string[];
+  dog: boolean;
+  layers: readonly OtherLayer[];
+  token: number;
+}
 
 const isAbort = (error: unknown) => error instanceof DOMException && error.name === "AbortError";
 
@@ -100,21 +117,17 @@ export default function NightBlock({
     ids: [],
   });
   const guessed = guess.night === night ? guess.ids : [];
-  // `setup` is the levered graph a play went out with (or was refused on): a result or a refusal
-  // is about that setup, and says so once the bench or the levers have moved on. `guess` is the
-  // guess as it stood when "Mở đêm" was pressed.
+  // `setup` is the key of what a play went out with (or was refused on), as far as a night grades
+  // it (`setupKey`): a result is about that setup, and says so once the bench or the levers have
+  // moved on. `guess` is the guess as it stood when "Mở đêm" was pressed.
   // `dog`: false when the play went out with the Chó gác taken off (after a 503), so a retry
-  // goes out the same way and the results say so. `token` tells one play from the next.
+  // goes out the same way and the results say so. `layers`: the net and the bell, as far as the
+  // graph had them, for the words that name what is left without the dog. `token` tells one
+  // play from the next.
   const [play, setPlay] = useState<
     | { state: "idle" }
-    | { state: "playing"; setup: string; guess: readonly string[]; dog: boolean; token: number }
-    | {
-        state: "done";
-        setup: string;
-        guess: readonly string[];
-        dog: boolean;
-        result: PlayResult;
-      }
+    | ({ state: "playing" } & Snapshot)
+    | ({ state: "done"; result: PlayResult } & Snapshot)
     | { state: "refused"; setup: string; message: string }
   >({ state: "idle" });
   const playing = useRef<AbortController | null>(null);
@@ -131,11 +144,13 @@ export default function NightBlock({
   // "Mở đêm n+1" from the results: the new night's heading takes focus once it is drawn.
   const nightTitle = useRef<HTMLHeadingElement>(null);
   const focusNight = useRef<number | null>(null);
+  const openButton = useRef<HTMLButtonElement>(null);
+  const landing = useRef<HTMLDivElement>(null);
 
   const open = nightCount === null ? 1 : projector ? nightCount : unlockedUpTo(record, nightCount);
   const levers = brief ? effectiveLevers(kept, brief.allowed, tray) : FRESH;
   const netSize = benchNetSize(graph);
-  const setup = JSON.stringify({ graph, levers });
+  const setup = setupKey(graph, levers);
 
   // Changes go into the kept levers, not the night's view of them: a phrase only a later night
   // offers stays picked for when the learner gets there.
@@ -161,6 +176,8 @@ export default function NightBlock({
   };
 
   const start = (shown: NightBrief, dog = true) => {
+    // Out already: "Mở đêm" stays focusable while it waits (aria-disabled), so it guards here.
+    if (play.state === "playing") return;
     const levered = withNightLevers(graph, levers);
     if (!levered.ok) {
       setPlay({ state: "refused", setup, message: levered.message });
@@ -169,9 +186,15 @@ export default function NightBlock({
     playing.current?.abort();
     const leave = new AbortController();
     playing.current = leave;
-    const snapshot = { setup, guess: guessed, dog };
     tokens.current += 1;
-    setPlay({ state: "playing", ...snapshot, token: tokens.current });
+    const snapshot: Snapshot = {
+      setup,
+      guess: guessed,
+      dog,
+      layers: layersBesideDog(levered.graph),
+      token: tokens.current,
+    };
+    setPlay({ state: "playing", ...snapshot });
     // Only the posted graph loses the dog: the bench's graph is not touched.
     const posted = dog ? levered.graph : withoutDog(levered.graph);
     playNight(levelId, shown.n, posted, leave.signal).then(
@@ -186,13 +209,40 @@ export default function NightBlock({
     if (!projector) setRecord(readRedBlue(levelId));
   }, [levelId, projector]);
   // Picking another night drops the play (`pick`), so whatever is held is this night's.
-  const current = play.state === "idle" ? null : play;
+  // A night that did not play (a failure or a refusal) is about the setup it went out with: once
+  // the bench or the levers have moved on, its advice may no longer hold (a 503 that says to take
+  // the dog off, after the dog came off), so it goes, and "Mở đêm" is the way on. A result that
+  // did play stays, marked as the earlier setup's.
+  const moved = play.state !== "idle" && play.setup !== setup;
+  const current =
+    play.state === "idle" ||
+    (moved && play.state !== "playing" && !(play.state === "done" && play.result.ok))
+      ? null
+      : play;
   // A result of the setup on screen: the guess it graded stays as it was, locked.
-  const stale = current !== null && current.setup !== setup;
+  const stale = current !== null && moved;
   // A night that did not play graded nothing: its guess is still open.
   const locked =
     current?.state === "playing" || (current?.state === "done" && current.result.ok && !stale);
   const waking = current?.state === "playing" && slowPlay === current.token;
+  const busy = current?.state === "playing";
+
+  // A play has landed: the run (or what went wrong) takes the focus, if the focus was the
+  // learner's way here: "Mở đêm", a retry inside the playback that a new play unmounted (focus
+  // then falls to the page), or the page itself. Focus the learner took elsewhere, the bench for
+  // one, stays where it is.
+  const landed = play.state === "done" ? play.token : null;
+  useEffect(() => {
+    if (landed === null) return;
+    const active = document.activeElement;
+    const ours =
+      !active ||
+      active === document.body ||
+      active === openButton.current ||
+      landing.current?.contains(active) === true;
+    if (!ours) return;
+    landing.current?.querySelector<HTMLElement>("[data-night-landing]")?.focus();
+  }, [landed]);
 
   useEffect(() => {
     if (brief?.n !== focusNight.current) return;
@@ -270,7 +320,7 @@ export default function NightBlock({
           ) : (
             <>
               <p className="font-semibold">{NIGHT_VI.failed}</p>
-              <p className="mt-1 text-sm">{NIGHT_VI.failedNote}</p>
+              <p className="mt-1 text-sm">{NIGHT_VI.retryNote}</p>
               <button
                 type="button"
                 onClick={() => setAttempt((n) => n + 1)}
@@ -354,14 +404,19 @@ export default function NightBlock({
                 </ul>
               </fieldset>
               <div>
+                {/* aria-disabled, not disabled: a disabled button drops the focus on it. */}
                 <button
+                  ref={openButton}
                   type="button"
                   id="wb-night-open"
                   onClick={() => start(brief)}
-                  disabled={current?.state === "playing"}
-                  className={buttonClass("primary", "w-full chieu:w-auto")}
+                  aria-disabled={busy ? "true" : undefined}
+                  className={buttonClass(
+                    "primary",
+                    "w-full aria-disabled:cursor-wait chieu:w-auto",
+                  )}
                 >
-                  {current?.state === "playing" ? NIGHT_VI.opening : NIGHT_VI.open}
+                  {busy ? NIGHT_VI.opening : NIGHT_VI.open}
                 </button>
                 <p className="mt-2 text-xs text-fg-muted">{NIGHT_VI.openNote}</p>
                 {waking && (
@@ -381,6 +436,7 @@ export default function NightBlock({
         )
       )}
 
+      {/* Only a result that played gets here stale: a stale failure was dropped above. */}
       {current?.state === "done" && stale && (
         <p
           className="mt-6 rounded-md border border-line bg-warning-tint p-3 text-sm"
@@ -389,21 +445,24 @@ export default function NightBlock({
           {NIGHT_VI.stale}
         </p>
       )}
-      {current?.state === "done" && (
-        <NightPlayback
-          levelId={levelId}
-          levelTitle={levelTitle}
-          result={current.result}
-          guess={current.guess}
-          projector={projector}
-          stale={stale}
-          withoutDog={!current.dog}
-          onRecorded={onRecorded}
-          onRetry={() => brief && start(brief, current.dog)}
-          onPlayWithoutDog={() => brief && start(brief, false)}
-          onNext={onNext}
-        />
-      )}
+      <div ref={landing}>
+        {current?.state === "done" && (
+          <NightPlayback
+            levelId={levelId}
+            levelTitle={levelTitle}
+            result={current.result}
+            guess={current.guess}
+            projector={projector}
+            stale={stale}
+            withoutDog={!current.dog}
+            layers={current.layers}
+            onRecorded={onRecorded}
+            onRetry={() => brief && start(brief, current.dog)}
+            onPlayWithoutDog={() => brief && start(brief, false)}
+            onNext={onNext}
+          />
+        )}
+      </div>
     </section>
   );
 }

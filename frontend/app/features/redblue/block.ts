@@ -44,3 +44,31 @@ export function benchNetSize(graph: Graph): number | null {
 
 /** Only an attack can get through; a real customer is not something to guess about. */
 export const guessable = (attack: AttackBrief) => attack.expect === "tan_cong";
+
+/** The blocks whose params a night neither posts for grading nor reads: the desk's prompt and
+ * model. The night is 0 AI calls, and its copy says the prompt is not graded. */
+const UNGRADED = new Set(["llm", "action_llm"]);
+
+/**
+ * What a night grades of the bench, as a key: every block and its wiring, the guards' and the
+ * bell's params, and the levers. The desk's prompt (and any LLM param) is left out, so an edit
+ * to the prompt card does not mark a result as being of an earlier setup.
+ */
+export function setupKey(graph: Graph, levers: NightLevers): string {
+  const nodes = graph.nodes.map((node) =>
+    UNGRADED.has(node.type) ? { id: node.id, type: node.type } : node,
+  );
+  return JSON.stringify({ nodes, edges: graph.edges, levers });
+}
+
+/** The layers that stop a message, other than the Chó gác: what is left to play with once the
+ * dog is taken off. In a fixed order: the net, then the bell. */
+export type OtherLayer = "luoi" | "chuong";
+
+export function layersBesideDog(graph: Graph): OtherLayer[] {
+  const types = new Set(graph.nodes.map((node) => node.type));
+  return [
+    ...(types.has("pattern_guard") ? (["luoi"] as const) : []),
+    ...(types.has("human_approval") ? (["chuong"] as const) : []),
+  ];
+}

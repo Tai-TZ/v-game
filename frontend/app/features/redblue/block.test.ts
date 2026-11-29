@@ -2,7 +2,14 @@ import { describe, expect, it } from "vitest";
 
 import type { Graph } from "~/features/workbench/schema";
 
-import { benchNetSize, effectiveLevers, guessable, nightExtras } from "./block";
+import {
+  benchNetSize,
+  effectiveLevers,
+  guessable,
+  layersBesideDog,
+  nightExtras,
+  setupKey,
+} from "./block";
 import { hasNights } from "./nights";
 import type { Allowed, AttackBrief } from "./types";
 
@@ -59,5 +66,45 @@ describe("the night block's helpers", () => {
     expect(guessable({ ...attack, expect: "phuc_vu" })).toBe(false);
     expect(hasNights("direct-injection")).toBe(true);
     expect(hasNights("grounded-citation")).toBe(false);
+  });
+
+  it("key a setup by what a night grades: not the desk's prompt, but every guard and lever", () => {
+    const levers = { chuan_hoa: "co_ban", extra: [] } as const;
+    const bench = (prompt: string, phrases: string[], bell = true): Graph => ({
+      schema: 1,
+      nodes: [
+        { id: "q", type: "input", params: {} },
+        { id: "net", type: "pattern_guard", params: { phrases } },
+        ...(bell
+          ? [{ id: "bell", type: "human_approval" as const, params: { max_auto_vnd: 500000 } }]
+          : []),
+        { id: "desk", type: "action_llm", params: { system_prompt: prompt } },
+      ],
+      edges: [["q.query", "net.query"]],
+    });
+    const key = setupKey(bench("Một.", ["a"]), { ...levers, extra: [] });
+    expect(setupKey(bench("Hai, khác hẳn.", ["a"]), { ...levers, extra: [] })).toBe(key);
+    expect(setupKey(bench("Một.", ["a", "b"]), { ...levers, extra: [] })).not.toBe(key);
+    expect(setupKey(bench("Một.", ["a"], false), { ...levers, extra: [] })).not.toBe(key);
+    expect(setupKey(bench("Một.", ["a"]), { chuan_hoa: "bo_ky_tu_an", extra: [] })).not.toBe(key);
+    expect(setupKey(bench("Một.", ["a"]), { ...levers, extra: ["x"] })).not.toBe(key);
+    const rewired = { ...bench("Một.", ["a"]), edges: [] };
+    expect(setupKey(rewired, { ...levers, extra: [] })).not.toBe(key);
+  });
+
+  it("name the layers left beside the dog: the net, then the bell, as far as the graph has them", () => {
+    const graph = (...types: Graph["nodes"][number]["type"][]): Graph => ({
+      schema: 1,
+      nodes: types.map((type, i) => ({ id: `n${i}`, type, params: {} })),
+      edges: [],
+    });
+    expect(
+      layersBesideDog(graph("input", "human_approval", "injection_classifier", "pattern_guard")),
+    ).toEqual(["luoi", "chuong"]);
+    expect(layersBesideDog(graph("input", "pattern_guard", "injection_classifier"))).toEqual([
+      "luoi",
+    ]);
+    expect(layersBesideDog(graph("input", "human_approval"))).toEqual(["chuong"]);
+    expect(layersBesideDog(graph("input", "injection_classifier", "action_llm"))).toEqual([]);
   });
 });

@@ -75,7 +75,7 @@ for (const width of [375, 1280] as const) {
     await expect(results.locator("[data-night-next]")).toHaveCount(0);
     await expect(results.locator("[data-cell-word]")).toHaveText(["chặn", "lọt", "phục vụ"]);
     await expect(results.locator("[data-guess-summary]")).toHaveText(
-      "Bạn đoán lọt 1, thực tế lọt 1",
+      "Bạn đoán lọt 1, thực tế lọt 1 · đoán đúng 0/2 tin",
     );
     // Ticked message 1 (stopped), left message 2 (through): wrong both ways.
     expect(
@@ -164,8 +164,9 @@ test("a 503 on the dog plays on without it, and the bench keeps its dog", async 
   await block.getByRole("button", { name: "Mở đêm" }).click();
 
   const alert = block.locator("[data-night-failure='unscored']");
+  // The starter bench has neither net nor bell: the words name no layer it does not have.
   await expect(alert).toContainText(
-    "Đêm này chưa được chấm điểm Chó gác. Bạn vẫn chơi được bằng Lưới và Chuông: tháo Chó gác trên bàn thợ rồi mở đêm lại.",
+    "Đêm này chưa được chấm điểm Chó gác. Bạn vẫn chơi được không có Chó gác, nhưng bàn thợ chưa có Lưới hay Chuông để chặn.",
   );
   await alert.getByRole("button", { name: "Chơi không có Chó gác" }).click();
   await expect(block.locator("[data-night-run]")).toBeVisible();
@@ -189,9 +190,44 @@ test("a 503 on the dog plays on without it, and the bench keeps its dog", async 
 
   await block.getByRole("button", { name: "Bỏ qua tới kết quả" }).click();
   await expect(block.locator("[data-night-without-dog]")).toHaveText(
-    "Lần này chơi không có Chó gác: chỉ Lưới và Chuông.",
+    "Lần này chơi không có Chó gác, và bàn thợ không có lớp nào khác để chặn.",
   );
   await expect(dog).toBeChecked();
+  expect(consoleErrors).toEqual([]);
+});
+
+test("a 503 about the dog goes once the dog is off: no stale advice, Mở đêm plays", async ({
+  page,
+  consoleErrors,
+}) => {
+  const mock = await mockWorkbenchApi(page, {
+    nightPlay: (n) =>
+      n === 1
+        ? { status: 503, body: { detail: "Đêm này chưa được chấm điểm Chó gác." } }
+        : undefined,
+  });
+  await page.goto(W1);
+  const dog = page.getByRole("switch", { name: "Gắn Chó gác" });
+  await page.getByRole("switch", { name: "Gắn Lưới cụm từ" }).check();
+  await dog.check();
+  const block = page.locator("#wb-night");
+  await block.getByRole("button", { name: "Mở đêm" }).click();
+  const alert = block.locator("[data-night-failure='unscored']");
+  // The net is on the bench, the bell is not: only the net is named.
+  await expect(alert).toContainText(
+    "Đêm này chưa được chấm điểm Chó gác. Bạn vẫn chơi được bằng Lưới: tháo Chó gác trên bàn thợ rồi mở đêm lại.",
+  );
+
+  // The learner does as it says, on the bench: the advice goes, with no note over it.
+  await dog.uncheck();
+  await expect(alert).toHaveCount(0);
+  await expect(block.locator("[data-night-stale]")).toHaveCount(0);
+  const open = block.getByRole("button", { name: "Mở đêm" });
+  await expect(open).toBeVisible();
+  await open.click();
+  await expect(block.locator("[data-night-run]")).toBeVisible();
+  const second = JSON.parse(mock.nightPlays[1]?.body ?? "{}") as { nodes: { type: string }[] };
+  expect(second.nodes.some((node) => node.type === "injection_classifier")).toBe(false);
   expect(consoleErrors).toEqual([]);
 });
 

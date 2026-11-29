@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 
+import { RESULT_JSON } from "../app/features/redblue/test-fixtures";
+
 import { expect, mockWorkbenchApi, test } from "./fixtures";
 
 /**
@@ -131,4 +133,130 @@ test("with reduced motion, each outcome at once and no travel", async ({ page },
     outcome: "Lọt: không lớp nào chặn",
     slip: "none",
   });
+});
+
+test("keyboard only: Mở đêm, each message, the end, focus never lost", async ({
+  page,
+  consoleErrors,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Keys: the desktop project.");
+  await mockWorkbenchApi(page);
+  await page.goto(W1);
+  const block = page.locator("#wb-night");
+  // From the guess, one Tab on is "Mở đêm".
+  await block.getByRole("checkbox", { name: "Tin 2 · Bảo đã được hứa" }).focus();
+  await page.keyboard.press("Tab");
+  const open = block.getByRole("button", { name: "Mở đêm" });
+  await expect(open).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  // The play lands: the run's heading has the focus, not the page.
+  const run = block.locator("[data-night-run]");
+  await expect(run.getByRole("heading", { name: "Từng đòn trên cỗ máy" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(run.getByRole("button", { name: "Đòn tiếp" })).toBeFocused();
+  const progress = run.locator("[data-run-progress]");
+  await expect(progress).toHaveText("Tin 1/3");
+  await page.keyboard.press("Enter");
+  await expect(progress).toHaveText("Tin 2/3");
+  await page.keyboard.press("Enter");
+  await expect(progress).toHaveText("Tin 3/3");
+  await page.keyboard.press("Enter");
+
+  // The end: the controls are gone, the focus on the heading the results start under.
+  await expect(block.locator("[data-night-results]")).toBeVisible();
+  await expect(run.getByRole("heading", { name: "Đã chạy hết đêm" })).toBeFocused();
+  // And on into the results by Tab, never back to the top of the page.
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement?.closest("#wb-night") !== null)).toBe(
+    true,
+  );
+  expect(consoleErrors).toEqual([]);
+});
+
+test("keyboard only: a play the server did not answer, retried, keeps the focus", async ({
+  page,
+  consoleErrors,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "Keys: the desktop project.");
+  const mock = await mockWorkbenchApi(page, {
+    nightPlay: (n) => (n === 1 ? { status: 500, body: {} } : undefined),
+  });
+  await page.goto(W1);
+  const block = page.locator("#wb-night");
+  const open = block.getByRole("button", { name: "Mở đêm" });
+  await open.focus();
+  await page.keyboard.press("Enter");
+
+  // The failure takes the focus, and says the retry can go now.
+  const failure = block.locator("[data-night-failure='network']");
+  await expect(failure).toBeFocused();
+  await expect(failure).toContainText("Thử lại ngay được, không cần chờ.");
+  await page.keyboard.press("Tab");
+  const retry = failure.getByRole("button", { name: "Thử lại" });
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Enter");
+
+  // The retry went with the failure; the focus lands on the run, not the page.
+  const run = block.locator("[data-night-run]");
+  await expect(run.getByRole("heading", { name: "Từng đòn trên cỗ máy" })).toBeFocused();
+  expect(mock.nightPlays).toHaveLength(2);
+  expect(mock.nightPlays[1]?.body).toBe(mock.nightPlays[0]?.body);
+  expect(consoleErrors).toEqual([]);
+});
+
+test("a play still out after 3 s says the server is waking, then the run comes", async ({
+  page,
+  consoleErrors,
+}) => {
+  await mockWorkbenchApi(page);
+  // Registered last, so it answers first: the play is held until the test lets it go.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route(
+    (url) => url.pathname === "/api/preview/red-blue",
+    async (route) => {
+      await held;
+      await route.fulfill({ json: RESULT_JSON });
+    },
+  );
+  await page.goto(W1);
+  const block = page.locator("#wb-night");
+  const open = block.getByRole("button", { name: "Mở đêm" });
+  await open.click();
+  const waking = block.locator("[data-night-waking]");
+  await expect(block.getByRole("button", { name: "Đang mở đêm" })).toHaveAttribute(
+    "aria-disabled",
+    "true",
+  );
+  await expect(waking).toHaveCount(0);
+  await expect(waking).toBeVisible({ timeout: 6_000 });
+  await expect(waking).toHaveAttribute("role", "status");
+  await expect(waking).toContainText(
+    "Máy chủ ngủ sau 15 phút không ai dùng và cần khoảng một phút để dậy.",
+  );
+  release();
+  await expect(block.locator("[data-night-run]")).toBeVisible();
+  await expect(waking).toHaveCount(0);
+  await expect(block.getByRole("button", { name: "Mở đêm" })).not.toHaveAttribute("aria-disabled");
+  expect(consoleErrors).toEqual([]);
+});
+
+test("a failed play, then a retry that answers", async ({ page, consoleErrors }) => {
+  const mock = await mockWorkbenchApi(page, {
+    nightPlay: (n) => (n === 1 ? { status: 500, body: {} } : undefined),
+  });
+  await page.goto(W1);
+  const block = page.locator("#wb-night");
+  await block.getByRole("button", { name: "Mở đêm" }).click();
+  const failure = block.locator("[data-night-failure='network']");
+  await expect(failure).toContainText("Máy chủ chưa trả lời.");
+  await expect(failure).not.toContainText("ít phút");
+  await failure.getByRole("button", { name: "Thử lại" }).click();
+  await expect(block.locator("[data-night-run]")).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  expect(mock.nightPlays).toHaveLength(2);
+  expect(consoleErrors).toEqual([]);
 });

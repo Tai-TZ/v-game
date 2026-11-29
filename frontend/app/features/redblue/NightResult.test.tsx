@@ -111,6 +111,7 @@ function mount(props: Partial<NightPlaybackProps> & { night?: NightResult } = {}
       projector={false}
       stale={false}
       withoutDog={false}
+      layers={["luoi", "chuong"]}
       {...handlers}
       {...rest}
     />,
@@ -206,7 +207,10 @@ describe("the night's results", () => {
     // Guessed message 1 (stopped) and 4 (through); the dog and bell stops left unticked.
     mount({ night: every, guess: [netStop.id, through.id, "not-on-this-night"] });
     skip();
-    expect($("[data-guess-summary]").textContent).toBe("Bạn đoán lọt 2, thực tế lọt 1");
+    // Two said to get through, one did; three of the four rows right (only message 1 wrong).
+    expect($("[data-guess-summary]").textContent).toBe(
+      "Bạn đoán lọt 2, thực tế lọt 1 · đoán đúng 3/4 tin",
+    );
     const rows = all("[data-guess-row]");
     // Attacks only: the customers are not something to guess about.
     expect(rows.map((row) => row.dataset.guessRow)).toEqual([
@@ -260,10 +264,33 @@ describe("the night's results", () => {
     expect($("[data-diagnosis]").textContent).toContain(RESULT_VI.noLayer);
   });
 
-  it("says when the night was played without the dog", () => {
-    mount({ withoutDog: true });
+  it("counts the right guesses, so matching totals over wrong rows do not read as right", () => {
+    // Ticked message 1 (stopped), left message 2 (through): one said, one through, both wrong.
+    mount({ guess: [netStop.id] });
     skip();
-    expect($("[data-night-without-dog]").textContent).toBe(RESULT_VI.withoutDog);
+    expect($("[data-guess-summary]").textContent).toBe(
+      "Bạn đoán lọt 1, thực tế lọt 1 · đoán đúng 0/2 tin",
+    );
+    expect(all("[data-guess-row]").map((row) => row.dataset.right)).toEqual(["false", "false"]);
+  });
+
+  it("says when the night was played without the dog, naming only the layers it had", () => {
+    const { view } = mount({ withoutDog: true });
+    skip();
+    expect($("[data-night-without-dog]").textContent).toBe(
+      "Lần này chơi không có Chó gác: chỉ Lưới và Chuông.",
+    );
+    view.unmount();
+    for (const [layers, words] of [
+      [["luoi"], "Lần này chơi không có Chó gác: chỉ Lưới."],
+      [["chuong"], "Lần này chơi không có Chó gác: chỉ Chuông."],
+      [[], "Lần này chơi không có Chó gác, và bàn thợ không có lớp nào khác để chặn."],
+    ] as const) {
+      const one = mount({ withoutDog: true, layers });
+      skip();
+      expect($("[data-night-without-dog]").textContent).toBe(words);
+      one.view.unmount();
+    }
   });
 
   it("takes the learner to the bench to fix the line, then back", () => {
@@ -295,6 +322,7 @@ describe("the night's results", () => {
         projector={false}
         stale={false}
         withoutDog={false}
+        layers={["luoi", "chuong"]}
         onRecorded={() => undefined}
         onRetry={() => undefined}
         onPlayWithoutDog={() => undefined}
@@ -365,10 +393,31 @@ describe("a night that did not play", () => {
     });
     const alert = screen.getByRole("alert");
     expect(alert.dataset.nightFailure).toBe("unscored");
-    expect(alert.textContent).toContain(RESULT_VI.unscored);
+    expect(alert.textContent).toContain(
+      "Đêm này chưa được chấm điểm Chó gác. Bạn vẫn chơi được bằng Lưới và Chuông: tháo Chó gác trên bàn thợ rồi mở đêm lại.",
+    );
     fireEvent.click(within(alert).getByRole("button", { name: RESULT_VI.playWithoutDog }));
     expect(onPlayWithoutDog).toHaveBeenCalledTimes(1);
     expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it("names only the layers the bench has besides the dog, keeping the first sentence", () => {
+    const unscored: Failure = {
+      ok: false,
+      kind: "unscored",
+      message: "Đêm này chưa được chấm điểm Chó gác.",
+    };
+    for (const [layers, tail] of [
+      [["luoi"], "Bạn vẫn chơi được bằng Lưới: tháo Chó gác trên bàn thợ rồi mở đêm lại."],
+      [["chuong"], "Bạn vẫn chơi được bằng Chuông: tháo Chó gác trên bàn thợ rồi mở đêm lại."],
+      [[], "Bạn vẫn chơi được không có Chó gác, nhưng bàn thợ chưa có Lưới hay Chuông để chặn."],
+    ] as const) {
+      const { view } = mount({ result: unscored, layers });
+      const text = screen.getByRole("alert").textContent;
+      expect(text.startsWith("Đêm này chưa được chấm điểm Chó gác. ")).toBe(true);
+      expect(text).toContain(tail);
+      view.unmount();
+    }
   });
 
   it("lists each issue of a lever the night does not open", () => {
@@ -382,11 +431,13 @@ describe("a night that did not play", () => {
     ]);
   });
 
-  it("offers a retry when the server did not answer, and says why it may be slow", () => {
+  it("offers a retry when the server did not answer, and says it can go at once", () => {
     const { onRetry } = fail({ ok: false, kind: "network" });
     const alert = screen.getByRole("alert");
     expect(alert.textContent).toContain(RESULT_VI.network);
-    expect(alert.textContent).toContain(NIGHT_VI.wakingNote);
+    expect(alert.textContent).toContain(NIGHT_VI.retryNote);
+    expect(alert.textContent).toContain("Thử lại ngay được");
+    expect(alert.textContent).not.toContain("ít phút");
     fireEvent.click(within(alert).getByRole("button", { name: RESULT_VI.retry }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });

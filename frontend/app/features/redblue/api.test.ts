@@ -162,6 +162,31 @@ describe("fetchNight", () => {
     }
   });
 
+  it("waits out a cold start of about a minute: a request still out at 60 s is not given up", async () => {
+    // The free-tier API takes 30 to 50 s to wake and can reach a minute (the workbench says so).
+    expect(REQUEST_TIMEOUT_MS).toBe(90_000);
+    vi.useFakeTimers();
+    try {
+      let answer: (response: Response) => void = () => undefined;
+      stub(
+        (_url, init) =>
+          new Promise<Response>((resolve, reject) => {
+            answer = resolve;
+            init?.signal?.addEventListener("abort", () =>
+              reject(new DOMException("aborted", "AbortError")),
+            );
+          }),
+      );
+      const play = playNight("direct-injection", 1, GRAPH);
+      await vi.advanceTimersByTimeAsync(60_000);
+      answer(jsonResponse(200, RESULT_JSON));
+      const played = await play;
+      expect(played.ok).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("a body that stalls past the timeout is a network failure too", async () => {
     vi.useFakeTimers();
     try {

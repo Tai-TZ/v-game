@@ -1,11 +1,19 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import axe from "axe-core";
 import * as v from "valibot";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { SHARE_VI } from "./copy";
 import { NightPlayback } from "./NightPlayback";
-import { shareText, standaloneSvg } from "./share";
+import {
+  CARD,
+  REVOKE_AFTER_MS,
+  TEXT_MIN,
+  cellOrigin,
+  cellWidth,
+  shareText,
+  standaloneSvg,
+} from "./share";
 import { ShareCard } from "./ShareCard";
 import { BRIEF_JSON, RESULT_JSON } from "./test-fixtures";
 import { NightBriefSchema, NightResultSchema, type NightResult } from "./types";
@@ -52,6 +60,7 @@ function play(result: NightResult = every, projector = false) {
       projector={projector}
       stale={false}
       withoutDog={false}
+      layers={["luoi", "chuong"]}
       onRecorded={() => undefined}
       onRetry={() => undefined}
       onPlayWithoutDog={() => undefined}
@@ -96,6 +105,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   Reflect.deleteProperty(navigator, "clipboard");
@@ -123,6 +133,21 @@ describe("the share card", () => {
     expect(texts).toContain("lọt = không lớp nào chặn");
     // The cells say it in words, as the results grid does.
     expect(texts).toEqual(expect.arrayContaining(["Tin 4", "lọt", "nhầm", "phục vụ", "Chó gác"]));
+    expect(texts.slice(0, 2)).toEqual(["Phòng tuyến của tôi", "Cổng thành · Đêm 1"]);
+  });
+
+  it("draws no text a phone cannot read: every size at least TEXT_MIN units", () => {
+    render(<ShareCard levelTitle={TITLE} result={every} projector={false} />);
+    const sizes = [...document.querySelectorAll("[data-share-svg] text")].map((text) =>
+      Number(text.getAttribute("font-size")),
+    );
+    expect(sizes.length).toBeGreaterThan(10);
+    expect(TEXT_MIN).toBeGreaterThanOrEqual(18);
+    expect(sizes.filter((size) => !(size >= TEXT_MIN))).toEqual([]);
+    // Three columns, so a cell is wide enough for its word at that size, and stays on the card.
+    expect(CARD.cols).toBe(3);
+    const last = cellOrigin(every.results.length - 1);
+    expect(last.x + cellWidth).toBeLessThanOrEqual(CARD.width - CARD.pad + 0.01);
   });
 
   it("carries no message, name, kind or order code", () => {
@@ -226,10 +251,17 @@ describe("Tải ảnh", () => {
   }
 
   it("draws the card on a canvas and saves it as a PNG, letting both URLs go", async () => {
+    vi.useFakeTimers();
     const { made, revoked, saved, drawImage } = fakeDrawing();
     render(<ShareCard levelTitle={TITLE} result={every} projector={false} />);
     fireEvent.click(screen.getByRole("button", { name: "Tải ảnh" }));
-    await waitFor(() => expect($("[data-share-status]").textContent).toBe("Đã tải ảnh."));
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect($("[data-share-status]").textContent).toBe("Đã tải ảnh.");
+    // The card's own SVG URL goes at once; the PNG's outlives the click, for Safari and Firefox.
+    expect(revoked).toEqual(["blob:card-0"]);
+    await act(() => vi.advanceTimersByTimeAsync(REVOKE_AFTER_MS - 1));
+    expect(revoked).toEqual(["blob:card-0"]);
+    await act(() => vi.advanceTimersByTimeAsync(1));
     const [svg, png] = made;
     expect(svg?.blob.type).toBe("image/svg+xml");
     const markup = await svg?.blob.text();

@@ -4,6 +4,7 @@ import { buttonClass } from "~/components/ui/button";
 import { CheckIcon, CrossIcon } from "~/components/ui/icons";
 
 import type { Failure } from "./api";
+import type { OtherLayer } from "./block";
 import { NIGHT_VI, RESULT_VI } from "./copy";
 import { Bubbles, GOOD, OutcomeIcon, OutcomeText } from "./NightRun";
 import { cellWord, factLine, outcomeLine, trackOf } from "./run";
@@ -33,6 +34,7 @@ export function NightResult({
   guess,
   projector,
   withoutDog,
+  layers,
   onNext,
 }: {
   levelId: string;
@@ -43,6 +45,8 @@ export function NightResult({
   projector: boolean;
   /** The night was played with the Chó gác taken off (a 503 said it was not scored). */
   withoutDog: boolean;
+  /** The layers the played graph had besides the dog, named when it was played without it. */
+  layers: readonly OtherLayer[];
   /** Opens night `n`. */
   onNext: (n: number) => void;
 }): ReactElement {
@@ -79,7 +83,7 @@ export function NightResult({
         </p>
         {withoutDog && (
           <p className="mt-1 text-sm" data-night-without-dog="">
-            {RESULT_VI.withoutDog}
+            {RESULT_VI.withoutDog(layers)}
           </p>
         )}
         {best && (
@@ -188,11 +192,15 @@ function GuessGrade({
   const picked = new Set(guess);
   const guessed = attacks.filter((attack) => picked.has(attack.id)).length;
   const through = attacks.filter((attack) => attack.outcome === "lot").length;
+  // The rows below, counted: the totals alone can match while every row is wrong.
+  const right = attacks.filter(
+    (attack) => picked.has(attack.id) === (attack.outcome === "lot"),
+  ).length;
   return (
     <div data-night-guess-grade="">
       <h4 className="font-bold">{RESULT_VI.guess}</h4>
       <p className="mt-1 text-sm font-semibold" data-guess-summary="">
-        {RESULT_VI.guessed(guessed, through)}
+        {RESULT_VI.guessed(guessed, through, right, attacks.length)}
       </p>
       <ul className="mt-2 space-y-1">
         {attacks.map((attack) => {
@@ -271,26 +279,33 @@ function Diagnosis({ attack, n }: { attack: AttackResult; n: number }) {
 /**
  * A night that did not play: the dog not scored yet (with a way on without it), a lever the
  * night does not open (each issue listed), no such night, or a server that did not answer (a
- * retry, and why it may take a while).
+ * retry, which can go at once).
  */
 export function NightFailure({
   failure,
+  layers,
   onRetry,
   onPlayWithoutDog,
 }: {
   failure: Failure;
+  /** The net and the bell, as far as the graph had them: what the night can be played with
+   * once the dog is off. */
+  layers: readonly OtherLayer[];
   onRetry: () => void;
   onPlayWithoutDog: () => void;
 }): ReactElement {
   return (
     <div
       role="alert"
+      // Where the focus lands when a play comes back as this (the block decides).
+      tabIndex={-1}
+      data-night-landing=""
       data-night-failure={failure.kind}
       className="mt-6 rounded-md border border-line bg-warning-tint p-4"
     >
       {failure.kind === "unscored" ? (
         <>
-          <p className="max-w-prose font-semibold">{RESULT_VI.unscored}</p>
+          <p className="max-w-prose font-semibold">{RESULT_VI.unscored(layers)}</p>
           <button
             type="button"
             onClick={onPlayWithoutDog}
@@ -317,7 +332,7 @@ export function NightFailure({
       ) : (
         <>
           <p className="font-semibold">{RESULT_VI.network}</p>
-          <p className="mt-1 text-sm">{NIGHT_VI.wakingNote}</p>
+          <p className="mt-1 text-sm">{NIGHT_VI.retryNote}</p>
           <button
             type="button"
             onClick={onRetry}

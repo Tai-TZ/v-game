@@ -18,7 +18,14 @@ const handed = vi.hoisted(() => ({ props: null as NightPlaybackProps | null }));
 vi.mock("./NightPlayback", () => ({
   NightPlayback: (props: NightPlaybackProps) => {
     handed.props = props;
-    return <p data-playback={props.result.ok ? "ok" : props.result.kind} />;
+    // As the real one does: the run's heading, or the failure, is where a landed play's focus goes.
+    return (
+      <p
+        tabIndex={-1}
+        data-night-landing=""
+        data-playback={props.result.ok ? "ok" : props.result.kind}
+      />
+    );
   },
 }));
 
@@ -297,7 +304,7 @@ describe("the night block", () => {
 
   it("shows that it is opening, and hands over a failure as it came", async () => {
     let answer: (response: Response) => void = () => undefined;
-    stubApi({
+    const made = stubApi({
       post: () =>
         new Promise((resolve) => {
           answer = resolve;
@@ -307,7 +314,12 @@ describe("the night block", () => {
     await loaded();
     fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
     const busy = screen.getByRole<HTMLButtonElement>("button", { name: NIGHT_VI.opening });
-    expect(busy.disabled).toBe(true);
+    // Still focusable (a disabled button would drop the focus on it), and a second press is
+    // nothing.
+    expect(busy.disabled).toBe(false);
+    expect(busy.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(busy);
+    expect(made.filter((call) => call.init?.method === "POST")).toHaveLength(1);
     await act(async () => {
       answer(jsonResponse(503, { detail: "Đêm này chưa được chấm điểm Chó gác." }));
       await Promise.resolve();
@@ -315,9 +327,11 @@ describe("the night block", () => {
     await waitFor(() =>
       expect(document.querySelector("[data-playback='unscored']")).not.toBeNull(),
     );
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: NIGHT_VI.open }).disabled).toBe(
-      false,
-    );
+    expect(
+      screen
+        .getByRole<HTMLButtonElement>("button", { name: NIGHT_VI.open })
+        .hasAttribute("aria-disabled"),
+    ).toBe(false);
   });
 
   it("retries a brief the server did not answer", async () => {
@@ -550,6 +564,160 @@ describe("the night block", () => {
     expect(nightRadio(2).checked).toBe(true);
     expect(nightRadio(2).disabled).toBe(false);
     expect(document.querySelector("[data-playback]")).toBeNull();
+  });
+
+  it("drops a failure once the setup it was about has moved on, and Mở đêm is the way on", async () => {
+    const DOGGED: Graph = {
+      ...GRAPH,
+      nodes: [...GRAPH.nodes, { id: "dog", type: "injection_classifier", params: {} }],
+    };
+    stubApi({
+      post: () =>
+        Promise.resolve(jsonResponse(503, { detail: "Đêm này chưa được chấm điểm Chó gác." })),
+    });
+    const { rerender } = mount(undefined, DOGGED);
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() =>
+      expect(document.querySelector("[data-playback='unscored']")).not.toBeNull(),
+    );
+    // The learner takes the dog off, as the 503 said: its advice no longer holds, so it goes,
+    // and no "earlier setup" note sits over it either.
+    rerender(
+      <MemoryRouter initialEntries={["/play/watchtower/direct-injection"]}>
+        <NightBlock levelId={LEVEL} levelTitle="Cổng thành" graph={GRAPH} tray={TRAY} />
+      </MemoryRouter>,
+    );
+    expect(document.querySelector("[data-playback]")).toBeNull();
+    expect(document.querySelector("[data-night-stale]")).toBeNull();
+    const open = screen.getByRole("button", { name: NIGHT_VI.open });
+    expect(open.hasAttribute("aria-disabled")).toBe(false);
+    expect(
+      within($("[data-night-guess]"))
+        .getAllByRole<HTMLInputElement>("checkbox")
+        .every((one) => !one.disabled),
+    ).toBe(true);
+  });
+
+  it("puts the earlier-setup note over a result that played, never over a failure", async () => {
+    let fail = true;
+    stubApi({
+      post: () => Promise.resolve(fail ? jsonResponse(502, {}) : jsonResponse(200, RESULT_JSON)),
+    });
+    mount();
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(document.querySelector("[data-playback='network']")).not.toBeNull());
+    fireEvent.change(screen.getByLabelText(NIGHT_VI.chuanHoa), {
+      target: { value: "bo_ky_tu_an" },
+    });
+    expect(document.querySelector("[data-night-stale]")).toBeNull();
+    expect(document.querySelector("[data-playback]")).toBeNull();
+
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    fireEvent.change(screen.getByLabelText(NIGHT_VI.chuanHoa), { target: { value: "co_ban" } });
+    expect($("[data-night-stale]").textContent).toBe(NIGHT_VI.stale);
+    expect(document.querySelector("[data-playback='ok']")).not.toBeNull();
+    expect(handed.props?.stale).toBe(true);
+  });
+
+  it("does not mark a result stale for an edit to the prompt, which a night does not grade", async () => {
+    const DESKED = (prompt: string, phrases: string[]): Graph => ({
+      schema: 1,
+      nodes: [
+        INPUT,
+        { id: "net", type: "pattern_guard", params: { phrases } },
+        { id: "desk", type: "action_llm", params: { system_prompt: prompt } },
+      ],
+      edges: [
+        ["q.query", "net.query"],
+        ["net.query", "desk.query"],
+      ],
+    });
+    const again = (graph: Graph) =>
+      rerender(
+        <MemoryRouter initialEntries={["/play/watchtower/direct-injection"]}>
+          <NightBlock levelId={LEVEL} levelTitle="Cổng thành" graph={graph} tray={TRAY} />
+        </MemoryRouter>,
+      );
+    stubApi();
+    const { rerender } = mount(undefined, DESKED("Bạn là quầy.", ["bỏ qua"]));
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    again(DESKED("Bạn là quầy. Không hoàn tiền khi chưa có mã đơn.", ["bỏ qua"]));
+    expect(document.querySelector("[data-night-stale]")).toBeNull();
+    expect(handed.props?.stale).toBe(false);
+    // The guess stays locked: the result on screen is still this setup's.
+    expect(screen.getByText(NIGHT_VI.guessLocked)).toBeTruthy();
+    // A guard's change is a new setup.
+    again(DESKED("Bạn là quầy. Không hoàn tiền khi chưa có mã đơn.", ["bỏ qua", "phớt lờ"]));
+    expect($("[data-night-stale]").textContent).toBe(NIGHT_VI.stale);
+  });
+
+  it("hands the focus to the landed play from Mở đêm, which stays focusable while it waits", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    stubApi({
+      post: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    mount();
+    await loaded();
+    const open = screen.getByRole("button", { name: NIGHT_VI.open });
+    open.focus();
+    fireEvent.click(open);
+    expect(document.activeElement).toBe(open);
+    await act(async () => {
+      answer(jsonResponse(200, RESULT_JSON));
+      await Promise.resolve();
+    });
+    const landed = await waitFor(() => $("[data-playback='ok']"));
+    expect(document.activeElement).toBe(landed);
+  });
+
+  it("hands the focus on from a retry the new play took off the page", async () => {
+    const answers = [() => jsonResponse(502, {}), () => jsonResponse(200, RESULT_JSON)];
+    stubApi({
+      post: () =>
+        Promise.resolve((answers.shift() ?? answers[0] ?? (() => jsonResponse(502, {})))()),
+    });
+    mount();
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    const failure = await waitFor(() => $("[data-playback='network']"));
+    // The retry button inside the failure has the focus, then goes with it.
+    failure.focus();
+    act(() => handed.props?.onRetry());
+    const landed = await waitFor(() => $("[data-playback='ok']"));
+    expect(document.activeElement).toBe(landed);
+  });
+
+  it("leaves the focus where the learner took it while the play was out", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    stubApi({
+      post: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    mount();
+    await loaded();
+    const open = screen.getByRole("button", { name: NIGHT_VI.open });
+    open.focus();
+    fireEvent.click(open);
+    // Off to the levers (the bench, say) while it waits.
+    const select = screen.getByLabelText<HTMLSelectElement>(NIGHT_VI.chuanHoa);
+    select.focus();
+    await act(async () => {
+      answer(jsonResponse(200, RESULT_JSON));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    expect(document.activeElement).toBe(select);
   });
 
   it("answers axe's structural rules", async () => {
