@@ -14,6 +14,7 @@ import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import type { PostError } from "./api";
 import type { Env } from "./bench";
 import { rich } from "./BenchView";
+import { caseTally } from "./caseCounts";
 import {
   BACK_TO_LEVELS,
   failureTitle,
@@ -312,6 +313,12 @@ function Editing({
     onKeyDown: onRevertKey,
   } = useConfirm();
   const { level } = env;
+  const tally = caseTally(level);
+  // An unscored question still calls the AI: say so rather than let "13" contradict the brief's 12.
+  const callsNote =
+    tally.unscored > 0
+      ? `${tally.calls} lời gọi: ${tally.stars} câu tính sao và ${tally.unscored} câu không tính sao`
+      : `${tally.calls} lời gọi`;
   const errors = issues.filter((issue) => issue.severity === "error");
   const typeOf = (node: string | null) => graph.nodes.find((n) => n.id === node);
   const sending = request.state === "sending";
@@ -353,9 +360,8 @@ function Editing({
       </h2>
       <p className="text-sm">Ngân sách sao 2: {fmt(level.token_budget)} token cho cả lượt.</p>
       <p className="text-sm text-fg-muted">
-        Mỗi lần mở ca, trợ lý gọi AI thật một lần cho mỗi câu (
-        {level.case_counts.normal + level.case_counts.trap + level.case_counts.info} lời gọi). Cấu
-        hình đã chạy rồi thì dùng kết quả đã lưu, không gọi lại.
+        Mỗi lần mở ca, trợ lý gọi AI thật một lần cho mỗi câu ({callsNote}). Cấu hình đã chạy rồi
+        thì dùng kết quả đã lưu, không gọi lại.
       </p>
       {/* Only after a finished run: after a failed one, running the same graph again is the fix. */}
       {body === lastBody && run?.phase === "finished" && (

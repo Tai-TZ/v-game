@@ -67,7 +67,7 @@ import {
   type RunView,
   type StepView,
 } from "./run";
-import type { BlockType, CaseRole, Fact, Graph, Issue, JsonValue } from "./schema";
+import type { BlockType, CaseRole, Fact, Graph, Issue, JsonValue, PublicLevel } from "./schema";
 import { fixFor } from "./validate";
 
 /** `*X*` in server messages becomes <strong>X</strong>; the rest stays plain text. */
@@ -649,9 +649,28 @@ function Slot(props: BenchProps & { type: BlockType; open: boolean; onPick: () =
       {/* No step for this slot yet, or the bench has moved on from the run: the dome follows
           the bench. */}
       {!step && preview?.[id] && (
-        <StarDome items={preview[id].items} goldChunks={[]} goldRank={null} showGold={false} />
+        <>
+          {preview[id].items.length > 0 && <PreviewCase level={level} caseId={vizCase} />}
+          <StarDome items={preview[id].items} goldChunks={[]} goldRank={null} showGold={false} />
+        </>
       )}
     </section>
+  );
+}
+
+/**
+ * Which sample question the preview dome was drawn for. Without it L3's dome reads as ignoring
+ * the sample on screen: it pulls Điều 53 for "Điều 47 khoản 2 quy định gì?" -- the lesson -- and
+ * nothing says that the stars answer that question. Silent for a case the level does not show.
+ */
+function PreviewCase({ level, caseId }: { level: PublicLevel; caseId: string | null }) {
+  const index = level.visible_cases.findIndex((c) => c.id === caseId);
+  const sample = level.visible_cases[index];
+  if (!sample) return null;
+  return (
+    <p data-preview-case={sample.id} className="mt-2 max-w-prose text-xs text-fg-muted">
+      Xem trước cho câu mẫu #{index + 1}: {sample.question}
+    </p>
   );
 }
 
