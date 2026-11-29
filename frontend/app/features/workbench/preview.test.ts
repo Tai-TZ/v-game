@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { previewableCase, shouldPreview } from "./preview";
+import { testEnv } from "./test-fixtures";
+import { hasIndex, previewableCase, shouldPreview } from "./preview";
 
 describe("shouldPreview", () => {
   it("previews before the first run, so the bench answers from the first knob", () => {
@@ -51,5 +52,15 @@ describe("previewableCase", () => {
 
   it("has nothing to preview on a level with no samples", () => {
     expect(previewableCase(null, [], { visible_cases: [] })).toBeNull();
+  });
+});
+
+describe("hasIndex", () => {
+  it("is true for the library, which retrieves, and false for the desk, which does not", () => {
+    // POST /api/preview/retrieval answers a desk level with 404: it retrieves nothing, so the
+    // page must not ask (the 404 showed in the player's console).
+    expect(hasIndex(testEnv("grounded-citation").level)).toBe(true);
+    expect(hasIndex(testEnv("article-number-lookup").level)).toBe(true);
+    expect(hasIndex(testEnv("direct-injection").level)).toBe(false);
   });
 });

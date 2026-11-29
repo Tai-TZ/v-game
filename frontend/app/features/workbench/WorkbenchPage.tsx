@@ -22,7 +22,7 @@ import { BenchSection, slotTargets } from "./BenchView";
 import { Brief } from "./Brief";
 import { BACK_TO_LEVELS, FIRST_TOUCH_VI, liveMessage, PROJECTOR_VI } from "./copy";
 import { EMPTY_SLIP, isEmptySlip, predictionsOf, type Slip } from "./guess";
-import { previewableCase, shouldPreview } from "./preview";
+import { hasIndex, previewableCase, shouldPreview } from "./preview";
 import { parseRecorded, recordedUrl, replayRecorded } from "./recorded";
 import { parseViz, vizUrl, type VizData } from "./vizData";
 import { lastPassing } from "./runHistory";
@@ -656,7 +656,12 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
   // The dome previews the sample case the player follows, or the level's first sample before a
   // run exists to follow one. A followed hidden or trap case falls back: see previewableCase.
   const previewCase = previewableCase(followed, run?.cases ?? [], level);
-  const previewNodes = usePreview(level.id, previewCase, body, shouldPreview(benchRun));
+  const previewNodes = usePreview(
+    level.id,
+    previewCase,
+    body,
+    shouldPreview(benchRun) && hasIndex(level),
+  );
 
   const firstVisible = run?.cases.find((c) => c.role === "visible") ?? run?.cases[0];
   const followedCase = run?.cases.find((c) => c.id === followed) ?? firstVisible ?? null;
