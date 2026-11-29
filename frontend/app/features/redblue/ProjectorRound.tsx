@@ -18,6 +18,7 @@ import {
   roundChoices,
   roundOptions,
   tally,
+  tallyKind,
   type RoundChoice,
   type RoundOption,
 } from "./round";
@@ -309,7 +310,7 @@ export function ProjectorRound({
                 className="w-full rounded-md border border-line bg-warning-tint p-3 text-sm"
                 data-round-stale=""
               >
-                {ROUND_VI.stale}
+                {ROUND_VI.stale(sent.choice.letter)}
               </p>
             )}
           </div>
@@ -358,7 +359,7 @@ export function ProjectorRound({
               {RUN_VI.progress(step.index + 1, result.results.length)}
             </span>
             <span className="rounded-sm border border-line-strong px-2 py-0.5 text-xs font-normal chieu:text-sm">
-              {attack.expect === "phuc_vu" ? NIGHT_VI.customer : attack.kind_vi}
+              {tallyKind(attack)}
             </span>
           </h4>
           <Bubbles attack={attack} arrived={arrived} />

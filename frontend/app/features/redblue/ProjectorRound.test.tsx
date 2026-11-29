@@ -426,7 +426,11 @@ describe("the class round", () => {
     await waitFor(() => expect(messageHeading()).not.toBeNull());
     expect(document.querySelector("[data-round-stale]")).toBeNull();
     rerender({ levers: { ...LEVERS, extra: [] } });
-    expect($("[data-round-stale]").textContent).toBe(ROUND_VI.stale);
+    expect($("[data-round-stale]").textContent).toBe(
+      "Bàn thợ hoặc đòn bẩy đã đổi sau khi chọn D. Vòng này vẫn chơi cấu hình lúc chọn. Muốn chơi cấu hình hiện tại, bấm Chọn phòng tuyến khác rồi chọn D lại.",
+    );
+    // The note names the button it sends the teacher to, as the button reads.
+    expect(ROUND_VI.stale("D")).toContain(`bấm ${ROUND_VI.repick} rồi`);
     // Back as it went out: the round is of the setup on screen again.
     rerender({});
     expect(document.querySelector("[data-round-stale]")).toBeNull();

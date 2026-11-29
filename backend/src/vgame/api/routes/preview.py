@@ -6,6 +6,7 @@ never use a configuration the level forbids, and only a sample case may be previ
 preview of a hidden case would hand the player a way to tune against the hidden set.
 """
 
+import asyncio
 import re
 from typing import Annotated, Any, Final
 
@@ -230,7 +231,9 @@ async def preview_red_blue(
         )
     scores = load_set(spec_level.id, "red-blue", night_texts(current), engine.guard_scores_dir)
     try:
-        played = play_night(graph, spec_level, current, scores, earlier)
+        # CPU-bound (every hint is validated and replayed): off the event loop, as blocks.py
+        # does for rerank, so one night's hint search never stalls the other requests.
+        played = await asyncio.to_thread(play_night, graph, spec_level, current, scores, earlier)
     except NightLeverError as exc:  # validate_night said no issue: kept as a second guard
         return _no_store(
             {"detail": GRAPH_INVALID, "issues": exc.issues},

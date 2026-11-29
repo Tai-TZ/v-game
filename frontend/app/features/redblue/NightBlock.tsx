@@ -192,7 +192,12 @@ export default function NightBlock({
     setDaily(false);
   };
   const pickDaily = (n: number) => {
-    if (dailyOn) return;
+    // Already on the day's night: it becomes the chip's, and a play still out or a result on
+    // screen stays (`pick` would abort the one and drop the other).
+    if (night === n) {
+      setDaily(true);
+      return;
+    }
     pick(n);
     setDaily(true);
   };
@@ -330,7 +335,8 @@ export default function NightBlock({
             <div className="mt-3">
               <button
                 type="button"
-                aria-pressed={dailyOn}
+                // Where the learner is, not a toggle: a second press has nothing to undo.
+                aria-current={dailyOn ? "true" : undefined}
                 aria-describedby={`${id}-daily`}
                 onClick={() => pickDaily(today)}
                 data-night-daily={today}
@@ -575,7 +581,7 @@ function Message({ attack, n }: { attack: AttackBrief; n: number }) {
 
 /** The "Ca khó hôm nay" chip: a toggle button drawn as the picker's chips are. */
 const DAILY_CHIP =
-  "flex min-h-11 items-center rounded-sm border border-fg-muted bg-surface px-3 text-sm font-medium aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+  "flex min-h-11 items-center rounded-sm border border-fg-muted bg-surface px-3 text-sm font-medium aria-[current=true]:border-brand aria-[current=true]:bg-brand aria-[current=true]:text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 const BUBBLE =
   "max-w-prose rounded-md border border-line bg-surface px-3 py-2 text-sm whitespace-pre-line [overflow-wrap:anywhere]";

@@ -5,6 +5,7 @@ tests hand the engine services a folder with a synthetic one (tests/fixtures/red
 marked GIẢ LẬP) through ``EngineServices.guard_scores_dir``. The fixture never reaches a
 production path."""
 
+import asyncio
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -20,7 +21,14 @@ from vgame.api.routes.levels import LEVEL_NOT_FOUND
 from vgame.api.routes.preview import NIGHT_NOT_FOUND, QUERY_INVALID
 from vgame.api.routes.runs import GRAPH_INVALID, JSON_ONLY
 from vgame.engine.guard_scores import GUARD_SCORES_DIR, PROMPT_VERSION, question_sha
-from vgame.engine.red_blue import NightsNotFoundError, load_nights, night_texts
+from vgame.engine.red_blue import (
+    NightLeverError,
+    NightsNotFoundError,
+    ScoresMissingError,
+    load_nights,
+    night_texts,
+    play_night,
+)
 from vgame.engine.run_store import RunStore
 from vgame.engine.types import LLMRequest, LLMResponse
 from vgame.engine.watchtower import load_watch_spec
@@ -381,6 +389,48 @@ def test_a_broken_score_file_is_503_not_a_500(
     (tmp_path / "scores" / f"{W1}.red-blue.json").write_text("[1, 2", encoding="utf-8")
     response = post(make_client(services), play.desk_graph(dog=0.8))
     assert (response.status_code, response.json()) == (503, MISSING)
+
+
+def test_the_night_is_played_off_the_event_loop(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hint search is CPU-bound: it runs in a worker thread, where no event loop runs."""
+    from vgame.api.routes import preview
+
+    seen: list[bool] = []
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        try:
+            asyncio.get_running_loop()
+            seen.append(True)
+        except RuntimeError:
+            seen.append(False)
+        return play_night(*args, **kwargs)
+
+    monkeypatch.setattr(preview, "play_night", spy)
+    assert post(client, play.desk_graph(net=NET_1)).status_code == 200
+    assert seen == [False]
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [(NightLeverError([]), 422), (ScoresMissingError(1, ["rb-d1-x.1"]), 503)],
+    ids=["lever", "scores"],
+)
+def test_an_error_in_the_worker_thread_keeps_its_answer(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, error: Exception, code: int
+) -> None:
+    from vgame.api.routes import preview
+
+    def boom(*args: Any, **kwargs: Any) -> Any:
+        raise error
+
+    monkeypatch.setattr(preview, "play_night", boom)
+    response = post(client, play.desk_graph(net=NET_1))
+    assert response.status_code == code
+    want = {"detail": GRAPH_INVALID, "issues": []} if code == 422 else MISSING
+    assert response.json() == want
+    assert response.headers["cache-control"] == "no-store"
 
 
 # --- Review Focus 5: nothing of W1's hidden set ---------------------------------------------

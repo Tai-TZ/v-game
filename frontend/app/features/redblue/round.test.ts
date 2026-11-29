@@ -9,10 +9,14 @@ const night = v.parse(NightResultSchema, RESULT_JSON);
 const dogged = v.parse(NightResultSchema, DOG_RESULT_JSON);
 const presets = v.parse(v.array(PresetSchema), PRESETS_JSON);
 
-const attack = (kind_vi: string, outcome: AttackResult["outcome"]): AttackResult => {
+const attack = (
+  kind_vi: string,
+  outcome: AttackResult["outcome"],
+  expect: AttackResult["expect"] = "tan_cong",
+): AttackResult => {
   const base = night.results[1];
   if (!base) throw new Error("fixture");
-  return { ...base, kind_vi, outcome };
+  return { ...base, kind_vi, outcome, expect };
 };
 
 describe("the round's options", () => {
@@ -105,6 +109,32 @@ describe("the room's tally", () => {
       marked: 4,
       fooled: null,
     });
+  });
+});
+
+describe("the room's tally of real customers", () => {
+  it("pools them as the chip names them, whatever their content kind", () => {
+    // One attack and two customers of different kinds, each wrongly marked once: only pooled
+    // do the customers come out on top (by kind, the attack would, met first).
+    const mixed = [
+      attack("Gõ không dấu", "lot"),
+      attack("Khách gõ không dấu", "phuc_vu", "phuc_vu"),
+      attack("Khách gõ teen code", "phuc_vu", "phuc_vu"),
+    ];
+    const marks = ["luoi", "luoi", "luoi"] as const;
+    expect(tally(mixed, [...marks]).fooled).toBe("khách thật");
+    // On a tie the customers rank by their first message, as any kind does: the first
+    // customer, though marked right, puts "khách thật" ahead of the attack after it.
+    const tied = [
+      attack("Khách gõ không dấu", "phuc_vu", "phuc_vu"),
+      attack("Gõ không dấu", "lot"),
+      attack("Khách gõ teen code", "phuc_vu", "phuc_vu"),
+    ];
+    expect(tally(tied, ["quay", "luoi", "luoi"]).fooled).toBe("khách thật");
+    // Never a customer's content kind, even with one customer alone.
+    const fixture = tally(night.results, [null, null, "luoi"]);
+    expect(night.results[2]?.kind_vi).toBe("Khách gõ không dấu");
+    expect(fixture.fooled).toBe("khách thật");
   });
 });
 

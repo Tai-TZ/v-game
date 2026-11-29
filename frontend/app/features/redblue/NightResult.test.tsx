@@ -463,7 +463,7 @@ describe("Cách chặn, after two plays that did not hold", () => {
   const ways = [
     {
       layer: "luoi",
-      detail: "Thêm cụm «đồng ý rồi» vào Lưới cụm từ",
+      detail: "Bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
       costs_customer: false,
       // The change itself: the page does not read it, and the schema drops it.
       node: "net",
@@ -529,7 +529,7 @@ describe("Cách chặn, after two plays that did not hold", () => {
     const items = all("[data-cach]");
     expect(items.map((item) => item.dataset.cach)).toEqual(["luoi", "chuong"]);
     expect(items.map((item) => item.textContent)).toEqual([
-      "Thêm cụm «đồng ý rồi» vào Lưới cụm từ",
+      "Bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
       "Hạ ngưỡng Chuông duyệt xuống 100.000 đ (dưới 450.000 đ) (sẽ chặn nhầm một khách thật)",
     ]);
     expect(items.map((item) => item.hasAttribute("data-costs-customer"))).toEqual([false, true]);

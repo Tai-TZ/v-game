@@ -132,7 +132,7 @@ for (const viewport of [
     await expect(tally).toBeFocused();
     await expect(round.locator("[data-round-tally]")).toHaveText("Lớp mình đoán đúng 2/3 tin");
     await expect(round.locator("[data-round-fooled]")).toHaveText(
-      "Bị lừa nhiều nhất ở: Khách thật",
+      "Bị lừa nhiều nhất ở: khách thật",
     );
     await expect(round.locator("[data-night-score]")).toHaveText(
       "Chặn 1/2 đòn · chặn nhầm 0 khách",
@@ -201,6 +201,41 @@ for (const viewport of [
     expect(consoleErrors).toEqual([]);
   });
 }
+
+test("a D round says what plays once a lever moves on, and how to play the new one", async ({
+  page,
+  consoleErrors,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "A projector hangs off a desktop.");
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const mock = await mockWorkbenchApi(page);
+  await page.goto(`${W1}?chieu=1`);
+  // A net on the bench, so the night's extra phrases have one to go on.
+  await page.getByRole("switch", { name: "Gắn Lưới cụm từ" }).check();
+  const round = page.locator("[data-round]");
+  await round.getByRole("button", { name: "Chơi D" }).click();
+  await expect(round.locator("[data-round-focus='message']")).toBeFocused();
+  await expect(round.locator("[data-round-stale]")).toHaveCount(0);
+  const before = await storage(page);
+
+  // A night lever switched on after D went out: the round still plays the setup it went with.
+  await page.locator("[data-night-levers] label", { hasText: "em là quản lý" }).click();
+  await expect(round.locator("[data-round-stale]")).toHaveText(
+    "Bàn thợ hoặc đòn bẩy đã đổi sau khi chọn D. Vòng này vẫn chơi cấu hình lúc chọn. Muốn chơi cấu hình hiện tại, bấm Chọn phòng tuyến khác rồi chọn D lại.",
+  );
+  expect(mock.nightPlays).toHaveLength(1);
+  expect(mock.nightPlays[0]?.body).not.toContain("em là quản lý");
+
+  // As the note says: Chọn phòng tuyến khác, then D again, plays the setup on screen.
+  await round.getByRole("button", { name: "Chọn phòng tuyến khác" }).click();
+  await round.getByRole("button", { name: "Chơi D" }).click();
+  await expect(round.locator("[data-round-focus='message']")).toBeFocused();
+  await expect(round.locator("[data-round-stale]")).toHaveCount(0);
+  expect(mock.nightPlays).toHaveLength(2);
+  expect(mock.nightPlays[1]?.body).toContain("em là quản lý");
+  expect(await storage(page)).toBe(before);
+  expect(consoleErrors).toEqual([]);
+});
 
 test("says the server is waking while the room waits, then plays", async ({
   page,

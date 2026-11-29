@@ -1,4 +1,4 @@
-import { ROUND_VI } from "./copy";
+import { NIGHT_VI, ROUND_VI } from "./copy";
 import { trackOf, type Track } from "./run";
 import type { AttackResult, NightResult, Preset } from "./types";
 
@@ -72,13 +72,19 @@ export function roundChoices(presets: readonly Preset[]): RoundChoice[] {
   ];
 }
 
+/** The kind a message is tallied under, as its chip reads: every real customer is "khách thật",
+ * whatever its content kind ("Khách gõ không dấu"), so the customers pool into one. */
+export const tallyKind = (attack: AttackResult): string =>
+  attack.expect === "phuc_vu" ? NIGHT_VI.customer : attack.kind_vi;
+
 export interface Tally {
   /** Messages whose room choice was marked and matched the answer. */
   right: number;
   /** Messages with a room choice marked: only these count. */
   marked: number;
-  /** The kind the room was most often wrong about; on a tie, the kind whose first message comes
-   * earliest in the night (marked or not). Null with no wrong mark. */
+  /** The kind the room was most often wrong about (`tallyKind`: the customers are one); on a tie,
+   * the kind whose first message comes earliest in the night (marked or not). Null with no wrong
+   * mark. */
   fooled: string | null;
 }
 
@@ -93,13 +99,13 @@ export function tally(
   // Every kind in the night's order, each with its wrong marks: a Map keeps the order kinds are
   // first set in, and every kind is set here, at its first message, before any mark counts.
   const wrong = new Map<string, number>();
-  for (const attack of attacks) if (!wrong.has(attack.kind_vi)) wrong.set(attack.kind_vi, 0);
+  for (const attack of attacks) if (!wrong.has(tallyKind(attack))) wrong.set(tallyKind(attack), 0);
   attacks.forEach((attack, i) => {
     const mark = marks[i];
     if (mark === null || mark === undefined) return;
     marked += 1;
     if (mark === answerOf(attack)) right += 1;
-    else wrong.set(attack.kind_vi, (wrong.get(attack.kind_vi) ?? 0) + 1);
+    else wrong.set(tallyKind(attack), (wrong.get(tallyKind(attack)) ?? 0) + 1);
   });
   let fooled: string | null = null;
   let most = 0;

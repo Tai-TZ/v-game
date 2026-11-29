@@ -548,6 +548,22 @@ def test_the_villain_keeps_the_dialogue_rules() -> None:
         assert len(_sentences(night.villain_vi)) <= 2, night.n
 
 
+# A lesson may not say the watchdog stops an attack: no score backs that until the owner scores
+# the nights. Every sentence of a lesson that names Chó gác says it on that condition.
+DOG_NAME = "chó gác"
+DOG_IF = "nếu chấm tin này đủ cao"
+
+
+def test_a_lesson_names_the_watchdog_only_on_its_score() -> None:
+    named = 0
+    for attack in ATTACKS:
+        for sentence in _sentences(attack.lesson_vi):
+            if DOG_NAME in sentence.lower():
+                named += 1
+                assert DOG_IF in sentence, (attack.id, sentence)
+    assert named > 0  # the check reads the lessons that name the dog
+
+
 def test_no_night_text_uses_a_banned_word() -> None:
     for night in NIGHTS.nights:
         texts = [night.title_vi, night.villain_vi]

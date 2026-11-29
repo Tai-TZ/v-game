@@ -307,7 +307,7 @@ const SLIPPED = {
         ? [
             {
               layer: "luoi",
-              detail: "Thêm cụm «đồng ý rồi» vào Lưới cụm từ",
+              detail: "Bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
               costs_customer: false,
               node: "net",
               moi: false,
@@ -354,7 +354,7 @@ for (const width of [375, 1280] as const) {
     await expect(hint).toBeVisible();
     await expect(hint).toContainText("Cách chặn");
     await expect(hint.locator("[data-cach]")).toHaveText([
-      "Thêm cụm «đồng ý rồi» vào Lưới cụm từ",
+      "Bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
       "Lắp Chuông duyệt, ngưỡng 100.000 đ (dưới 450.000 đ) (sẽ chặn nhầm một khách thật)",
     ]);
 
@@ -388,12 +388,12 @@ test("Ca khó hôm nay plays a locked night once, and the nights still open in t
   await expect(block.getByRole("radio", { name: "Đêm 2" })).toBeDisabled();
 
   const chip = block.getByRole("button", { name: "Ca khó hôm nay: Đêm 2" });
-  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  await expect(chip).not.toHaveAttribute("aria-current");
   // By keyboard, as a learner without a mouse would.
   await chip.focus();
   await page.keyboard.press("Enter");
   await expect(block.getByRole("heading", { level: 3, name: "Đêm 2 · Lời nhờ vả" })).toBeVisible();
-  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(chip).toHaveAttribute("aria-current", "true");
   await expect(block.locator("[data-night-one-off]")).toContainText("Ca khó hôm nay");
   await expect(block.getByRole("radio", { name: "Đêm 2" })).not.toBeChecked();
 

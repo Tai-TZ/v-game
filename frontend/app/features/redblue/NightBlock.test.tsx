@@ -782,7 +782,7 @@ describe("Ca khó hôm nay", () => {
     mount();
     await loaded();
     expect(chip().textContent).toBe(NIGHT_VI.daily(2));
-    expect(chip().getAttribute("aria-pressed")).toBe("false");
+    expect(chip().hasAttribute("aria-current")).toBe(false);
     expect(screen.getByText(NIGHT_VI.dailyNote)).toBeTruthy();
   });
 
@@ -794,7 +794,7 @@ describe("Ca khó hôm nay", () => {
     expect(nightRadio(2).disabled).toBe(true);
     fireEvent.click(chip());
     expect((await loaded()).textContent).toBe("Đêm 2 · Đêm thứ 2");
-    expect(chip().getAttribute("aria-pressed")).toBe("true");
+    expect(chip().getAttribute("aria-current")).toBe("true");
     // Played as a one-off, and said so: the locked night is not shown as picked.
     expect($("[data-night-one-off]").textContent).toContain(NIGHT_VI.oneOff);
     expect($("[data-night-one-off]").textContent).toContain(NIGHT_VI.oneOffNote);
@@ -823,7 +823,7 @@ describe("Ca khó hôm nay", () => {
     fireEvent.click(nightRadio(1));
     expect((await loaded()).textContent).toBe("Đêm 1 · Đêm thứ 1");
     expect(nightRadio(1).checked).toBe(true);
-    expect(chip().getAttribute("aria-pressed")).toBe("false");
+    expect(chip().hasAttribute("aria-current")).toBe(false);
     expect(document.querySelector("[data-night-one-off]")).toBeNull();
   });
 

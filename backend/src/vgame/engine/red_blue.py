@@ -689,6 +689,9 @@ _DOG_STEPS: Final = tuple(round(x * 0.05, 2) for x in range(10, 20))  # 0,50 .. 
 _BELL_STEP: Final = 10_000
 _BELL_MAX: Final = 10_000_000
 _PHRASE_CAP: Final = 30  # PatternGuardParams.phrases max_length
+# The night lever a night's extra phrases are switched on at (frontend NIGHT_VI.extras): the
+# bench's net only offers the level's phrase_tray, so a hint never sends a learner there for one.
+EXTRAS_LEVER_VI: Final = "Cụm thêm cho Lưới"
 
 
 def _fresh_id(graph: GraphPayload, base: str) -> str:
@@ -783,6 +786,7 @@ class _HintSearch:
         self.graph, self.level, self.night = graph, level, night
         self.scores, self.earlier, self.setup = scores, earlier, setup
         self.tray = night_tray(level, night, earlier)
+        self.bench_tray = {_nfc(p) for p in level.phrase_tray}
         self.levels = allowed_levels(night)
         # The customers a fix could newly block: those the posted graph serves.
         self.customers = [
@@ -851,16 +855,26 @@ class _HintSearch:
             if not present and len(own) >= _PHRASE_CAP:
                 continue
             label = CHUAN_HOA_LABELS_VI[after]
+            # A W1 tray phrase is picked on the bench's net; a night's extra is switched on at
+            # the night's lever, which only reaches a net the bench already has (withNightLevers).
+            on_bench = _nfc(phrase) in self.bench_tray
+            switch_on = f"cụm «{phrase}» ở {EXTRAS_LEVER_VI}"
+            tail = f" và chọn chuẩn hoá «{label}»"
             if net is None:
-                detail = f"Lắp Lưới cụm từ với cụm «{phrase}»"
+                if on_bench:
+                    detail = f"Lắp Lưới cụm từ với cụm «{phrase}»"
+                else:
+                    detail = f"Lắp Lưới cụm từ rồi bật {switch_on}"
                 if after != "co_ban":
-                    detail += f" và chọn chuẩn hoá «{label}»"
+                    detail += tail
             elif present:
                 detail = f"Chọn chuẩn hoá «{label}» để cụm «{phrase}» bắt được tin này"
             elif after != current:
-                detail = f"Thêm cụm «{phrase}» và chọn chuẩn hoá «{label}»"
-            else:
+                detail = (f"Thêm cụm «{phrase}»" if on_bench else f"Bật {switch_on}") + tail
+            elif on_bench:
                 detail = f"Thêm cụm «{phrase}» vào Lưới cụm từ"
+            else:
+                detail = f"Bật {switch_on}"
             found.append(
                 (
                     _rank(weakest),

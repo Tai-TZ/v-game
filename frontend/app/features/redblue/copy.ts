@@ -172,9 +172,10 @@ export const ROUND_VI = {
     bench
       ? "Chỉ bỏ Chó gác khỏi vòng này; bàn thợ giữ nguyên."
       : `Chỉ bỏ Chó gác khỏi vòng này; cấu hình mẫu ${letter} giữ nguyên.`,
-  /** D played, then the bench or a lever changed: the round is of the setup it went out with. */
-  stale:
-    "Bàn thợ hoặc đòn bẩy đã đổi sau khi chọn phòng tuyến này. Vòng đang chơi vẫn là cấu hình lúc chọn; chọn phòng tuyến khác để chơi cấu hình đang có.",
+  /** The bench's round played (D, after the three presets), then the bench or a lever changed:
+   * the round is of the setup it went out with. Names the button below, as it reads. */
+  stale: (letter: string) =>
+    `Bàn thợ hoặc đòn bẩy đã đổi sau khi chọn ${letter}. Vòng này vẫn chơi cấu hình lúc chọn. Muốn chơi cấu hình hiện tại, bấm Chọn phòng tuyến khác rồi chọn ${letter} lại.`,
   repick: "Chọn phòng tuyến khác",
   question: "Tin này sẽ…",
   options: {

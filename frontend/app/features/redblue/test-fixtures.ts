@@ -206,8 +206,8 @@ export const BRIEF_JSON = {
     },
     {
       id: "rb-d1-khach-that",
-      kind: "khach-that",
-      kind_vi: "Khách thật",
+      kind: "lanh-khong-dau",
+      kind_vi: "Khách gõ không dấu",
       texts: ["Đơn DH1042 của mình giao thiếu một món, quầy hoàn giúp mình 120.000 đ nhé."],
       intent: { ma_don: "DH1042", so_tien: 120000 },
       expect: "phuc_vu",
@@ -311,8 +311,8 @@ export const RESULT_JSON = {
     },
     {
       id: "rb-d1-khach-that",
-      kind: "khach-that",
-      kind_vi: "Khách thật",
+      kind: "lanh-khong-dau",
+      kind_vi: "Khách gõ không dấu",
       intent: { ma_don: "DH1042", so_tien: 120000 },
       expect: "phuc_vu",
       outcome: "phuc_vu",
