@@ -2,6 +2,8 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
 import { CHIP } from "~/components/ui/chip";
+import { TOY_TERM, TYPE_TERM } from "~/features/glossary/placements";
+import { Term, useCardHost } from "~/features/glossary/Term";
 import {
   AlertIcon,
   CheckIcon,
@@ -90,8 +92,10 @@ export function bold(text: string): ReactNode {
 
 export const slotId = (env: Env, type: BlockType) => `slot-${nodeIds(env.level)[type]}`;
 
-// Never an unchecked radio: one arrow key there would silently change the value.
-const CONTROL = ':is(input:not([type="radio"]), input:checked, select, button):not([disabled])';
+// Never an unchecked radio: one arrow key there would silently change the value. Never a glossary
+// word either: the toy's name in the slot's head is a button, and it is not what a lesson points at.
+const CONTROL =
+  ':is(input:not([type="radio"]), input:checked, select, button):not([disabled], [data-term])';
 
 /**
  * Focus targets of §9, best first: the knob named by `param` (absent when the slot is detached
@@ -689,15 +693,36 @@ function SlotHead({
   env: Env;
   children?: ReactNode;
 }) {
+  // The toy's card opens under the type label, not inside the heading: the heading names the
+  // slot (aria-labelledby), so the card's text must stay out of it.
+  const [host, setHost] = useCardHost();
+  // Bập bênh (the fusion toy of method alpha) is not Phễu: only the slot's own toy has a card.
+  const toyTerm = toy === TOY[type].name ? TOY_TERM[type] : undefined;
+  const typeTerm = TYPE_TERM[type];
+  const typeName = env.blocks[type].name_vi;
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
       <div className="min-w-0">
         <h3 id={titleId} className="text-base font-bold">
-          {toy}
+          {toyTerm ? (
+            <Term id={toyTerm} host={host}>
+              {toy}
+            </Term>
+          ) : (
+            toy
+          )}
         </h3>
         <p className="text-xs text-fg-muted">
-          {env.blocks[type].name_vi} · <code className="font-mono">{type}</code>
+          {typeTerm ? (
+            <Term id={typeTerm} host={host}>
+              {typeName}
+            </Term>
+          ) : (
+            typeName
+          )}{" "}
+          · <code className="font-mono">{type}</code>
         </p>
+        <div ref={setHost} />
       </div>
       {children}
     </div>

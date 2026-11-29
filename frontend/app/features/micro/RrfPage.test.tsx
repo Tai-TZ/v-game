@@ -191,3 +191,14 @@ describe("the RRF-by-hand micro lesson", () => {
     ).toBe("/play/library/article-number-lookup");
   });
 });
+
+describe("the lesson's introduction names its toys as glossary words", () => {
+  it("marks Vòm Sao, Tủ ngăn kéo and Phễu in the lead", () => {
+    show();
+    const lead = document.querySelector("h1 ~ p");
+    const words = [...(lead?.querySelectorAll<HTMLElement>("[data-term]") ?? [])].map(
+      (el) => el.dataset.term,
+    );
+    expect(words).toEqual(["vom-sao", "tu-ngan-keo", "phau"]);
+  });
+});

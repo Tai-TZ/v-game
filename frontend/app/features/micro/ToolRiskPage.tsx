@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 
 import { CHIP } from "~/components/ui/chip";
+import { TermText } from "~/features/glossary/Term";
 
 import { CheckRow, GradeBox, MicroFrame, useStartOver, VerdictLine } from "./MicroFrame";
 import {
@@ -47,7 +48,7 @@ export function ToolRiskPage() {
   return (
     <MicroFrame
       lesson={TOOL_RISK}
-      lead={TOOL_RISK.lead}
+      lead={<TermText text={TOOL_RISK.lead} ids={["agent"]} />}
       how="Chọn một mức cho mỗi việc, rồi kiểm tra."
     >
       <ol ref={controls} className="mt-8 space-y-4">

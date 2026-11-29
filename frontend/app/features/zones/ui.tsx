@@ -1,3 +1,5 @@
+import { useState, type ReactNode } from "react";
+
 import type { ZoneLocation, ZoneStatus } from "./schema";
 
 /** Colour bar per zone; matches each building's roof colour in the installed themes (art §8.4). */
@@ -21,26 +23,36 @@ export function ZoneStatusText({
   );
 }
 
-/** Concept tags: bordered rectangles, not pastel pills. */
+/**
+ * Concept tags: bordered rectangles, not pastel pills. `renderConcept` lets a page draw a tag's
+ * text as something else (the zone page makes it a glossary Term, whose card then opens under
+ * the row, in the element handed to it); the hub's cards leave it out and pay for nothing.
+ */
 export function ConceptChips({
   concepts,
   className = "",
+  renderConcept,
 }: {
   concepts: readonly string[];
   className?: string;
+  renderConcept?: (concept: string, cardHost: HTMLElement | null) => ReactNode;
 }) {
+  const [cardHost, setCardHost] = useState<HTMLElement | null>(null);
   if (concepts.length === 0) return null;
   return (
-    <ul className={`flex flex-wrap gap-2 ${className}`}>
-      {concepts.map((concept) => (
-        <li
-          key={concept}
-          className="rounded-sm border border-line px-2 py-1 text-xs font-medium text-fg"
-        >
-          {concept}
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className={`flex flex-wrap gap-2 ${className}`}>
+        {concepts.map((concept) => (
+          <li
+            key={concept}
+            className="rounded-sm border border-line px-2 py-1 text-xs font-medium text-fg"
+          >
+            {renderConcept ? renderConcept(concept, cardHost) : concept}
+          </li>
+        ))}
+      </ul>
+      {renderConcept && <div ref={setCardHost} />}
+    </>
   );
 }
 

@@ -1,4 +1,4 @@
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -65,5 +65,42 @@ describe("the brief's tally of tonight's questions", () => {
     expect(tally("direct-injection")).toContain(
       "Tối nay: 12 câu tính sao (3 câu mẫu, 5 câu ẩn, 4 câu bẫy).",
     );
+  });
+});
+
+describe("the brief's glossary words", () => {
+  const words = (id: LevelId) => {
+    show(id);
+    const found = [...document.querySelectorAll<HTMLElement>("[data-term]")].map((el) => [
+      el.dataset.term,
+      el.textContent,
+    ]);
+    cleanup();
+    return found;
+  };
+
+  it("marks the level's own words once each, in its brief, its goals and its tally", () => {
+    expect(words("grounded-citation")).toEqual([
+      ["agent", "Trợ lý"],
+      ["bia", "bịa"],
+      ["rag", "truy xuất"],
+      ["cau-thuong", "câu thường"],
+      ["token", "token"],
+      ["trich-dan", "trích nguồn"],
+      ["cau-mau", "câu mẫu"],
+      ["cau-an", "câu ẩn"],
+      ["cau-bay", "câu bẫy"],
+    ]);
+  });
+
+  it("opens the tally's card under the sentence, not inside it", () => {
+    show("grounded-citation");
+    const word = document.querySelector<HTMLElement>('[data-term="cau-bay"]');
+    if (!word) throw new Error("No câu bẫy word.");
+    fireEvent.click(word);
+    const card = document.querySelector('[data-term-card="cau-bay"]');
+    expect(card).not.toBeNull();
+    expect(card?.closest("p")).toBeNull();
+    cleanup();
   });
 });

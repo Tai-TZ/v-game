@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +13,7 @@ import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
 import type { ZonePageData } from "./api";
 import { ZoneContentSchema, type Zone } from "./schema";
 import { ZonePage } from "./ZonePage";
+import { ConceptChips } from "./ui";
 
 const read = (...parts: string[]): unknown =>
   JSON.parse(readFileSync(path.resolve(process.cwd(), ...parts), "utf8"));
@@ -180,6 +181,42 @@ describe("ZonePage", () => {
 
     const back = screen.getAllByRole("link", { name: "Về khuôn viên" });
     for (const link of back) expect(link.getAttribute("href")).toBe("/play?at=library");
+  });
+
+  it("draws the topic chips the glossary knows as words with a card, and the others as text", () => {
+    renderPage({ kind: "open", zone: zone("library") });
+    const chips = [...document.querySelectorAll("ul > li")].filter((li) =>
+      li.textContent.includes("Chia chunk"),
+    );
+    expect(chips.length).toBeGreaterThan(0);
+    const word = screen.getAllByRole("button", { name: "Chia chunk" })[0];
+    expect(word?.getAttribute("data-term")).toBe("chunk");
+    // The card opens under the row of chips, not inside the chip.
+    if (word) fireEvent.click(word);
+    const card = document.querySelector("[data-term-card]");
+    expect(card).not.toBeNull();
+    expect(card?.closest("li")).toBeNull();
+  });
+
+  it("leaves a chip with no word in the glossary as text", () => {
+    renderPage({ kind: "open", zone: zone("watchtower") });
+    expect(screen.getByText("Vá lỗ hổng").closest("button")).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Red-team" })[0]?.getAttribute("data-term")).toBe(
+      "red-team",
+    );
+  });
+
+  it("links the glossary from the foot of an open zone", () => {
+    renderPage({ kind: "open", zone: zone("library") });
+    expect(screen.getByRole("link", { name: "Mở từ điển" }).getAttribute("href")).toBe(
+      "/play/tu-dien",
+    );
+  });
+
+  it("keeps the hub's chips plain: ConceptChips without a renderer draws no Term", () => {
+    render(<ConceptChips concepts={["Chia chunk", "Top-k"]} />);
+    expect(document.querySelector("[data-term]")).toBeNull();
+    expect(screen.getByText("Chia chunk")).toBeDefined();
   });
 
   it("shows a coming-soon zone as locked, with level titles but no buttons", () => {

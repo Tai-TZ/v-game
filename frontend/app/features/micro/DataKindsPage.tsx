@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 
 import { CHIP } from "~/components/ui/chip";
+import { TermText } from "~/features/glossary/Term";
 
 import {
   CARDS,
@@ -68,7 +69,7 @@ export function DataKindsPage() {
   return (
     <MicroFrame
       lesson={DATA_KINDS}
-      lead={DATA_KINDS.lead}
+      lead={<TermText text={DATA_KINDS.lead} ids={["agent"]} />}
       how="Chọn một nơi cho mỗi thẻ, rồi kiểm tra."
     >
       <h2 id={`${id}-key`} className="mt-6 text-sm font-semibold">
