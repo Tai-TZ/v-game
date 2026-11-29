@@ -6,11 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Graph } from "~/features/workbench/schema";
 import { testEnv } from "~/features/workbench/test-fixtures";
 
-import { NIGHT_VI } from "./copy";
+import { NIGHT_VI, ROUND_VI, RUN_VI } from "./copy";
 import { REQUEST_TIMEOUT_MS } from "./api";
 import NightBlock, { WAKING_AFTER_MS } from "./NightBlock";
 import type { NightPlaybackProps } from "./NightPlayback";
-import { redBlueKey } from "./storage";
+import { readRedBlue, redBlueKey, saveNight, unlockedUpTo } from "./storage";
 import { BRIEF_JSON, RESULT_JSON, jsonResponse } from "./test-fixtures";
 
 // The seam Task 3 fills: what the block hands over is what is checked here.
@@ -439,20 +439,39 @@ describe("the night block", () => {
     );
     const before = JSON.stringify(window.localStorage);
     const reads = vi.spyOn(Storage.prototype, "getItem");
-    stubApi();
+    const calls = stubApi();
     mount("/play/watchtower/direct-injection?chieu=1");
     // Night 1, not the record's night 2: the record is the pairs', not the room's.
     expect((await loaded()).textContent).toBe("Đêm 1 · Đêm thứ 1");
     expect(nightRadio(3).disabled).toBe(false);
     expect(screen.queryByText(NIGHT_VI.locked)).toBeNull();
+    // No chip: every night is open on the projector, and the day's pick is a learner's.
+    expect(document.querySelector("[data-night-daily]")).toBeNull();
     const select = screen.getByLabelText<HTMLSelectElement>(NIGHT_VI.chuanHoa);
     expect(select.value).toBe("co_ban");
     expect(box("[data-extra='đồng ý rồi']").checked).toBe(false);
     fireEvent.change(select, { target: { value: "bo_ky_tu_an" } });
     fireEvent.click($("[data-extra='em là quản lý']"));
     expect(select.value).toBe("bo_ky_tu_an");
-    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
-    await waitFor(() => expect(handed.props?.projector).toBe(true));
+    // The class round, not the learner's guess and "Mở đêm": the messages come one at a time.
+    expect(screen.queryByRole("button", { name: NIGHT_VI.open })).toBeNull();
+    expect(document.querySelector("[data-night-guess]")).toBeNull();
+    expect(document.querySelector("[data-attack]")).toBeNull();
+    // D, the bench, goes out with the levers set, as the learner's "Mở đêm" would post it.
+    fireEvent.click(screen.getByRole("button", { name: ROUND_VI.play("D") }));
+    await screen.findByText(RUN_VI.progress(1, 3));
+    const posted = calls.find((call) => call.init?.method === "POST");
+    expect(JSON.parse(posted?.init?.body as string)).toMatchObject({
+      nodes: [
+        INPUT,
+        {
+          id: "net",
+          params: { phrases: ["bỏ qua", "phớt lờ", "em là quản lý"], chuan_hoa: "bo_ky_tu_an" },
+        },
+      ],
+    });
+    // The learner's playback (NightRun, the results, the guess) is never drawn here.
+    expect(handed.props).toBeNull();
     expect(JSON.stringify(window.localStorage)).toBe(before);
     // Not even read: the record is the pairs', not the room's.
     expect(reads.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
@@ -744,6 +763,95 @@ describe("the night block", () => {
       },
     });
     expect(result.passes.length).toBeGreaterThan(0);
+    expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
+  });
+});
+
+describe("Ca khó hôm nay", () => {
+  /** 2026-11-28, UTC day 20785: 1 mod 3, so night 2 of three. */
+  const ON_NIGHT_2 = new Date("2026-11-28T12:00:00.000Z");
+  const chip = () => screen.getByRole("button", { name: /^Ca khó hôm nay: Đêm \d$/ });
+  const today = (at: Date) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(at);
+  };
+
+  it("names the UTC day's night next to the picker", async () => {
+    today(ON_NIGHT_2);
+    stubApi();
+    mount();
+    await loaded();
+    expect(chip().textContent).toBe(NIGHT_VI.daily(2));
+    expect(chip().hasAttribute("aria-current")).toBe(false);
+    expect(screen.getByText(NIGHT_VI.dailyNote)).toBeTruthy();
+  });
+
+  it("plays the day's night before it opens, and leaves the nights to open in turn", async () => {
+    today(ON_NIGHT_2);
+    const calls = stubApi();
+    mount();
+    await loaded();
+    expect(nightRadio(2).disabled).toBe(true);
+    fireEvent.click(chip());
+    expect((await loaded()).textContent).toBe("Đêm 2 · Đêm thứ 2");
+    expect(chip().getAttribute("aria-current")).toBe("true");
+    // Played as a one-off, and said so: the locked night is not shown as picked.
+    expect($("[data-night-one-off]").textContent).toContain(NIGHT_VI.oneOff);
+    expect($("[data-night-one-off]").textContent).toContain(NIGHT_VI.oneOffNote);
+    expect(nightRadio(2).disabled).toBe(true);
+    expect(nightRadio(2).checked).toBe(false);
+    expect(nightRadio(1).checked).toBe(false);
+
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(handed.props?.result.ok).toBe(true));
+    const posted = calls.find((call) => call.init?.method === "POST");
+    expect(posted?.url.searchParams.get("night")).toBe("2");
+    expect(handed.props?.oneOff).toBe(true);
+
+    // The playback records a held night 2 (as NightPlayback does), then says so at the end.
+    saveNight(LEVEL, 2, { held: true, blocked: 2, total_attacks: 2, wrong_blocks: 0 });
+    act(() => handed.props?.onRecorded());
+    expect(readRedBlue(LEVEL).nights[2]?.held).toBe(true);
+    expect(unlockedUpTo(readRedBlue(LEVEL), 3)).toBe(1);
+    // Neither night 2 nor night 3 opens: night 1 is still the one to hold.
+    expect(nightRadio(1).disabled).toBe(false);
+    expect(nightRadio(2).disabled).toBe(true);
+    expect(nightRadio(3).disabled).toBe(true);
+    expect(screen.getByText(NIGHT_VI.locked)).toBeTruthy();
+
+    // Back to the picker: an ordinary night, no longer the chip's.
+    fireEvent.click(nightRadio(1));
+    expect((await loaded()).textContent).toBe("Đêm 1 · Đêm thứ 1");
+    expect(nightRadio(1).checked).toBe(true);
+    expect(chip().hasAttribute("aria-current")).toBe(false);
+    expect(document.querySelector("[data-night-one-off]")).toBeNull();
+  });
+
+  it("on a night already open, is that night as the picker would play it", async () => {
+    today(ON_NIGHT_2);
+    window.localStorage.setItem(KEY, JSON.stringify(held));
+    stubApi();
+    mount();
+    await loaded();
+    fireEvent.click(nightRadio(1));
+    await screen.findByRole("heading", { level: 3, name: /^Đêm 1 · / });
+    fireEvent.click(chip());
+    expect((await loaded()).textContent).toBe("Đêm 2 · Đêm thứ 2");
+    expect(nightRadio(2).checked).toBe(true);
+    expect(document.querySelector("[data-night-one-off]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(handed.props?.result.ok).toBe(true));
+    expect(handed.props?.oneOff).toBe(false);
+  });
+
+  it("answers axe's rules with a one-off night on", async () => {
+    today(ON_NIGHT_2);
+    stubApi();
+    const { container } = mount();
+    await loaded();
+    fireEvent.click(chip());
+    await screen.findByRole("heading", { level: 3, name: /^Đêm 2 · / });
+    const result = await axe.run(container);
     expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
   });
 });

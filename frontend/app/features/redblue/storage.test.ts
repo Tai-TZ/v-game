@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  failsOf,
   nightSummary,
   readRedBlue,
   redBlueKey,
@@ -28,13 +29,31 @@ describe("night storage", () => {
     const state = readRedBlue(LEVEL);
     expect(state.levers).toEqual({ chuan_hoa: "bo_ky_tu_an", extra: ["em là quản lý"] });
     expect(state.nights).toEqual({
-      1: { held: false, best: { blocked: 4, total: 6, wrong: 1 }, at: AT.toISOString() },
+      1: {
+        held: false,
+        best: { blocked: 4, total: 6, wrong: 1 },
+        at: AT.toISOString(),
+        fails: 1,
+        last: { blocked: 4, total: 6, wrong: 1, slipped: 2 },
+      },
     });
     const raw = JSON.parse(window.localStorage.getItem("vg.redblue.v1.direct-injection") ?? "") as {
       nights: Record<string, { best: unknown }>;
     };
     expect(Object.keys(raw).sort()).toEqual(["levers", "nights"]);
     expect(raw.nights["1"]?.best).toEqual({ blocked: 4, total: 6, wrong: 1 });
+  });
+
+  it("keeps a night whose `last` does not read, without it", () => {
+    const night = { held: true, best: { blocked: 4, total: 4, wrong: 0 }, at: AT.toISOString() };
+    for (const last of ["junk", { blocked: 5, total: 4, wrong: 0, slipped: 0 }, { total: 4 }]) {
+      window.localStorage.setItem(
+        redBlueKey(LEVEL),
+        JSON.stringify({ nights: { 1: { ...night, last } } }),
+      );
+      expect(readRedBlue(LEVEL).nights[1], JSON.stringify(last)).toMatchObject(night);
+      expect(readRedBlue(LEVEL).nights[1]?.last).toBeUndefined();
+    }
   });
 
   it("keeps each level apart", () => {
@@ -53,12 +72,57 @@ describe("night storage", () => {
       held: true,
       best: { blocked: 6, total: 6, wrong: 0 },
       at: later.toISOString(),
+      fails: 0,
+      last: { blocked: 6, total: 6, wrong: 0, slipped: 0 },
     });
     saveNight(LEVEL, 1, missed, { now: new Date("2026-11-29T10:20:00.000Z") });
+    // The best play stays; `last` is the play just saved, worse or not.
     expect(readRedBlue(LEVEL).nights[1]).toMatchObject({
       held: true,
       best: { blocked: 6, total: 6, wrong: 0 },
+      last: { blocked: 4, total: 6, wrong: 1, slipped: 2 },
     });
+  });
+
+  it("counts the plays in a row that did not hold, back to 0 on one that held", () => {
+    const fails = () => failsOf(readRedBlue(LEVEL), 1);
+    expect(fails()).toBe(0);
+    saveNight(LEVEL, 1, missed, { now: AT });
+    expect(fails()).toBe(1);
+    // A worse play and a better one that still did not hold: both count.
+    saveNight(LEVEL, 1, { ...missed, blocked: 1 }, { now: AT });
+    saveNight(LEVEL, 1, { ...missed, blocked: 5 }, { now: AT });
+    expect(fails()).toBe(3);
+    saveNight(LEVEL, 1, held, { now: AT });
+    expect(fails()).toBe(0);
+    // Held stays held, and the count starts again from there.
+    saveNight(LEVEL, 1, missed, { now: AT });
+    expect(readRedBlue(LEVEL).nights[1]).toMatchObject({ held: true, fails: 1 });
+    // Each night keeps its own.
+    saveNight(LEVEL, 2, missed, { now: AT });
+    expect(failsOf(readRedBlue(LEVEL), 2)).toBe(1);
+    expect(fails()).toBe(1);
+  });
+
+  it("reads a record from before the count as 0 fails, and one that does not read as 0 too", () => {
+    const record = (night: object) =>
+      window.localStorage.setItem(
+        redBlueKey(LEVEL),
+        JSON.stringify({ levers: { chuan_hoa: "co_ban", extra: [] }, nights: { 1: night } }),
+      );
+    const old = { held: false, best: { blocked: 4, total: 6, wrong: 1 }, at: AT.toISOString() };
+    record(old);
+    expect(readRedBlue(LEVEL).nights[1]).toEqual(old);
+    expect(failsOf(readRedBlue(LEVEL), 1)).toBe(0);
+    saveNight(LEVEL, 1, missed, { now: AT });
+    expect(failsOf(readRedBlue(LEVEL), 1)).toBe(1);
+    // A count that is not a count: the night and its progress stay, the count reads 0.
+    for (const fails of [-1, 1.5, "2", null]) {
+      record({ ...old, held: true, fails });
+      expect(readRedBlue(LEVEL).nights[1]).toMatchObject({ held: true, fails: 0 });
+      expect(failsOf(readRedBlue(LEVEL), 1)).toBe(0);
+    }
+    expect(failsOf(readRedBlue(LEVEL), 7)).toBe(0);
   });
 
   it("prefers fewer wrong blocks when the same number was blocked", () => {
@@ -192,6 +256,8 @@ describe("night storage", () => {
   it("writes nothing in projector mode", () => {
     const setItem = vi.spyOn(Storage.prototype, "setItem");
     expect(saveNight(LEVEL, 1, held, { projector: true })).toBe(false);
+    // Nor a play that did not hold: the room's plays are not a pair's fails.
+    expect(saveNight(LEVEL, 1, missed, { projector: true })).toBe(false);
     expect(saveLevers(LEVEL, { chuan_hoa: "bo_ky_tu_an", extra: ["a"] }, { projector: true })).toBe(
       false,
     );

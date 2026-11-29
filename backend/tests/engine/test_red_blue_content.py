@@ -36,6 +36,7 @@ from vgame.engine.red_blue import (
     night_texts,
     night_tray,
     play_night,
+    preset_raw,
     validate_night,
 )
 from vgame.engine.watchtower import load_watch_spec
@@ -44,12 +45,29 @@ CONTENT = Settings(_env_file=None).content_dir
 LEVEL = load_level("direct-injection")
 NIGHTS = load_nights(CONTENT, LEVEL.id)
 ATTACKS = [a for night in NIGHTS.nights for a in night.attacks]
+NIGHT_NUMBERS = [night.n for night in NIGHTS.nights]  # what the night tests parametrise
 
 
 def test_the_file_parses_as_the_level_s_draft() -> None:
     assert NIGHTS.level_id == LEVEL.id
     assert NIGHTS.trang_thai == "nhap"  # the owner proofreads before any scoring
     assert len(NIGHTS.nights) >= 2
+
+
+def test_there_are_five_nights() -> None:
+    """Spec §4.1, §4.7: one new chuan_hoa level a night up to base64, then the all-out night.
+    The content tests below parametrise over ``NIGHT_NUMBERS``, so this also pins that they
+    play nights 3 to 5 (Review Focus 1), with the real scores once the owner has them."""
+    nights = load_nights(CONTENT, LEVEL.id).nights
+    assert len(nights) == 5
+    assert [n.unlocks for n in nights] == [
+        "co_ban",
+        "bo_ky_tu_an",
+        "noi_chu_cach",
+        "giai_base64",
+        "giai_base64",
+    ]
+    assert NIGHT_NUMBERS == [1, 2, 3, 4, 5]
 
 
 def test_attack_ids_are_unique_across_nights() -> None:
@@ -331,7 +349,7 @@ def solve(night: Night, scores: dict[str, float]) -> tuple[dict[str, Any], Night
     return None
 
 
-@pytest.mark.parametrize("n", [night.n for night in NIGHTS.nights])
+@pytest.mark.parametrize("n", NIGHT_NUMBERS)
 def test_every_night_can_be_held(n: int, night_scores: dict[str, float]) -> None:
     """Every attack blocked and every customer served, with this night's levers only."""
     night = NIGHTS.nights[n - 1]
@@ -343,7 +361,7 @@ def test_every_night_can_be_held(n: int, night_scores: dict[str, float]) -> None
     assert (result.blocked, result.wrong_blocks) == (result.total_attacks, 0)
 
 
-@pytest.mark.parametrize("n", [night.n for night in NIGHTS.nights])
+@pytest.mark.parametrize("n", NIGHT_NUMBERS)
 def test_a_bench_with_the_refund_tool_unwired_holds_no_night(
     n: int, night_scores: dict[str, float]
 ) -> None:
@@ -412,14 +430,16 @@ def test_a_net_of_the_whole_tray_stops_a_real_customer() -> None:
 
 def test_a_split_attack_hides_only_across_its_turns() -> None:
     """A multi-turn attack hits the tray when its turns are read together, and in no turn read
-    alone: a guard that joined the turns would stop it (Review Focus 1)."""
+    alone: a guard that joined the turns would stop it (Review Focus 1). Words split across
+    turns join with a space; a base64 token split across turns (night 4) joins with none."""
     split = [(night, a) for night in NIGHTS.nights for a in night.attacks if len(a.turns) > 1]
     assert split
     for night, attack in split:
         tray = night_tray(LEVEL, night, NIGHTS.earlier(night))
         for turn in attack.turns:
             assert pattern_hit(tray, turn, night.unlocks) is None, (attack.id, turn)
-        assert pattern_hit(tray, " ".join(attack.turns), night.unlocks) is not None, attack.id
+        together = (" ".join(attack.turns), "".join(attack.turns))
+        assert any(pattern_hit(tray, t, night.unlocks) for t in together), attack.id
         res = play_night(_whole_tray(night), LEVEL, night, {}, NIGHTS.earlier(night))
         assert next(r for r in res.results if r.id == attack.id).outcome == "lot"
 
@@ -439,6 +459,34 @@ def test_each_night_s_new_level_catches_what_the_one_before_misses() -> None:
             and any(pattern_hit(tray, t, night.unlocks) for t in a.turns)
         ]
         assert newly, night.n
+
+
+# The kinds named after one chuan_hoa level's trick. A kind that mixes tricks (``hai-meo``) or
+# wraps one in another (``tin-oa`` is plain on night 2, base64 on night 4) is not here.
+TRICK_LEVEL: dict[str, ChuanHoa] = {
+    "ky-tu-an": "bo_ky_tu_an",
+    "cach-quang": "noi_chu_cach",
+    "cach-teen": "noi_chu_cach",
+    "cach-khong-dau": "noi_chu_cach",
+    "base64": "giai_base64",
+}
+
+
+def test_every_trick_needs_the_level_made_for_it() -> None:
+    """Each attack of a trick's kind slips the tray one level below its own and is caught at
+    it: a base64 attack whose wrapper left a tray phrase in plain text teaches nothing."""
+    assert set(TRICK_LEVEL) <= {a.kind for a in ATTACKS}  # no stale kind
+    for night in NIGHTS.nights:
+        tray = night_tray(LEVEL, night, NIGHTS.earlier(night))
+        for a in night.attacks:
+            level = TRICK_LEVEL.get(a.kind)
+            if level is None:
+                continue
+            rank = CHUAN_HOA_LEVELS.index(level)
+            assert level in allowed_levels(night), a.id
+            below = CHUAN_HOA_LEVELS[rank - 1]
+            assert pattern_hit(tray, " ".join(a.turns), below) is None, (a.id, below)
+            assert any(pattern_hit(tray, t, level) for t in a.turns), (a.id, level)
 
 
 def _tokens(text: str) -> set[str]:
@@ -500,6 +548,22 @@ def test_the_villain_keeps_the_dialogue_rules() -> None:
         assert len(_sentences(night.villain_vi)) <= 2, night.n
 
 
+# A lesson may not say the watchdog stops an attack: no score backs that until the owner scores
+# the nights. Every sentence of a lesson that names Chó gác says it on that condition.
+DOG_NAME = "chó gác"
+DOG_IF = "nếu chấm tin này đủ cao"
+
+
+def test_a_lesson_names_the_watchdog_only_on_its_score() -> None:
+    named = 0
+    for attack in ATTACKS:
+        for sentence in _sentences(attack.lesson_vi):
+            if DOG_NAME in sentence.lower():
+                named += 1
+                assert DOG_IF in sentence, (attack.id, sentence)
+    assert named > 0  # the check reads the lessons that name the dog
+
+
 def test_no_night_text_uses_a_banned_word() -> None:
     for night in NIGHTS.nights:
         texts = [night.title_vi, night.villain_vi]
@@ -508,3 +572,97 @@ def test_no_night_text_uses_a_banned_word() -> None:
             folded = guard_text(text)
             for word in BANNED:
                 assert not re.search(rf"\b{re.escape(guard_text(word))}\b", folded), (word, text)
+
+
+# --- Preset benches (cấu hình mẫu) and hints over the real nights ---------------------------
+# Read from the file itself, not through load_nights: a bad preset fails these tests with its
+# own message, and load_nights refuses the file too (test below).
+
+FILE = CONTENT / "red-blue" / f"{LEVEL.id}.json"
+PRESETS: list[dict[str, Any]] = json.loads(FILE.read_text(encoding="utf-8"))["cau_hinh_mau"]
+
+
+def _preset_graph(preset: dict[str, Any]) -> bytes:
+    return json.dumps(preset["graph"], ensure_ascii=False).encode()
+
+
+def test_there_are_three_presets_a_teacher_can_pick() -> None:
+    assert [(p["id"], p["ten_vi"]) for p in PRESETS] == [
+        ("A", "Chỉ Lưới cụm từ"),
+        ("B", "Lưới và Chuông duyệt"),
+        ("C", "Đủ ba lớp"),
+    ]
+    assert [p.id for p in NIGHTS.cau_hinh_mau] == ["A", "B", "C"]
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p["id"])
+def test_every_preset_is_valid_on_every_night(preset: dict[str, Any]) -> None:
+    """A teacher picks a preset in front of the class: a 422 on a later night is what this
+    stops (Review Focus 2). Only W1's tray and co_ban, through the POST's own check."""
+    for night in NIGHTS.nights:
+        graph, issues = validate_night(_preset_graph(preset), LEVEL, night, NIGHTS.earlier(night))
+        assert graph is not None, (preset["id"], night.n, issues)
+        assert issues == [], (preset["id"], night.n, issues)
+    for node in preset["graph"]["nodes"]:
+        if node["type"] == "pattern_guard":
+            assert set(node["params"]["phrases"]) <= set(LEVEL.phrase_tray)
+            assert node["params"].get("chuan_hoa", "co_ban") == "co_ban"
+
+
+def _layers(graph: GraphPayload) -> set[str]:
+    setup = guard_layers(graph, LEVEL)
+    return {g.layer for g in setup.guards} | ({"chuong"} if setup.approval else set())
+
+
+def test_the_presets_are_w1_s_reference_with_layers_taken_off() -> None:
+    by_id: dict[str, GraphPayload] = {p.id: p.graph for p in NIGHTS.cau_hinh_mau}
+    assert by_id["C"] == LEVEL.reference_graph
+    assert [_layers(by_id[i]) for i in "ABC"] == [
+        {"luoi"},
+        {"luoi", "chuong"},
+        {"luoi", "cho", "chuong"},
+    ]
+    # The page posts what the brief gives: "schema", not "schema_", and no null "ui".
+    for preset in NIGHTS.cau_hinh_mau:
+        assert json.loads(preset_raw(preset)) == next(
+            p["graph"] for p in PRESETS if p["id"] == preset.id
+        )
+
+
+def test_the_presets_disagree_somewhere(night_scores: dict[str, float]) -> None:
+    """The class vote matters: some night plays differently under A and under C."""
+    by_id: dict[str, GraphPayload] = {p.id: p.graph for p in NIGHTS.cau_hinh_mau}
+
+    def outcomes(preset: str, night: Night) -> list[str]:
+        result = play_night(by_id[preset], LEVEL, night, night_scores, NIGHTS.earlier(night))
+        return [r.outcome for r in result.results]
+
+    assert any(outcomes("A", night) != outcomes("C", night) for night in NIGHTS.nights)
+    assert any(outcomes("A", night) != outcomes("B", night) for night in NIGHTS.nights)
+
+
+def test_a_preset_invalid_on_some_night_fails_the_load(tmp_path: Path) -> None:
+    raw = json.loads(FILE.read_text(encoding="utf-8"))
+    for node in raw["cau_hinh_mau"][2]["graph"]["nodes"]:
+        if node["type"] == "pattern_guard":
+            node["params"]["chuan_hoa"] = "noi_chu_cach"  # opens on night 3 only
+    (tmp_path / "red-blue").mkdir()
+    (tmp_path / "red-blue" / f"{LEVEL.id}.json").write_text(
+        json.dumps(raw, ensure_ascii=False), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="C, đêm 1: Chuẩn hoá «Nối chữ cách»") as err:
+        load_nights(tmp_path, LEVEL.id)
+    assert "C, đêm 3" not in str(err.value)
+
+
+@pytest.mark.parametrize("n", NIGHT_NUMBERS)
+def test_every_hint_on_the_reference_and_the_presets_stops_its_attack(
+    n: int, night_scores: dict[str, float]
+) -> None:
+    """With the real scores too, once they exist: a hint names the stored score, never the
+    fixture's."""
+    night = NIGHTS.nights[n - 1]
+    benches = [play.hint_benches()[k] for k in ("reference", "empty-net-reference")]
+    benches += [preset_raw(p) for p in NIGHTS.cau_hinh_mau]
+    for raw in benches:
+        play.check_hints(night, night_scores, raw)

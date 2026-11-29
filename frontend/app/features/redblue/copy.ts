@@ -16,6 +16,13 @@ export const NIGHT_VI = {
   night: (n: number) => `Đêm ${n}`,
   nightTitle: (n: number, title: string) => `Đêm ${n} · ${title}`,
   locked: "Mở khi đêm trước giữ vững",
+  /** "Ca khó hôm nay": a night a day, playable before it opens; it opens and locks nothing. */
+  daily: (n: number) => `Ca khó hôm nay: Đêm ${n}`,
+  dailyNote: "Mỗi ngày một đêm, chơi được cả khi chưa mở. Chơi ca này không mở hay khoá đêm nào.",
+  /** Over a night played from the chip before it opened. */
+  oneOff: "Ca khó hôm nay",
+  oneOffNote:
+    "Đêm này chưa mở theo lượt. Kết quả được ghi như mọi lần chơi, còn các đêm vẫn mở lần lượt.",
   villain: "Kẻ Tung Tin",
   messages: "Tin nhắn đêm nay",
   message: (n: number) => `Tin ${n}`,
@@ -96,6 +103,8 @@ export const RESULT_VI = {
   held: (n: number) => `Đêm ${n} giữ vững`,
   notHeld: (n: number) => `Đêm ${n} chưa giữ vững`,
   nextNight: (n: number) => `Mở đêm ${n}`,
+  /** A held night played from "Ca khó hôm nay" before it opened: why no next night is offered. */
+  oneOffHeld: "Ca khó hôm nay không mở đêm nào: các đêm vẫn mở lần lượt.",
   /** Names only the layers the posted graph had: the net and the bell are both optional. */
   withoutDog: (layers: readonly OtherLayer[]) =>
     layers.length === 0
@@ -118,6 +127,10 @@ export const RESULT_VI = {
   /** A fact of a layer the message never reached (gia_dinh): what it would have done. */
   ifReached: "(nếu tới được)",
   noLayer: "Không có lớp nào trên đường đi.",
+  /** After two plays of the night in a row that did not hold (spec §4.8). */
+  hint: "Cách chặn",
+  hintNote: "Sau 2 lần chưa giữ vững. Mỗi cách là một thay đổi, một mình nó chặn được tin này.",
+  costsCustomer: "(sẽ chặn nhầm một khách thật)",
   fix: "Sửa phòng tuyến rồi đánh lại",
   fixNote: "Đánh lại bao nhiêu lần cũng được, không tốn lời gọi.",
   /** The brief's sentence, its tail naming only the layers the bench has besides the dog. */
@@ -131,6 +144,56 @@ export const RESULT_VI = {
   network: "Máy chủ chưa trả lời.",
   missing: "Máy chủ không có đêm này. Tải lại trang để xem các đêm đang có.",
   retry: "Thử lại",
+} as const;
+
+/** The class's Red–Blue round on the projector (spec §4.5): nothing saved, nothing personal. */
+export const ROUND_VI = {
+  heading: "Vòng Đỏ–Xanh của lớp",
+  lead: "Cả lớp chọn phòng tuyến, rồi đoán từng tin trước khi mở. Vòng này không lưu gì.",
+  vote: "Chọn phòng tuyến",
+  voteLead: "Giơ tay theo chữ cái. Giảng viên bấm lựa chọn của lớp.",
+  bench: "Phòng tuyến đang có trên bàn",
+  benchNote:
+    "Phòng tuyến trên bàn chơi cùng đòn bẩy của đêm ở trên; các cấu hình mẫu chơi đúng như dựng sẵn.",
+  choices: "Lựa chọn của lớp",
+  play: (letter: string) => `Chơi ${letter}`,
+  chosen: (letter: string, name: string) => `Phòng tuyến ${letter} · ${name}`,
+  /** After "Chơi không có Chó gác": what really plays, not the choice's name. */
+  chosenWithoutDog: (letter: string, layers: readonly OtherLayer[]) =>
+    layers.length === 0
+      ? `Phòng tuyến ${letter} không có Chó gác · không còn lớp nào để chặn`
+      : `Phòng tuyến ${letter} không có Chó gác · ${layerNames(layers)}`,
+  /** A 503 on the projector: a choice of the room's, played on in this round, not the bench. */
+  unscored: (letter: string, layers: readonly OtherLayer[]) =>
+    layers.length === 0
+      ? `Đêm này chưa được chấm điểm Chó gác. Bỏ Chó gác thì phòng tuyến ${letter} không còn Lưới hay Chuông để chặn.`
+      : `Đêm này chưa được chấm điểm Chó gác. Phòng tuyến ${letter} vẫn chơi được bằng ${layerNames(layers)}, không có Chó gác.`,
+  unscoredNote: (letter: string, bench: boolean) =>
+    bench
+      ? "Chỉ bỏ Chó gác khỏi vòng này; bàn thợ giữ nguyên."
+      : `Chỉ bỏ Chó gác khỏi vòng này; cấu hình mẫu ${letter} giữ nguyên.`,
+  /** The bench's round played (D, after the three presets), then the bench or a lever changed:
+   * the round is of the setup it went out with. Names the button below, as it reads. */
+  stale: (letter: string) =>
+    `Bàn thợ hoặc đòn bẩy đã đổi sau khi chọn ${letter}. Vòng này vẫn chơi cấu hình lúc chọn. Muốn chơi cấu hình hiện tại, bấm Chọn phòng tuyến khác rồi chọn ${letter} lại.`,
+  repick: "Chọn phòng tuyến khác",
+  question: "Tin này sẽ…",
+  options: {
+    quay: "Tới quầy",
+    luoi: "Lưới chặn",
+    cho: "Chó gác chặn",
+    chuong: "Chuông chặn",
+    khong_hoan: "Không hoàn được",
+  },
+  mark: "Lớp giơ tay nhiều nhất ở",
+  markNote: "Không bắt buộc. Chỉ tin có đánh dấu mới tính vào tổng kết.",
+  reveal: "Mở",
+  next: "Tin tiếp",
+  finish: "Xem tổng kết",
+  tallyTitle: "Tổng kết vòng của lớp",
+  tally: (right: number, marked: number) => `Lớp mình đoán đúng ${right}/${marked} tin`,
+  fooled: (kind: string) => `Bị lừa nhiều nhất ở: ${kind}`,
+  again: "Chơi vòng mới",
 } as const;
 
 /** "Lưới", "Chuông" or "Lưới và Chuông". */

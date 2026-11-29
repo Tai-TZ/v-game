@@ -39,6 +39,10 @@ const query = (level: string, night: number) => `level=${encodeURIComponent(leve
  * workbench says "khoảng một phút"). A call that outlasts this is a dead one. */
 export const REQUEST_TIMEOUT_MS = 90_000;
 
+/** After this long a request is still out: the server is probably asleep (Render, up to about
+ * a minute). `REQUEST_TIMEOUT_MS` decides when to give up. */
+export const WAKING_AFTER_MS = 3_000;
+
 const aborted = () => new DOMException("Aborted", "AbortError");
 
 /**

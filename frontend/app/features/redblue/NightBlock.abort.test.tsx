@@ -49,6 +49,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 describe("changing night mid-play", () => {
@@ -99,5 +100,65 @@ describe("changing night mid-play", () => {
     );
     // Night 1's record as it was, and none for night 2.
     expect(readRedBlue(LEVEL).nights).toEqual(HELD_1.nights);
+  });
+});
+
+describe("Ca khó hôm nay on the night already shown", () => {
+  it("keeps the play that is out, and the result it lands", async () => {
+    // 2026-11-28 is UTC day 20785, 1 mod 3: night 2 of three, the night night 1's hold opened.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-28T12:00:00.000Z"));
+    window.localStorage.setItem(KEY, JSON.stringify(HELD_1));
+    let answer: (response: Response) => void = () => undefined;
+    let signal: AbortSignal | null | undefined;
+    let briefs = 0;
+    let plays = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string, init?: RequestInit) => {
+        const url = new URL(input, "http://localhost");
+        const n = Number(url.searchParams.get("night"));
+        if (url.pathname === "/api/preview/red-blue/night") {
+          briefs += 1;
+          return Promise.resolve(
+            jsonResponse(200, { ...BRIEF_JSON, n, title_vi: `Đêm thứ ${n}`, night_count: 3 }),
+          );
+        }
+        plays += 1;
+        signal = init?.signal;
+        return new Promise<Response>((resolve) => {
+          answer = resolve;
+        });
+      }),
+    );
+    render(
+      <MemoryRouter initialEntries={["/play/watchtower/direct-injection"]}>
+        <NightBlock levelId={LEVEL} levelTitle="Cổng thành" graph={GRAPH} tray={TRAY} />
+      </MemoryRouter>,
+    );
+    await screen.findByRole("heading", { level: 3, name: "Đêm 2 · Đêm thứ 2" });
+    const chip = () => screen.getByRole("button", { name: NIGHT_VI.daily(2) });
+    expect(chip().hasAttribute("aria-current")).toBe(false);
+    const seenBriefs = briefs;
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(signal).toBeDefined());
+
+    // The day's night is the one on screen: the chip marks it, and the play stays out.
+    fireEvent.click(chip());
+    expect(signal?.aborted).toBe(false);
+    expect(chip().getAttribute("aria-current")).toBe("true");
+    await act(async () => {
+      answer(jsonResponse(200, { ...RESULT_JSON, n: 2 }));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    await waitFor(() => expect(document.querySelector("[data-night-run]")).not.toBeNull());
+
+    // A second press is not a toggle: the chip stays current, the result stays on screen.
+    fireEvent.click(chip());
+    expect(chip().getAttribute("aria-current")).toBe("true");
+    expect(chip().hasAttribute("aria-pressed")).toBe(false);
+    expect(document.querySelector("[data-night-run]")).not.toBeNull();
+    expect(briefs).toBe(seenBriefs);
+    expect(plays).toBe(1);
   });
 });

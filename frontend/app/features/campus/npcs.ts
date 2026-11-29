@@ -1,3 +1,4 @@
+import type { LastNight } from "~/features/redblue/lastNight";
 import type { ZoneLocation, ZoneStatus } from "~/features/zones/schema";
 
 import type { NpcId } from "./layout";
@@ -12,6 +13,9 @@ export interface NpcRole {
   /** One turn per later visit, in turn, by the zone's status. */
   coming_soon: readonly string[];
   open: readonly string[];
+  /** One more turn while the zone is open, by the last night played on it (Đêm Đỏ–Xanh, spec
+   * §4.8): the guard only, who stands at the watchtower. */
+  night?: { held: string; leaked: string };
 }
 
 /**
@@ -36,6 +40,10 @@ export const NPC_ROLES: Readonly<Record<NpcId, NpcRole>> = {
       "Mỗi lớp chặn chỉ cần bắt thứ lớp trước bỏ sót. Đừng bắt một lớp gánh hết.",
       "Việc nào không làm lại được, như hoàn tiền, thì để người duyệt. Máy nhanh mấy cũng không ký thay được.",
     ],
+    night: {
+      held: "Đêm qua cháu giữ được quầy. Mai Kẻ Tung Tin sẽ đổi chiêu, chú đoán thế.",
+      leaked: "Đêm qua có đòn lọt tới quầy đấy. Xem lại đòn đó qua lớp nào trước đã.",
+    },
   },
   registrar: {
     subtitle: "Phụ trách văn phòng một cửa",
@@ -95,11 +103,28 @@ export const NPC_ROLES: Readonly<Record<NpcId, NpcRole>> = {
 
 /**
  * What an NPC says on a visit (npc-cast v0.4 §3.5): the greeting the first time (`visits`, the
- * dialogs with them closed so far, is 0), then one turn of the set for their zone's status.
+ * dialogs with them closed so far, is 0), then one turn of the set for their zone's status. A
+ * role with night lines adds one turn after those while its zone is open and a night was played
+ * there (`night`, null on the projector): held, or some attack slipped. A play that let none slip
+ * but turned a customer away is neither, and adds nothing.
  */
-export function linesFor(id: NpcId, visits: number, status: ZoneStatus): readonly string[] {
+export function linesFor(
+  id: NpcId,
+  visits: number,
+  status: ZoneStatus,
+  night: LastNight | null = null,
+): readonly string[] {
   const role = NPC_ROLES[id];
-  if (visits === 0) return role.greeting;
-  const set = role.zone && status === "open" ? role.open : role.coming_soon;
-  return [set[(visits - 1) % set.length] ?? ""];
+  const open = role.zone !== null && status === "open";
+  const set = open ? role.open : role.coming_soon;
+  const lines = visits === 0 ? role.greeting : [set[(visits - 1) % set.length] ?? ""];
+  const extra =
+    open && night && role.night
+      ? night.held
+        ? role.night.held
+        : night.slipped > 0
+          ? role.night.leaked
+          : null
+      : null;
+  return extra ? [...lines, extra] : lines;
 }

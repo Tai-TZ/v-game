@@ -19,6 +19,7 @@ const ALL_LINES = Object.values(NPC_ROLES).flatMap((role) => [
   ...role.greeting,
   ...role.coming_soon,
   ...role.open,
+  ...(role.night ? [role.night.held, role.night.leaked] : []),
 ]);
 
 /** Sentences: runs ending in . ? ! (a closing quote may follow), or at the end of the line. */
@@ -73,6 +74,38 @@ describe("linesFor", () => {
     expect(linesFor("guard", 3, "coming_soon")).toEqual([guard.coming_soon[2]]);
     expect(linesFor("guard", 4, "coming_soon")).toEqual([guard.coming_soon[0]]);
     expect(linesFor("guard", 2, "open")).toEqual([guard.open[1]]);
+  });
+
+  it("adds the guard's night turn after the visit's lines, only with a night and an open zone", () => {
+    const guard = NPC_ROLES.guard;
+    const night = guard.night;
+    if (!night) throw new Error("The guard has no night lines.");
+    const held = { n: 3, held: true, slipped: 0 };
+    const leaked = { n: 2, held: false, slipped: 2 };
+    expect(linesFor("guard", 0, "open", held)).toEqual([...guard.greeting, night.held]);
+    expect(linesFor("guard", 1, "open", leaked)).toEqual([guard.open[0], night.leaked]);
+    // No record (or the projector, where the hook reads none): the visit's lines alone.
+    expect(linesFor("guard", 1, "open", null)).toEqual([guard.open[0]]);
+    expect(linesFor("guard", 1, "open")).toEqual([guard.open[0]]);
+    // A zone not open says nothing of nights; nor does a play that only turned a customer away.
+    expect(linesFor("guard", 1, "coming_soon", leaked)).toEqual([guard.coming_soon[0]]);
+    expect(linesFor("guard", 1, "open", { n: 1, held: false, slipped: 0 })).toEqual([
+      guard.open[0],
+    ]);
+    // Only the guard has night lines: the others stand nowhere near the watchtower.
+    expect(linesFor("registrar", 1, "open", leaked)).toEqual([NPC_ROLES.registrar.coming_soon[0]]);
+    for (const id of ["registrar", "operator", "examiner"] as const) {
+      expect(NPC_ROLES[id].night).toBeUndefined();
+    }
+  });
+
+  it("never has the guard claim progress, or say the night was lost", () => {
+    const night = NPC_ROLES.guard.night;
+    for (const line of [night?.held, night?.leaked]) {
+      expect(line).toMatch(/cháu|quầy/);
+      expect(line).not.toMatch(/thua|đã qua đêm|đêm \d/i);
+      expect(line).not.toContain("—");
+    }
   });
 
   it("keeps a role without a zone on its 'not open yet' set", () => {

@@ -20,6 +20,7 @@ import { NPC_ROLES } from "~/features/campus/npcs";
 import { hubStore, useHub } from "~/features/campus/store";
 import { useSkyClock } from "~/features/campus/useSkyClock";
 import { useActiveTheme } from "~/features/theme/context";
+import { lastNightLine, useLastNight } from "~/features/redblue/lastNight";
 import { loadZoneList } from "~/features/zones/api";
 import { ZoneCard } from "~/features/zones/ZoneCard";
 import { useDelayedFlag, useSettled } from "~/lib/useSettled";
@@ -70,6 +71,9 @@ export default function Play({ loaderData }: Route.ComponentProps) {
   const opening = useNavigation().state === "loading";
   const revalidator = useRevalidator();
   const showCardSkeleton = useDelayedFlag(zones === undefined, 300);
+  // The watchtower's last night, read after mount and never on the projector (spec §4.6, §4.8).
+  const night = useLastNight();
+  const nightLine = lastNightLine(night);
 
   // Stand at the door of the zone we came back from (`?at=`), otherwise at the spawn.
   useEffect(() => {
@@ -130,14 +134,19 @@ export default function Play({ loaderData }: Route.ComponentProps) {
         <SceneBoundary>
           {/* The loader below covers the wait, outside Suspense, until the first frame. */}
           <Suspense fallback={null}>
-            <CampusScene sites={sites} onInteract={onInteract} look={look} />
+            <CampusScene sites={sites} onInteract={onInteract} look={look} night={nightLine} />
           </Suspense>
         </SceneBoundary>
       </div>
 
       <WeatherLayer look={look} />
       <SceneLoader />
-      <HubTopBar zones={zones} onTalk={(who) => hubStore.getState().talkTo(who)} onRetry={retry} />
+      <HubTopBar
+        zones={zones}
+        onTalk={(who) => hubStore.getState().talkTo(who)}
+        onRetry={retry}
+        night={nightLine}
+      />
       <InteractHint sites={sites} onInteract={onInteract} />
 
       {dialog?.who === "lan" && (
@@ -173,6 +182,7 @@ export default function Play({ loaderData }: Route.ComponentProps) {
           onEnter={() => npcSite && enterZone(npcSite.zoneId)}
           onClose={() => hubStore.getState().closeDialog()}
           zoneCard={npcSite?.zone && <ZoneCard zone={npcSite.zone} variant="full" />}
+          night={night}
         />
       )}
     </main>

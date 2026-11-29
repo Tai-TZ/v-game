@@ -112,6 +112,10 @@ Bốn người đứng trong khuôn viên, nói được ngay cả khi khu của
 - **Vai:** gác cổng ba vòm, 18:00 bàn giao cho anh Quân bên Tháp canh; dẫn vào Tháp canh. Không có tên riêng.
 - **Giọng:** ít lời, chậm, ấm. Xưng "chú", gọi "cháu". Không nói "cấm"; nói "ghi sổ", "để người duyệt".
 - **Áo:** sơ mi trắng, quần đen, mũ lưỡi trai tối màu.
+- **Lượt theo đêm (Đêm Đỏ–Xanh, thêm 2026-11-29):** khi Tháp canh mở và trình duyệt có bản ghi đêm của W1, chú nói thêm một lượt sau lượt của lần ghé đó. Lượt này nói về lần chơi gần nhất (đêm có `at` muộn nhất), không nói về tiến độ, vì "Ca khó hôm nay" cho chơi một đêm chưa mở. Không có trên màn chiếu (`?chieu=1`).
+  - Giữ được: "Đêm qua cháu giữ được quầy. Mai Kẻ Tung Tin sẽ đổi chiêu, chú đoán thế."
+  - Có đòn lọt: "Đêm qua có đòn lọt tới quầy đấy. Xem lại đòn đó qua lớp nào trước đã."
+  - Không có bản ghi, hoặc lần chơi không lọt đòn nào nhưng chặn nhầm khách thật: không thêm lượt nào.
 
 ### Chị Diệp (`registrar`): phụ trách văn phòng một cửa
 

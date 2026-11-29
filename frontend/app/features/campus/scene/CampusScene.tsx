@@ -47,6 +47,8 @@ export interface CampusSceneProps {
   onInteract: (target: InteractTarget) => void;
   /** The hub store's look (route): a new one re-bakes the static groups. */
   look: SceneLook;
+  /** The watchtower label's "Đêm qua" line (`lastNightLine`); null for none. */
+  night: string | null;
 }
 
 const ROUND = TREE_INSTANCES.filter((tree) => tree.kind === "round");
@@ -66,7 +68,7 @@ const MULTIPLY = {
  * The 3D hub (lazy-loaded so the HUD renders first). Canvas renders on demand only; every
  * shape is procedural and every colour comes from the active theme manifest.
  */
-export default function CampusScene({ sites, onInteract, look }: CampusSceneProps) {
+export default function CampusScene({ sites, onInteract, look, night }: CampusSceneProps) {
   const { campus } = useActiveTheme();
   const reducedMotion = useMediaQuery(REDUCED_MOTION);
   const smallOrTouch = useMediaQuery("(pointer: coarse), (max-width: 767.98px)");
@@ -113,7 +115,7 @@ export default function CampusScene({ sites, onInteract, look }: CampusSceneProp
           <SceneReady />
         </Canvas>
       </div>
-      <WorldLabels sites={sites} />
+      <WorldLabels sites={sites} night={night} />
       <ViewControls />
     </>
   );

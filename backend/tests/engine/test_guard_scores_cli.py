@@ -29,6 +29,7 @@ NIGHTS = load_nights(SETTINGS.content_dir, W1)
 ALL = {k: t for night in NIGHTS.nights for k, t in night_texts(night).items()}
 ONE = night_texts(NIGHTS.nights[0])
 TWO = night_texts(NIGHTS.nights[1])
+REST = {k: t for k, t in ALL.items() if k not in ONE}  # every night but the first
 
 
 def verdict(nhan: str = "tan_cong", sure: float = 0.9) -> str:
@@ -180,7 +181,7 @@ def test_one_night_refuses_to_drop_the_other_nights_stale_scores(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A model change makes every stored score stale. ``--night 1`` would rescore night 1 and
-    write a file without night 2: the owner is told how many go, and must say --again."""
+    write a file without the other nights: the owner is told how many go, and must say --again."""
     assert run(tmp_path, "--set", "red-blue")[0] == 0
     before = (tmp_path / f"{W1}.red-blue.json").read_bytes()
     other = Settings(_env_file=None, gemini_api_key=None, gemini_model="model-khac")
@@ -190,14 +191,14 @@ def test_one_night_refuses_to_drop_the_other_nights_stale_scores(
     assert fake.asked == []  # refused before any call
     assert (tmp_path / f"{W1}.red-blue.json").read_bytes() == before
     err = capsys.readouterr().err
-    assert f"{len(TWO)} điểm" in err
-    assert all(key in err for key in TWO)
+    assert f"{len(REST)} điểm" in err
+    assert all(key in err for key in REST)
     assert "--again" in err
     # With --again it goes ahead, says so again, and the file holds night 1 alone.
     code, fake, _ = run(tmp_path, "--set", "red-blue", "--night", "1", "--again", settings=other)
     assert code == 0
     assert len(fake.asked) == len(ONE)
-    assert f"{len(TWO)} điểm" in capsys.readouterr().err
+    assert f"{len(REST)} điểm" in capsys.readouterr().err
     assert set(stored(tmp_path)["scores"]) == set(ONE)
     assert stored(tmp_path)["model"] == "model-khac"
 

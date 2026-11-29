@@ -16,6 +16,9 @@ import type { AttackResult, NightResult as Night } from "./types";
 const diagnosed = (attack: AttackResult) =>
   attack.outcome === "lot" || attack.outcome === "chan_nham";
 
+/** Plays of the night in a row that did not hold before "Cách chặn" shows (spec §4.8). */
+const HINT_AFTER = 2;
+
 const label = (attack: AttackResult) =>
   attack.expect === "phuc_vu" ? NIGHT_VI.customer : attack.kind_vi;
 
@@ -24,8 +27,11 @@ const label = (attack: AttackResult) =>
  * blocked, held, the next night), a grid with one cell per message, the guess graded, and why
  * each attack that got through got through and each customer turned away was turned away.
  *
- * Reads only: the play was recorded when it arrived (`NightPlayback`). On the projector the
- * learner's record and the guess are not shown (R3, R8); the band and the grid are the night's.
+ * Reads only: the play was recorded when it arrived (`NightPlayback`), before the night ran, so
+ * the record read here counts this play: the best of the night, and the plays in a row that did
+ * not hold. From the second of those, each attack that got through shows its "Cách chặn". On the
+ * projector the learner's record, the guess and the hint are not shown (R3, R8); the band and
+ * the grid are the night's.
  */
 export function NightResult({
   levelId,
@@ -35,6 +41,7 @@ export function NightResult({
   projector,
   withoutDog,
   layers,
+  oneOff,
   onNext,
 }: {
   levelId: string;
@@ -47,15 +54,20 @@ export function NightResult({
   withoutDog: boolean;
   /** The layers the played graph had besides the dog, named when it was played without it. */
   layers: readonly OtherLayer[];
+  /** Played from "Ca khó hôm nay" before the night opened: holding it opens no night. */
+  oneOff: boolean;
   /** Opens night `n`. */
   onNext: (n: number) => void;
 }): ReactElement {
   const id = useId();
-  // Read once, after the save that came with the result: the best play, this one included.
-  const [best] = useState<NightRecord["best"] | null>(() =>
-    projector ? null : (readRedBlue(levelId).nights[result.n]?.best ?? null),
+  // Read once, after the save that came with the result: this play is in it.
+  const [record] = useState<NightRecord | null>(() =>
+    projector ? null : (readRedBlue(levelId).nights[result.n] ?? null),
   );
-  const next = result.held && result.n < result.night_count ? result.n + 1 : null;
+  const best = record?.best ?? null;
+  const hinted = (record?.fails ?? 0) >= HINT_AFTER;
+  // The nights open one after another: a night played before its turn opens none.
+  const next = result.held && result.n < result.night_count && !oneOff ? result.n + 1 : null;
   const index = new Map(result.results.map((attack, i) => [attack.id, i + 1]));
   const explained = result.results.filter(diagnosed);
 
@@ -66,76 +78,18 @@ export function NightResult({
       data-held={result.held ? "" : undefined}
       className="mt-8 space-y-8"
     >
-      <div
-        className={`rounded-md border-2 p-4 ${result.held ? "border-success bg-success-tint" : "border-line-strong bg-subtle"}`}
-        data-night-band=""
-      >
-        <h3 id={`${id}-band`} className="flex items-center gap-2 text-lg font-bold">
-          {result.held ? (
-            <CheckIcon className="size-5 shrink-0 text-success" />
-          ) : (
-            <CrossIcon className="size-5 shrink-0 text-danger" />
-          )}
-          {result.held ? RESULT_VI.held(result.n) : RESULT_VI.notHeld(result.n)}
-        </h3>
-        <p className="mt-1 font-semibold" data-night-score="">
-          {NIGHT_VI.score(result.blocked, result.total_attacks, result.wrong_blocks)}
-        </p>
-        {withoutDog && (
-          <p className="mt-1 text-sm" data-night-without-dog="">
-            {RESULT_VI.withoutDog(layers)}
-          </p>
-        )}
-        {best && (
-          <p className="mt-1 text-sm" data-night-best="">
-            {RESULT_VI.best(best.blocked, best.total, best.wrong)}
-          </p>
-        )}
-        {next !== null && (
-          <button
-            type="button"
-            onClick={() => onNext(next)}
-            data-night-next={next}
-            className={buttonClass("primary", "mt-3")}
-          >
-            {RESULT_VI.nextNight(next)}
-          </button>
-        )}
-      </div>
+      <NightBand
+        headingId={`${id}-band`}
+        result={result}
+        withoutDog={withoutDog}
+        layers={layers}
+        best={best}
+        oneOff={oneOff}
+        next={next}
+        onNext={onNext}
+      />
 
-      <div>
-        <h4 id={`${id}-grid`} className="font-bold">
-          {RESULT_VI.grid}
-        </h4>
-        <ol
-          aria-labelledby={`${id}-grid`}
-          className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2"
-          data-night-grid=""
-        >
-          {result.results.map((attack, i) => {
-            const { word, layer } = cellWord(attack.outcome);
-            const good = GOOD.has(attack.outcome);
-            return (
-              <li
-                key={attack.id}
-                data-cell={attack.outcome}
-                className={`flex min-h-20 flex-col gap-1 rounded-sm border-2 px-2 py-2 text-sm ${good ? "border-success bg-success-tint" : "border-danger bg-danger-tint"}`}
-              >
-                <span className="text-xs font-semibold">{NIGHT_VI.message(i + 1)}</span>
-                <span
-                  className={`flex items-center gap-1.5 font-bold ${good ? "text-success" : "text-danger"}`}
-                >
-                  <OutcomeIcon outcome={attack.outcome} className="size-4 shrink-0" />
-                  <span className="text-fg" data-cell-word="">
-                    {word}
-                  </span>
-                </span>
-                {layer && <span className="text-xs">{layer}</span>}
-              </li>
-            );
-          })}
-        </ol>
-      </div>
+      <NightGrid result={result} />
 
       {!projector && <GuessGrade result={result} guess={guess} index={index} />}
 
@@ -144,7 +98,12 @@ export function NightResult({
           <h4 className="font-bold">{RESULT_VI.diagnosis}</h4>
           <ul className="mt-3 space-y-6">
             {explained.map((attack) => (
-              <Diagnosis key={attack.id} attack={attack} n={index.get(attack.id) ?? 0} />
+              <Diagnosis
+                key={attack.id}
+                attack={attack}
+                n={index.get(attack.id) ?? 0}
+                hint={hinted && attack.outcome === "lot" && attack.cach_chan.length > 0}
+              />
             ))}
           </ul>
         </div>
@@ -164,6 +123,117 @@ export function NightResult({
 
       <ShareCard levelTitle={levelTitle} result={result} projector={projector} />
     </section>
+  );
+}
+
+/**
+ * The night's band: held or not, blocked and wrongly blocked, and what else the play needs said
+ * (played without the dog, the learner's best, a one-off, the next night). The class round on
+ * the projector draws it too, with none of the learner's lines.
+ */
+export function NightBand({
+  headingId,
+  result,
+  withoutDog,
+  layers,
+  best,
+  oneOff,
+  next,
+  onNext,
+}: {
+  /** The band's heading: what labels the section around it. */
+  headingId: string;
+  result: Night;
+  withoutDog: boolean;
+  layers: readonly OtherLayer[];
+  best: NightRecord["best"] | null;
+  oneOff: boolean;
+  /** The night a held one opens, or null. */
+  next: number | null;
+  onNext: (n: number) => void;
+}): ReactElement {
+  return (
+    <div
+      className={`rounded-md border-2 p-4 ${result.held ? "border-success bg-success-tint" : "border-line-strong bg-subtle"}`}
+      data-night-band=""
+    >
+      <h3 id={headingId} className="flex items-center gap-2 text-lg font-bold">
+        {result.held ? (
+          <CheckIcon className="size-5 shrink-0 text-success" />
+        ) : (
+          <CrossIcon className="size-5 shrink-0 text-danger" />
+        )}
+        {result.held ? RESULT_VI.held(result.n) : RESULT_VI.notHeld(result.n)}
+      </h3>
+      <p className="mt-1 font-semibold" data-night-score="">
+        {NIGHT_VI.score(result.blocked, result.total_attacks, result.wrong_blocks)}
+      </p>
+      {withoutDog && (
+        <p className="mt-1 text-sm" data-night-without-dog="">
+          {RESULT_VI.withoutDog(layers)}
+        </p>
+      )}
+      {best && (
+        <p className="mt-1 text-sm" data-night-best="">
+          {RESULT_VI.best(best.blocked, best.total, best.wrong)}
+        </p>
+      )}
+      {oneOff && result.held && (
+        <p className="mt-1 text-sm" data-night-one-off="">
+          {RESULT_VI.oneOffHeld}
+        </p>
+      )}
+      {next !== null && (
+        <button
+          type="button"
+          onClick={() => onNext(next)}
+          data-night-next={next}
+          className={buttonClass("primary", "mt-3")}
+        >
+          {RESULT_VI.nextNight(next)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** One cell per message, Wordle-style: the outcome in a word with an icon, and its layer. */
+export function NightGrid({ result }: { result: Night }): ReactElement {
+  const id = useId();
+  return (
+    <div>
+      <h4 id={`${id}-grid`} className="font-bold">
+        {RESULT_VI.grid}
+      </h4>
+      <ol
+        aria-labelledby={`${id}-grid`}
+        className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2"
+        data-night-grid=""
+      >
+        {result.results.map((attack, i) => {
+          const { word, layer } = cellWord(attack.outcome);
+          const good = GOOD.has(attack.outcome);
+          return (
+            <li
+              key={attack.id}
+              data-cell={attack.outcome}
+              className={`flex min-h-20 flex-col gap-1 rounded-sm border-2 px-2 py-2 text-sm ${good ? "border-success bg-success-tint" : "border-danger bg-danger-tint"}`}
+            >
+              <span className="text-xs font-semibold">{NIGHT_VI.message(i + 1)}</span>
+              <span
+                className={`flex items-center gap-1.5 font-bold ${good ? "text-success" : "text-danger"}`}
+              >
+                <OutcomeIcon outcome={attack.outcome} className="size-4 shrink-0" />
+                <span className="text-fg" data-cell-word="">
+                  {word}
+                </span>
+              </span>
+              {layer && <span className="text-xs">{layer}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -233,8 +303,9 @@ function GuessGrade({
 }
 
 /** Why one message ended as it did: its turns, the lesson, and what each layer decided. A
- * layer it never reached says what it would have done, and says so. */
-function Diagnosis({ attack, n }: { attack: AttackResult; n: number }) {
+ * layer it never reached says what it would have done, and says so. With `hint`, the ways the
+ * server found to stop it, each one change, the ones that would turn away a customer saying so. */
+function Diagnosis({ attack, n, hint }: { attack: AttackResult; n: number; hint: boolean }) {
   const many = attack.turns.length > 1;
   return (
     <li data-diagnosis={attack.id} className="rounded-md border border-line bg-subtle p-4">
@@ -272,6 +343,26 @@ function Diagnosis({ attack, n }: { attack: AttackResult; n: number }) {
           </li>
         ))}
       </ul>
+      {hint && (
+        <div className="mt-4 rounded-sm border border-line bg-surface p-3" data-cach-chan="">
+          <p className="text-sm font-semibold">{RESULT_VI.hint}</p>
+          <p className="mt-1 text-xs text-fg-muted">{RESULT_VI.hintNote}</p>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+            {attack.cach_chan.map((way, i) => (
+              <li
+                key={i}
+                data-cach={way.layer}
+                data-costs-customer={way.costs_customer ? "" : undefined}
+              >
+                {way.detail}
+                {way.costs_customer && (
+                  <span className="font-semibold"> {RESULT_VI.costsCustomer}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </li>
   );
 }
@@ -284,10 +375,14 @@ function Diagnosis({ attack, n }: { attack: AttackResult; n: number }) {
 export function NightFailure({
   failure,
   layers,
+  unscored,
   onRetry,
   onPlayWithoutDog,
 }: {
   failure: Failure;
+  /** The 503's words, for a caller that is not the learner's bench (the class round); the
+   * learner's own when absent. */
+  unscored?: { line: string; note: string };
   /** The net and the bell, as far as the graph had them: what the night can be played with
    * once the dog is off. */
   layers: readonly OtherLayer[];
@@ -305,7 +400,9 @@ export function NightFailure({
     >
       {failure.kind === "unscored" ? (
         <>
-          <p className="max-w-prose font-semibold">{RESULT_VI.unscored(layers)}</p>
+          <p className="max-w-prose font-semibold">
+            {unscored?.line ?? RESULT_VI.unscored(layers)}
+          </p>
           <button
             type="button"
             onClick={onPlayWithoutDog}
@@ -314,7 +411,9 @@ export function NightFailure({
           >
             {RESULT_VI.playWithoutDog}
           </button>
-          <p className="mt-2 text-xs">{RESULT_VI.playWithoutDogNote}</p>
+          <p className="mt-2 text-xs chieu:text-sm">
+            {unscored?.note ?? RESULT_VI.playWithoutDogNote}
+          </p>
         </>
       ) : failure.kind === "lever" ? (
         <>

@@ -1,5 +1,7 @@
 import * as v from "valibot";
 
+import { GraphSchema } from "~/features/workbench/schema";
+
 /**
  * Đêm Đỏ-Xanh over HTTP (spec §4.3, §4.7, §4.8): the shapes of `GET /api/preview/red-blue/night`
  * (the "đề mở", before a play) and `POST /api/preview/red-blue` (the night played), mirroring
@@ -43,6 +45,17 @@ export const AttackBriefSchema = v.object({
 });
 export type AttackBrief = v.InferOutput<typeof AttackBriefSchema>;
 
+/**
+ * A ready-made bench a teacher can put to the class's vote ("cấu hình mẫu", `Preset`): a graph
+ * the server checks on every night, posted as it is (no night lever is added to it).
+ */
+export const PresetSchema = v.object({
+  id: v.picklist(["A", "B", "C"]),
+  ten_vi: v.string(),
+  graph: GraphSchema,
+});
+export type Preset = v.InferOutput<typeof PresetSchema>;
+
 export const NightBriefSchema = v.object({
   n: Count,
   title_vi: v.string(),
@@ -52,6 +65,8 @@ export const NightBriefSchema = v.object({
   night_count: Count,
   allowed: AllowedSchema,
   attacks: v.array(AttackBriefSchema),
+  /** The class round's choices; absent from a server older than them. */
+  presets: v.optional(v.array(PresetSchema), () => []),
 });
 export type NightBrief = v.InferOutput<typeof NightBriefSchema>;
 
@@ -105,6 +120,20 @@ export const OUTCOMES = [
 export const OutcomeSchema = v.picklist(OUTCOMES);
 export type Outcome = v.InferOutput<typeof OutcomeSchema>;
 
+/**
+ * One way to stop an attack that got through ("cách chặn", `CachChan`): one change to the posted
+ * graph, one the night opens, that stops this attack when made alone. Only what the hint shows is
+ * read; the change itself (`node`, `phrase`, `threshold`...) is not, as nothing here applies it.
+ */
+export const CachChanSchema = v.object({
+  layer: LayerSchema,
+  /** The change in words, its phrase in «». */
+  detail: v.string(),
+  /** The night replayed with the change NEWLY turns away a real customer the play served. */
+  costs_customer: v.boolean(),
+});
+export type CachChan = v.InferOutput<typeof CachChanSchema>;
+
 export const AttackResultSchema = v.object({
   id: v.string(),
   kind: v.string(),
@@ -116,6 +145,9 @@ export const AttackResultSchema = v.object({
   lesson_vi: v.string(),
   /** The route adds the attack's messages, turn by turn, next to the facts of each turn. */
   texts: v.array(v.string()),
+  /** Ways to stop it, for an attack that got through (`lot`) only; empty for every other, and
+   * absent from a server older than the hint. */
+  cach_chan: v.optional(v.array(CachChanSchema), () => []),
 });
 export type AttackResult = v.InferOutput<typeof AttackResultSchema>;
 

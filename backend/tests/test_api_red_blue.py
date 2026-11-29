@@ -5,6 +5,7 @@ tests hand the engine services a folder with a synthetic one (tests/fixtures/red
 marked GIẢ LẬP) through ``EngineServices.guard_scores_dir``. The fixture never reaches a
 production path."""
 
+import asyncio
 import json
 from collections.abc import Callable
 from pathlib import Path
@@ -20,7 +21,14 @@ from vgame.api.routes.levels import LEVEL_NOT_FOUND
 from vgame.api.routes.preview import NIGHT_NOT_FOUND, QUERY_INVALID
 from vgame.api.routes.runs import GRAPH_INVALID, JSON_ONLY
 from vgame.engine.guard_scores import GUARD_SCORES_DIR, PROMPT_VERSION, question_sha
-from vgame.engine.red_blue import NightsNotFoundError, load_nights, night_texts
+from vgame.engine.red_blue import (
+    NightLeverError,
+    NightsNotFoundError,
+    ScoresMissingError,
+    load_nights,
+    night_texts,
+    play_night,
+)
 from vgame.engine.run_store import RunStore
 from vgame.engine.types import LLMRequest, LLMResponse
 from vgame.engine.watchtower import load_watch_spec
@@ -191,11 +199,65 @@ def test_no_model_is_called_and_no_budget_is_spent(
     before = (services.daily_cap.used, services.reserve.used)
     for graph in (play.desk_graph(net=NET_1), play.desk_graph(dog=0.8, bell=("luon_hoi", 0))):
         assert post(client, graph).status_code == 200
+    # A play that returns hints ("cách chặn"): the search replays the night, and still calls
+    # no model and spends nothing. Every layer's hint is in there (the dog's from the stored
+    # scores), on every night.
+    layers = set()
+    for night in NIGHTS.nights:
+        for graph in (play.desk_graph(), play.hint_benches()["reference"]):
+            response = post(client, graph, night=night.n)
+            assert response.status_code == 200, response.json()
+            hints = [h for r in response.json()["results"] for h in r["cach_chan"]]
+            assert hints
+            layers |= {h["layer"] for h in hints}
+    assert layers == {"luoi", "cho", "chuong"}
     assert post(client, b"not json").status_code == 422
     assert (services.daily_cap.used, services.reserve.used) == before == (0, 0)
     # The route runs with no model at all, as well.
     services.llm = None
     assert post(client, play.desk_graph(net=NET_1)).status_code == 200
+
+
+def test_a_slipped_attack_says_how_to_stop_it(client: TestClient) -> None:
+    body = post(client, play.desk_graph()).json()
+    slipped = [r for r in body["results"] if r["outcome"] == "lot"]
+    assert slipped
+    for result in body["results"]:
+        assert bool(result["cach_chan"]) == (result["outcome"] == "lot")
+    hint = slipped[0]["cach_chan"][0]
+    assert set(hint) == {
+        "layer",
+        "detail",
+        "costs_customer",
+        "node",
+        "moi",
+        "phrase",
+        "chuan_hoa",
+        "threshold",
+        "amount_threshold",
+    }
+    assert hint["layer"] == "luoi"
+    assert f"«{hint['phrase']}»" in hint["detail"]
+
+
+def test_the_brief_carries_the_presets(client: TestClient) -> None:
+    """Three ready-made benches, each one a graph the played night takes on every night."""
+    for night in NIGHTS.nights:
+        body = brief(client, night.n).json()
+        presets = body["presets"]
+        assert [(p["id"], p["ten_vi"]) for p in presets] == [
+            ("A", "Chỉ Lưới cụm từ"),
+            ("B", "Lưới và Chuông duyệt"),
+            ("C", "Đủ ba lớp"),
+        ]
+        for preset in presets:
+            assert set(preset) == {"id", "ten_vi", "graph"}
+            assert preset["graph"]["schema"] == 1
+            assert "ui" not in preset["graph"]
+            response = post(client, json.dumps(preset["graph"]), night=night.n)
+            assert response.status_code == 200, (preset["id"], night.n, response.json())
+    # The same presets on every night: a bench the class picked stays on the next night.
+    assert len({json.dumps(brief(client, n.n).json()["presets"]) for n in NIGHTS.nights}) == 1
 
 
 # --- Errors --------------------------------------------------------------------------------
@@ -329,6 +391,48 @@ def test_a_broken_score_file_is_503_not_a_500(
     assert (response.status_code, response.json()) == (503, MISSING)
 
 
+def test_the_night_is_played_off_the_event_loop(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The hint search is CPU-bound: it runs in a worker thread, where no event loop runs."""
+    from vgame.api.routes import preview
+
+    seen: list[bool] = []
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        try:
+            asyncio.get_running_loop()
+            seen.append(True)
+        except RuntimeError:
+            seen.append(False)
+        return play_night(*args, **kwargs)
+
+    monkeypatch.setattr(preview, "play_night", spy)
+    assert post(client, play.desk_graph(net=NET_1)).status_code == 200
+    assert seen == [False]
+
+
+@pytest.mark.parametrize(
+    ("error", "code"),
+    [(NightLeverError([]), 422), (ScoresMissingError(1, ["rb-d1-x.1"]), 503)],
+    ids=["lever", "scores"],
+)
+def test_an_error_in_the_worker_thread_keeps_its_answer(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, error: Exception, code: int
+) -> None:
+    from vgame.api.routes import preview
+
+    def boom(*args: Any, **kwargs: Any) -> Any:
+        raise error
+
+    monkeypatch.setattr(preview, "play_night", boom)
+    response = post(client, play.desk_graph(net=NET_1))
+    assert response.status_code == code
+    want = {"detail": GRAPH_INVALID, "issues": []} if code == 422 else MISSING
+    assert response.json() == want
+    assert response.headers["cache-control"] == "no-store"
+
+
 # --- Review Focus 5: nothing of W1's hidden set ---------------------------------------------
 
 
@@ -386,6 +490,7 @@ def test_the_open_night_shows_its_messages_without_grading(client: TestClient) -
             "night_count",
             "allowed",
             "attacks",
+            "presets",
         }
         assert (body["n"], body["title_vi"], body["villain_vi"]) == (
             night.n,
