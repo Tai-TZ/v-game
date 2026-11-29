@@ -203,23 +203,27 @@ def _write_atomic(path: Path, payload: Mapping[str, object]) -> None:
 
 def _kept_entries(
     path: Path, level_id: str, model: str, texts: Mapping[str, str]
-) -> dict[str, dict[str, object]]:
-    """The entries of ``path`` still good for ``texts``: same level, PROMPT_VERSION and model."""
+) -> tuple[dict[str, dict[str, object]], set[str]]:
+    """The entries of ``path`` still good for ``texts`` (same level, PROMPT_VERSION and model,
+    same text), and every key the file holds a score for, good or not."""
     data = _read_file(path)
+    stored = data.get("scores") if data is not None else None
+    if not isinstance(stored, dict):
+        return {}, set()
+    keys = {k for k in stored if isinstance(k, str)}
     if (
         data is None
         or data.get("prompt_version") != PROMPT_VERSION
         or data.get("level_id") != level_id
         or data.get("model") != model
-        or not isinstance(data.get("scores"), dict)
     ):
-        return {}
+        return {}, keys
     kept: dict[str, dict[str, object]] = {}
     for key, text in texts.items():
-        score = _entry_score(data["scores"].get(key), text)
+        score = _entry_score(stored.get(key), text)
         if score is not None:
             kept[key] = {"question_sha256": question_sha(text), "score": score}
-    return kept
+    return kept, keys
 
 
 def _run_scoring(
@@ -238,7 +242,20 @@ def _run_scoring(
     its file and is written after every call; W1's file is written whole at the end, as before."""
     scores: dict[str, dict[str, object]] = {}
     if set_name is not None:
-        scores = _kept_entries(path, level_id, model, texts)
+        scores, stored = _kept_entries(path, level_id, model, texts)
+        # Turns outside this run whose stored score no longer holds (another model or prompt,
+        # an edited text): the file is rewritten without them, and nothing here rescores them.
+        stale = [k for k in texts if k in stored and k not in scores and k not in wanted]
+        if stale:
+            print(
+                f"{path.name}: {len(stale)} điểm của các đêm không chấm lần này đã cũ (đổi model, "
+                f"đổi prompt hoặc sửa câu chữ) và sẽ bị bỏ khỏi file: {', '.join(stale)}. "
+                "Chạy lại không có --night để chấm cả bộ.",
+                file=sys.stderr,
+            )
+            if not again:
+                print("Đã dừng, chưa gọi Gemini. Thêm --again để vẫn bỏ chúng.", file=sys.stderr)
+                return 2
     todo = [k for k in wanted if again or k not in scores]
     minutes = max(1, math.ceil(len(todo) * _PAUSE_S / 60)) if todo else 0
     print(
@@ -304,10 +321,21 @@ def main(
         help="score the attack turns of the level's Đêm Đỏ-Xanh, not the level's own cases",
     )
     parser.add_argument(
-        "--night", type=int, help="with --set: only this night (the other nights stay as they are)"
+        "--night",
+        type=int,
+        help=(
+            "with --set: only this night. The other nights' scores stay in the file while they "
+            "still hold (same model, prompt and text); if some no longer do, the run stops "
+            "before any call and names them, since writing the file would drop them"
+        ),
     )
     parser.add_argument(
-        "--again", action="store_true", help="with --set: ask for the turns already scored too"
+        "--again",
+        action="store_true",
+        help=(
+            "with --set: ask for the turns already scored too; with --night, also go ahead "
+            "when the other nights' stale scores would be dropped"
+        ),
     )
     args = parser.parse_args(argv)
     if args.set_name is None and (args.night is not None or args.again):

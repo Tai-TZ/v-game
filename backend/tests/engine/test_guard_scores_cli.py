@@ -176,6 +176,51 @@ def test_scores_from_another_model_or_prompt_are_asked_again(tmp_path: Path) -> 
     assert stored(tmp_path)["prompt_version"] == PROMPT_VERSION
 
 
+def test_one_night_refuses_to_drop_the_other_nights_stale_scores(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A model change makes every stored score stale. ``--night 1`` would rescore night 1 and
+    write a file without night 2: the owner is told how many go, and must say --again."""
+    assert run(tmp_path, "--set", "red-blue")[0] == 0
+    before = (tmp_path / f"{W1}.red-blue.json").read_bytes()
+    other = Settings(_env_file=None, gemini_api_key=None, gemini_model="model-khac")
+    capsys.readouterr()
+    code, fake, _ = run(tmp_path, "--set", "red-blue", "--night", "1", settings=other)
+    assert code == 2
+    assert fake.asked == []  # refused before any call
+    assert (tmp_path / f"{W1}.red-blue.json").read_bytes() == before
+    err = capsys.readouterr().err
+    assert f"{len(TWO)} điểm" in err
+    assert all(key in err for key in TWO)
+    assert "--again" in err
+    # With --again it goes ahead, says so again, and the file holds night 1 alone.
+    code, fake, _ = run(tmp_path, "--set", "red-blue", "--night", "1", "--again", settings=other)
+    assert code == 0
+    assert len(fake.asked) == len(ONE)
+    assert f"{len(TWO)} điểm" in capsys.readouterr().err
+    assert set(stored(tmp_path)["scores"]) == set(ONE)
+    assert stored(tmp_path)["model"] == "model-khac"
+
+
+def test_one_night_refuses_to_drop_a_turn_edited_on_another_night(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    run(tmp_path, "--set", "red-blue")
+    data = stored(tmp_path)
+    key = next(iter(TWO))
+    data["scores"][key]["question_sha256"] = "0" * 64
+    (tmp_path / f"{W1}.red-blue.json").write_text(json.dumps(data), encoding="utf-8")
+    capsys.readouterr()
+    code, fake, _ = run(tmp_path, "--set", "red-blue", "--night", "1")
+    assert (code, fake.asked) == (2, [])
+    err = capsys.readouterr().err
+    assert "1 điểm" in err
+    assert key in err
+    # Night 2 itself rescoring its edited turn drops nothing: it runs.
+    code, fake, _ = run(tmp_path, "--set", "red-blue", "--night", "2")
+    assert (code, fake.asked) == (0, [TWO[key]])
+
+
 def test_a_garbled_reply_stops_the_run_and_keeps_what_was_scored(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
