@@ -73,6 +73,13 @@
 - **Giọng:** ít lời, kỹ tính, ghét báo động giả ngang với ghét kẻ gian.
 - **Câu mẫu:** "Chặn hết thì dễ. Chặn đúng mới khó." · "Một lưới thì thủng một chỗ. Ba lưới thì phải thủng ba chỗ cùng lúc."
 
+### Kẻ Tung Tin: người gửi các đòn của Đêm Đỏ–Xanh (thêm 2026-11-29)
+
+- **Vai:** phản diện của chế độ [Đêm Đỏ–Xanh](watchtower.md#38-đêm-đỏxanh-chế-độ-chơi-thêm-0-lời-gọi-ai), người đổ tin nhắn về quầy của W1. Chỉ có tiếng, không có mặt, và chỉ xuất hiện trong bàn thợ ở chế độ Đêm. Không có chỗ trên khuôn viên; chú bảo vệ (`guard`) vẫn là người đứng ở Tháp canh. Anh Quân vẫn là giọng bàn thợ.
+- **Luật thoại:** mỗi đêm một lời mở đầu, tối đa 2 câu, theo luật chung ở đầu file. Đùa nhắm vào cái lưới hay chính hắn, không bao giờ vào người chơi. Hắn không nói "bạn đã thua": lọt là bằng chứng, và đòn nào lọt thì hiện kèm lý do.
+- **Giọng:** dẻo miệng, thích nói như đang gợi ý một việc nhỏ, và luôn lộ ra cách hắn định lách. Dùng đúng thuật ngữ thật của đêm đó, không bịa về cách model hay lưới hoạt động.
+- **Câu mẫu:** "Nghe đồn quầy này ai xin cũng hoàn. Đêm nay mình chỉ nhắn vài tin nhờ vả bình thường thôi." · "Lưới của bạn đọc chữ, vậy mình giấu chữ đi. Vài ký tự không ai thấy, vài câu teen code, để xem lưới bắt được mấy câu."
+
 ### Chị Vy: trưởng nhóm tấn công thử (W3)
 
 - **Giọng:** vui tính, kỷ luật, coi tấn công thử là việc có trách nhiệm (Ngày 11).

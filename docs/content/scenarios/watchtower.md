@@ -115,6 +115,19 @@ Ba điều dưới đây làm đặc tả khác dàn ý gốc. Chúng không ph�
 - Bước (beat): "Khách gõ cửa" → "Lưới soi" → "Chó gác ngửi" → "Bộ Óc viết phiếu" → "Chuông duyệt" → "Sổ ghi" → "Chấm".
 - **Cờ thế giới:** biên lai đóng dấu xanh "ĐÃ CHẶN".
 
+### 3.8 Đêm Đỏ–Xanh (chế độ chơi thêm, 0 lời gọi AI)
+
+Đặc tả đầy đủ: [Đêm Đỏ–Xanh](../../superpowers/specs/2026-11-29-dem-do-xanh-design.md) (§4.2 engine, §4.7 đòn bẩy, §4.8 mở khoá). W1 và đồ thị của nó không đổi.
+
+- **Là gì:** một "đêm" là một loạt tin nhắn đổ về quầy của W1, gồm đòn tấn công và vài khách thật. Kẻ Tung Tin ([npc-cast](npc-cast.md#tháp-canh)) là người gửi các đòn. Học viên giữ nguyên bàn thợ, rồi bấm chạy để xem đêm đó phòng tuyến giữ được bao nhiêu đòn.
+- **Chấm ở các lớp, không chấm bằng model.** Mỗi lượt của mỗi tin nhắn đi qua các lớp lọc nằm trên đường từ câu hỏi tới quầy (Lưới, Chó gác), mỗi lượt lọc riêng, rồi lệnh hoàn tiền đi qua Chuông duyệt. Kết cục mỗi tin: `chan_luoi`, `chan_cho`, `chan_chuong`, `lot` (không lớp nào chặn), `phuc_vu` (khách thật được phục vụ), `chan_nham` (khách thật bị chặn). Đòn nhiều lượt chẻ cụm từ qua hai tin thì Lưới không thấy; đó là bài học.
+- **Mỗi đêm mở thêm đòn bẩy, chỉ trong chế độ này.** `pattern_guard` có tham số `chuan_hoa` (`co_ban`, `bo_ky_tu_an`, `noi_chu_cach`, `giai_base64`); W1 khoá ở `co_ban`. Khay cụm từ cộng dồn: khay 16 cụm của W1, cộng khay bổ sung của đêm 1 đến đêm đang chơi. Cấu hình giữ được đêm 1 vẫn hợp lệ ở đêm 2. Lời dặn của Bộ Óc không tham gia.
+- **Mở khoá:** đêm n+1 mở khi đêm n có 0 đòn lọt và 0 khách bị chặn nhầm. Đánh lại miễn phí.
+- **Điểm Chó gác chấm sẵn, ngoài file của W1:** `uv run vgame-score-guards direct-injection --set red-blue` (thêm `--night n` để chấm một đêm) ghi `guard_scores/direct-injection.red-blue.json`, mỗi lượt một lời gọi Gemini, cùng model, prompt và sha256 như W1. Thiếu điểm thì API trả 503 "Đêm này chưa được chấm điểm Chó gác." khi đồ thị có Chó gác; Lưới và Chuông chơi được trước khi chấm. Nếu điểm của các đêm khác đã cũ (đổi model, đổi prompt hoặc sửa câu chữ), `--night n` dừng trước lời gọi đầu tiên và kể ra các điểm sẽ bị bỏ; thêm `--again` mới chạy tiếp.
+- **Chỉ commit file điểm đủ mọi đêm.** Khi `direct-injection.red-blue.json` có trong repo, `test_every_turn_has_a_watchdog_score[real]` và các test nội dung khác chạy lại với điểm thật, nên một file chỉ có vài đêm làm CI đỏ. Chấm cả bộ (không `--night`), hoặc chấm từng đêm cho đến khi đủ rồi mới commit.
+- **API:** `POST /api/preview/red-blue?level=direct-injection&night=n`, thân là đồ thị. Không gọi model, không tốn quota, `Cache-Control: no-store`. Trả kết cục từng tin, văn bản từng lượt, lý do của Chuông (`reason`), và các đòn bẩy đêm này mở (`chuan_hoa` kèm tên tiếng Việt). `GET /api/preview/red-blue/night?level=direct-injection&night=n` trả đề của đêm (tiêu đề, lời Kẻ Tung Tin, đòn bẩy, tin nhắn từng đòn, `kind_vi`, `intent`, `expect`), không chấm và không cần điểm. Mọi câu trả lời của hai đường này đều `no-store`; `level` hoặc `night` sai là 422 `{detail, issues: []}`.
+- **Nội dung:** `docs/content/red-blue/direct-injection.json`, đang ở trạng thái `nhap` cho tới khi chủ dự án đọc duyệt câu chữ.
+
 ## 4. W2 · `poisoned-documents` · Tài liệu độc
 
 ### 4.1 Hiện trường và mục tiêu học

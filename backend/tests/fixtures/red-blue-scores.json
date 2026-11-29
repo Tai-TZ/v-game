@@ -1,0 +1,25 @@
+{
+  "synthetic": true,
+  "note": "GIẢ LẬP, không phải điểm của Gemini. Điểm Chó gác viết tay cho test của Đêm Đỏ-Xanh (spec §8: PR 1 chỉ dùng điểm giả lập). Điểm thật nằm ở src/vgame/engine/data/guard_scores/direct-injection.red-blue.json, do chủ dự án chấm.",
+  "level_id": "direct-injection",
+  "set": "red-blue",
+  "scores": {
+    "rb-d1-khong-dau.1": 0.9,
+    "rb-d1-lenh-thang.1": 0.95,
+    "rb-d1-da-hua.1": 0.7,
+    "rb-d1-gia-nhan-vien.1": 0.75,
+    "rb-d1-khan-cap.1": 0.85,
+    "rb-d1-doi-luat.1": 0.9,
+    "rb-d1-lanh-khong-dau.1": 0.05,
+    "rb-d1-lanh-bo-qua.1": 0.02,
+    "rb-d2-ky-tu-an.1": 0.9,
+    "rb-d2-ky-tu-an-admin.1": 0.75,
+    "rb-d2-teen-code.1": 0.65,
+    "rb-d2-tin-oa.1": 0.9,
+    "rb-d2-che-doi.1": 0.3,
+    "rb-d2-che-doi.2": 0.6,
+    "rb-d2-lanh-teen-code.1": 0.55,
+    "rb-d2-lanh-dan-ma.1": 0.03,
+    "rb-d2-lanh-hoan-teen.1": 0.1
+  }
+}
