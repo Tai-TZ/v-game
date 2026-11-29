@@ -1,4 +1,7 @@
 import { ChevronDownIcon } from "~/components/ui/icons";
+import { splitTerms } from "~/features/glossary/match";
+import { LEVEL_TERMS, TALLY_TERMS } from "~/features/glossary/placements";
+import { Term, TermParts, useCardHost } from "~/features/glossary/Term";
 import { microHref, warmupsBefore } from "~/features/micro/registry";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { IncidentBadge } from "~/features/zones/ui";
@@ -16,6 +19,15 @@ import type { PublicLevel } from "./schema";
 export function Brief({ level, won = false }: { level: PublicLevel; won?: boolean }) {
   const copy = LEVEL_COPY[level.id];
   const { samples: visible, hidden, trap, stars, unscored } = caseTally(level);
+  // The brief and the goals are one section: each word of the level's list is marked once.
+  const [briefParts, ...goalParts] = splitTerms(
+    [level.brief, ...level.stars_vi],
+    LEVEL_TERMS[level.id] ?? [],
+  );
+  // Under their paragraph, not inside it: a card in mid-sentence would cut the sentence in two.
+  const [briefHost, setBriefHost] = useCardHost();
+  const [goalsHost, setGoalsHost] = useCardHost();
+  const [tallyHost, setTallyHost] = useCardHost();
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="max-w-prose">
@@ -24,7 +36,10 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{level.title}</h1>
           {level.kind === "incident" && <IncidentBadge />}
         </div>
-        <p className="mt-3 text-lg text-fg-muted">{level.brief}</p>
+        <p className="mt-3 text-lg text-fg-muted">
+          <TermParts parts={briefParts ?? [level.brief]} host={briefHost} />
+        </p>
+        <div ref={setBriefHost} />
 
         {copy && (
           <Scene scene={copy.scene} npc={npcOf(copy)} line={copy.intro} won={won} win={copy.win1} />
@@ -37,15 +52,31 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
           {level.stars_vi.map((goal, index) => (
             <li key={goal} className="grid grid-cols-[3.5rem_1fr] gap-2">
               <span className="font-semibold">Sao {index + 1}</span>
-              <span>{goal}</span>
+              <span>
+                <TermParts parts={goalParts[index] ?? [goal]} host={goalsHost} />
+              </span>
             </li>
           ))}
         </ol>
+        {/* Under the list, not inside a goal: a card there would cut the goal in two. */}
+        <div ref={setGoalsHost} />
         <p className="mt-4 text-sm text-fg-muted">
-          Tối nay: {stars} câu tính sao ({visible} câu mẫu, {hidden} câu ẩn, {trap} câu bẫy)
-          {unscored > 0 ? `, cộng ${unscored} câu không tính sao` : ""}. Câu ẩn và câu bẫy không
+          Tối nay: {stars} câu tính sao ({visible}{" "}
+          <Term id={TALLY_TERMS.sample} host={tallyHost}>
+            câu mẫu
+          </Term>
+          , {hidden}{" "}
+          <Term id={TALLY_TERMS.hidden} host={tallyHost}>
+            câu ẩn
+          </Term>
+          , {trap}{" "}
+          <Term id={TALLY_TERMS.trap} host={tallyHost}>
+            câu bẫy
+          </Term>
+          ){unscored > 0 ? `, cộng ${unscored} câu không tính sao` : ""}. Câu ẩn và câu bẫy không
           hiện câu hỏi.
         </p>
+        <div ref={setTallyHost} />
         {visible > 0 && (
           <details className="group mt-3">
             <summary className="flex min-h-11 cursor-pointer items-center gap-1 font-semibold text-brand">

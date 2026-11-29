@@ -3,6 +3,9 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { buttonClass } from "~/components/ui/button";
 import { CHIP } from "~/components/ui/chip";
 import { AlertIcon, CheckIcon, CrossIcon } from "~/components/ui/icons";
+import { splitTerms } from "~/features/glossary/match";
+import { WHY_TERMS } from "~/features/glossary/placements";
+import { TermParts, useCardHost } from "~/features/glossary/Term";
 
 import type { Env } from "./bench";
 import { CONFIDENCE_VI, evidenceText, type WhyMenu as Menu } from "./copy";
@@ -299,6 +302,44 @@ function Surprise({ p }: { p: Prediction }) {
 }
 
 /**
+ * One reason of the menu. Its card opens under the row, outside the label: inside it the card's
+ * text would become the radio's name, and a tap on the card would pick the reason.
+ */
+function Reason({
+  parts,
+  checked,
+  disabled,
+  name,
+  onPick,
+}: {
+  parts: Parameters<typeof TermParts>[0]["parts"];
+  checked: boolean;
+  disabled: boolean;
+  name: string;
+  onPick: () => void;
+}) {
+  const [host, setHost] = useCardHost();
+  return (
+    <div>
+      <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm has-disabled:cursor-default">
+        <input
+          type="radio"
+          name={name}
+          checked={checked}
+          disabled={disabled}
+          onChange={onPick}
+          className="size-5 shrink-0 accent-brand"
+        />
+        <span>
+          <TermParts parts={parts} host={host} />
+        </span>
+      </label>
+      <div ref={setHost} />
+    </div>
+  );
+}
+
+/**
  * "Vì sao câu #N sai?" (L1 §11): a choice before the diagnosis; a wrong one costs nothing.
  * The answer is `options[0]`; `turn` rotates the order so it is not always in the same place.
  * The caller passes the seed because the budget menu has no case to turn with: seeded with 0
@@ -327,6 +368,10 @@ export function WhyMenu({
   }, [choice]);
   const size = menu.options.length;
   const order = menu.options.map((_, i) => (i + turn) % size);
+  // No word is marked before the pick: a word is marked once, at its first mention in the options'
+  // own order, and `options[0]` is the answer, so a dotted underline would point at it. After the
+  // pick the answer is shown anyway, and the words are marked on the menu as a whole.
+  const reasons = choice === null ? null : splitTerms(menu.options, WHY_TERMS);
   return (
     <fieldset className="mt-3 max-w-prose rounded-md border border-line p-4">
       <legend className="px-1 font-semibold">
@@ -337,23 +382,17 @@ export function WhyMenu({
       </p>
       <div className="mt-2 space-y-1">
         {order.map((i) => (
-          <label
+          <Reason
             key={i}
-            className="flex min-h-11 cursor-pointer items-center gap-3 text-sm has-disabled:cursor-default"
-          >
-            <input
-              type="radio"
-              name={id}
-              checked={choice === i}
-              disabled={choice !== null}
-              onChange={() => {
-                setChoice(i);
-                onAnswer(i);
-              }}
-              className="size-5 shrink-0 accent-brand"
-            />
-            {menu.options[i]}
-          </label>
+            parts={reasons?.[i] ?? [menu.options[i] ?? ""]}
+            name={id}
+            checked={choice === i}
+            disabled={choice !== null}
+            onPick={() => {
+              setChoice(i);
+              onAnswer(i);
+            }}
+          />
         ))}
       </div>
       {choice === null ? (

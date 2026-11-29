@@ -24,9 +24,11 @@ const catalog = {
 export function renderLesson(page: ReactNode, entry = "/") {
   // A data router: the page frame reads the navigation and revalidation state.
   const router = createMemoryRouter([{ path: "*", element: page }], { initialEntries: [entry] });
-  return render(
+  const rendered = render(
     <ThemeProvider catalog={catalog}>
       <RouterProvider router={router} />
     </ThemeProvider>,
   );
+  // The router too, for a test that navigates from outside the page.
+  return { ...rendered, router };
 }

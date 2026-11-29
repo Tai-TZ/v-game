@@ -1,5 +1,6 @@
 import { useRevalidator } from "react-router";
 
+import { useRecordVisit } from "~/features/progress/useRecordVisit";
 import { loadLevelPage } from "~/features/workbench/api";
 import { LevelPage, LevelPageSkeleton } from "~/features/workbench/WorkbenchPage";
 
@@ -27,5 +28,8 @@ export function HydrateFallback() {
 
 export default function PlayLevel({ loaderData }: Route.ComponentProps) {
   const revalidator = useRevalidator();
+  // The place to come back to (Tiếp tục), once the level is playable.
+  const ready = loaderData.kind === "ready" ? loaderData : null;
+  useRecordVisit(ready?.zoneId ?? null, ready?.env.level.id ?? null);
   return <LevelPage data={loaderData} onRetry={() => void revalidator.revalidate()} />;
 }

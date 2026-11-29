@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 
 import { CheckIcon } from "~/components/ui/icons";
+import { TermText } from "~/features/glossary/Term";
 
 import { CheckRow, GradeBox, MicroFrame, useStartOver, VerdictLine } from "./MicroFrame";
 import {
@@ -101,8 +102,11 @@ export function RrfPage() {
       lesson={RRF}
       lead={
         <>
-          Một sinh viên hỏi: «{RRF.question}» Vòm Sao và Tủ ngăn kéo mỗi bên trả về năm đoạn, chấm
-          theo hai thang khác nhau. Trộn hai danh sách bằng tay, như Phễu sẽ làm.
+          Một sinh viên hỏi: «{RRF.question}»{" "}
+          <TermText
+            text="Vòm Sao và Tủ ngăn kéo mỗi bên trả về năm đoạn, chấm theo hai thang khác nhau. Trộn hai danh sách bằng tay, như Phễu sẽ làm."
+            ids={["vom-sao", "tu-ngan-keo", "phau"]}
+          />
         </>
       }
       how="Thả chip vào phễu, xếp các đoạn từ nặng tới nhẹ, rồi kiểm tra."

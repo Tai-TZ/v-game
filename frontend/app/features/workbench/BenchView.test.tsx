@@ -1,8 +1,15 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { graphFromBench, setAttached, setParam, starterBench, type Bench, type Env } from "./bench";
-import { BenchSection, StateChip, type BenchRunView, type SlotGold } from "./BenchView";
+import {
+  BenchSection,
+  slotTargets,
+  StateChip,
+  type BenchRunView,
+  type SlotGold,
+} from "./BenchView";
 import type { BenchRun, CaseView, StepView } from "./run";
 import type { BlockType, Fact } from "./schema";
 
@@ -808,5 +815,58 @@ describe("the machine drawn outside the bench", () => {
     fireEvent.click(bin);
     expect(document.querySelector("#slot-pk")?.getAttribute("data-slot-open")).toBe("true");
     host.remove();
+  });
+});
+
+describe("the toy names on the bench are glossary words", () => {
+  it("makes the slot's toy a Term and keeps the card out of the heading that names the slot", () => {
+    const start = starterBench(l3);
+    if (!start) throw new Error("L3 starter is not drawable");
+    // The card's links are the router's, so a bench with a card open sits in one.
+    render(
+      <MemoryRouter>
+        <Bench bench={setAttached(start, "bm25_search", true)} />
+      </MemoryRouter>,
+    );
+    const heading = screen.getByRole("heading", { name: "Vòm Sao" });
+    const word = heading.querySelector<HTMLElement>("[data-term]");
+    expect(word?.dataset.term).toBe("vom-sao");
+    if (!word) throw new Error("No Term in the heading.");
+    fireEvent.click(word);
+    const card = document.querySelector('[data-term-card="vom-sao"]');
+    expect(card).not.toBeNull();
+    expect(heading.contains(card)).toBe(false);
+    // The region is still named by the toy alone.
+    expect(document.getElementById("slot-vs")?.getAttribute("aria-labelledby")).toBe(heading.id);
+    expect(heading.textContent).toBe("Vòm Sao");
+  });
+
+  it("gives Bập bênh no card of Phễu: only the slot's own toy has one", () => {
+    const start = starterBench(l3);
+    if (!start) throw new Error("L3 starter is not drawable");
+    let bench = setAttached(setAttached(start, "bm25_search", true), "fusion", true);
+    bench = setParam(l3, bench, "fusion", "method", "alpha");
+    render(<Bench bench={bench} />);
+    const heading = screen.getByRole("heading", { name: "Bập bênh" });
+    expect(heading.querySelector("[data-term]")).toBeNull();
+  });
+});
+
+describe("the focus targets of a slot", () => {
+  it("never land on the toy's glossary word in the slot's head, but on the slot's own control", () => {
+    const start = starterBench(l3);
+    if (!start) throw new Error("L3 starter is not drawable");
+    // The keyword drawer is detached: its first control is the switch that attaches it.
+    render(
+      <MemoryRouter>
+        <Bench bench={start} />
+      </MemoryRouter>,
+    );
+    const slot = document.getElementById("slot-bm");
+    expect(slot?.querySelector("[data-term]")).not.toBeNull();
+    const [first] = slotTargets(l3, "bm25_search");
+    const target = first ? document.querySelector(first) : null;
+    expect(target?.getAttribute("role")).toBe("switch");
+    expect(target?.hasAttribute("data-term")).toBe(false);
   });
 });

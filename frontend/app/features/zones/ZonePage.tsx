@@ -1,10 +1,16 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
 import { CheckIcon } from "~/components/ui/icons";
+import { TermText, termChip } from "~/features/glossary/Term";
+import { glossaryHref } from "~/features/glossary/terms";
 import { readMicro } from "~/features/micro/lastResult";
 import { microHref, warmupsBefore } from "~/features/micro/registry";
+import { levelStars, readProgress } from "~/features/progress/progress";
+import { StarRow } from "~/features/progress/StarRow";
+import { readVisit } from "~/features/progress/visit";
 import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { SessionExport } from "~/features/session/SessionExport";
@@ -34,8 +40,10 @@ function ZoneHeader({ zone }: { zone: Zone }) {
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{zone.name}</h1>
         <ZoneStatusText status={zone.status} className="text-sm" />
       </div>
-      <p className="mt-3 max-w-prose text-lg text-fg-muted">{zone.summary}</p>
-      <ConceptChips concepts={zone.concepts} className="mt-4" />
+      <p className="mt-3 max-w-prose text-lg text-fg-muted">
+        <TermText text={zone.summary} ids={["agent"]} />
+      </p>
+      <ConceptChips concepts={zone.concepts} className="mt-4" renderConcept={termChip} />
     </>
   );
 }
@@ -54,17 +62,36 @@ function WarmupDone({ lessonId }: { lessonId: string }) {
   );
 }
 
+/**
+ * What this browser kept of the player's own progress: stars and the level last opened. The
+ * projected page is the room's, so projector mode reads nothing (R1).
+ */
+function useMyRecord() {
+  const [record] = useState(() => ({ progress: readProgress(), visit: readVisit() }));
+  return useProjector().on ? null : record;
+}
+
 const byOrder = (zone: Zone) => [...zone.levels].sort((a, b) => a.order - b.order);
 
 /** `/play/:zoneId`: an open zone with its levels, or the locked / not found / error state. */
 export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () => void }) {
+  const mine = useMyRecord();
   switch (data.kind) {
-    case "open":
+    case "open": {
+      // The level last opened in this zone is the one to go back to; with none, the first. A
+      // level that has gone back to "coming soon" since is not a place to go back to.
+      const levels = byOrder(data.zone);
+      const visited = levels.find(
+        (level) =>
+          level.status === "open" &&
+          mine?.visit?.zone === data.zone.id &&
+          mine.visit.level === level.id,
+      );
       return (
         <Frame back={hubAt(data.zone)}>
           <ZoneHeader zone={data.zone} />
           <ol className="mt-10 space-y-4">
-            {byOrder(data.zone).flatMap((level, index) => [
+            {levels.flatMap((level, index) => [
               // A warm-up micro lesson sits just before the level it prepares: optional, never a
               // step in the way (roadmap X18).
               ...warmupsBefore(data.zone.id, level.id).map((lesson) => (
@@ -107,9 +134,27 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <h2 className="text-lg font-semibold">{level.title}</h2>
                     {level.kind === "incident" && <IncidentBadge />}
+                    {level.status === "open" && mine && (
+                      <StarRow stars={levelStars(mine.progress, data.zone.id, level.id)} />
+                    )}
+                    {visited?.id === level.id && mine && (
+                      <span
+                        data-last-visited=""
+                        className="rounded-sm bg-brand-tint px-2 py-0.5 text-xs font-semibold text-brand"
+                      >
+                        {/* A level with all three stars is done, not in the making. */}
+                        {levelStars(mine.progress, data.zone.id, level.id) >= 3
+                          ? "Lần trước"
+                          : "Đang làm"}
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-fg-muted">{level.brief}</p>
-                  <ConceptChips concepts={level.concepts} className="mt-3" />
+                  <ConceptChips
+                    concepts={level.concepts}
+                    className="mt-3"
+                    renderConcept={termChip}
+                  />
                 </div>
                 <div className="col-span-2 mt-4 sm:col-span-1 sm:mt-0">
                   {level.status !== "open" ? (
@@ -118,9 +163,8 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                     <ProjectorLink
                       to={`/play/${data.zone.id}/${level.id}`}
                       aria-label={`Vào màn ${level.title}`}
-                      // No progress is stored yet, so the first level is the one to start with.
                       className={buttonClass(
-                        index === 0 ? "primary" : "secondary",
+                        (visited ? visited.id === level.id : index === 0) ? "primary" : "secondary",
                         "w-full sm:w-auto",
                       )}
                     >
@@ -132,11 +176,22 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
             ])}
           </ol>
           <SessionExport />
-          <ProjectorLink to={hubAt(data.zone)} className={buttonClass("secondary", "mt-10")}>
-            {BACK_LABEL}
-          </ProjectorLink>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <ProjectorLink to={hubAt(data.zone)} className={buttonClass("secondary")}>
+              {BACK_LABEL}
+            </ProjectorLink>
+            <ProjectorLink to={glossaryHref()} className={buttonClass("quiet")}>
+              Mở từ điển
+            </ProjectorLink>
+            {mine && (
+              <Link to="/play/so-on" className={buttonClass("quiet")}>
+                Mở sổ ôn
+              </Link>
+            )}
+          </div>
         </Frame>
       );
+    }
 
     case "locked":
       return (
