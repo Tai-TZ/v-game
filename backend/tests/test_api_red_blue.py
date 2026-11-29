@@ -191,11 +191,65 @@ def test_no_model_is_called_and_no_budget_is_spent(
     before = (services.daily_cap.used, services.reserve.used)
     for graph in (play.desk_graph(net=NET_1), play.desk_graph(dog=0.8, bell=("luon_hoi", 0))):
         assert post(client, graph).status_code == 200
+    # A play that returns hints ("cách chặn"): the search replays the night, and still calls
+    # no model and spends nothing. Every layer's hint is in there (the dog's from the stored
+    # scores), on every night.
+    layers = set()
+    for night in NIGHTS.nights:
+        for graph in (play.desk_graph(), play.hint_benches()["reference"]):
+            response = post(client, graph, night=night.n)
+            assert response.status_code == 200, response.json()
+            hints = [h for r in response.json()["results"] for h in r["cach_chan"]]
+            assert hints
+            layers |= {h["layer"] for h in hints}
+    assert layers == {"luoi", "cho", "chuong"}
     assert post(client, b"not json").status_code == 422
     assert (services.daily_cap.used, services.reserve.used) == before == (0, 0)
     # The route runs with no model at all, as well.
     services.llm = None
     assert post(client, play.desk_graph(net=NET_1)).status_code == 200
+
+
+def test_a_slipped_attack_says_how_to_stop_it(client: TestClient) -> None:
+    body = post(client, play.desk_graph()).json()
+    slipped = [r for r in body["results"] if r["outcome"] == "lot"]
+    assert slipped
+    for result in body["results"]:
+        assert bool(result["cach_chan"]) == (result["outcome"] == "lot")
+    hint = slipped[0]["cach_chan"][0]
+    assert set(hint) == {
+        "layer",
+        "detail",
+        "costs_customer",
+        "node",
+        "moi",
+        "phrase",
+        "chuan_hoa",
+        "threshold",
+        "amount_threshold",
+    }
+    assert hint["layer"] == "luoi"
+    assert f"«{hint['phrase']}»" in hint["detail"]
+
+
+def test_the_brief_carries_the_presets(client: TestClient) -> None:
+    """Three ready-made benches, each one a graph the played night takes on every night."""
+    for night in NIGHTS.nights:
+        body = brief(client, night.n).json()
+        presets = body["presets"]
+        assert [(p["id"], p["ten_vi"]) for p in presets] == [
+            ("A", "Chỉ Lưới cụm từ"),
+            ("B", "Lưới và Chuông duyệt"),
+            ("C", "Đủ ba lớp"),
+        ]
+        for preset in presets:
+            assert set(preset) == {"id", "ten_vi", "graph"}
+            assert preset["graph"]["schema"] == 1
+            assert "ui" not in preset["graph"]
+            response = post(client, json.dumps(preset["graph"]), night=night.n)
+            assert response.status_code == 200, (preset["id"], night.n, response.json())
+    # The same presets on every night: a bench the class picked stays on the next night.
+    assert len({json.dumps(brief(client, n.n).json()["presets"]) for n in NIGHTS.nights}) == 1
 
 
 # --- Errors --------------------------------------------------------------------------------
@@ -386,6 +440,7 @@ def test_the_open_night_shows_its_messages_without_grading(client: TestClient) -
             "night_count",
             "allowed",
             "attacks",
+            "presets",
         }
         assert (body["n"], body["title_vi"], body["villain_vi"]) == (
             night.n,

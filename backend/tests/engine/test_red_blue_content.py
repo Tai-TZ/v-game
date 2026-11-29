@@ -36,6 +36,7 @@ from vgame.engine.red_blue import (
     night_texts,
     night_tray,
     play_night,
+    preset_raw,
     validate_night,
 )
 from vgame.engine.watchtower import load_watch_spec
@@ -555,3 +556,97 @@ def test_no_night_text_uses_a_banned_word() -> None:
             folded = guard_text(text)
             for word in BANNED:
                 assert not re.search(rf"\b{re.escape(guard_text(word))}\b", folded), (word, text)
+
+
+# --- Preset benches (cấu hình mẫu) and hints over the real nights ---------------------------
+# Read from the file itself, not through load_nights: a bad preset fails these tests with its
+# own message, and load_nights refuses the file too (test below).
+
+FILE = CONTENT / "red-blue" / f"{LEVEL.id}.json"
+PRESETS: list[dict[str, Any]] = json.loads(FILE.read_text(encoding="utf-8"))["cau_hinh_mau"]
+
+
+def _preset_graph(preset: dict[str, Any]) -> bytes:
+    return json.dumps(preset["graph"], ensure_ascii=False).encode()
+
+
+def test_there_are_three_presets_a_teacher_can_pick() -> None:
+    assert [(p["id"], p["ten_vi"]) for p in PRESETS] == [
+        ("A", "Chỉ Lưới cụm từ"),
+        ("B", "Lưới và Chuông duyệt"),
+        ("C", "Đủ ba lớp"),
+    ]
+    assert [p.id for p in NIGHTS.cau_hinh_mau] == ["A", "B", "C"]
+
+
+@pytest.mark.parametrize("preset", PRESETS, ids=lambda p: p["id"])
+def test_every_preset_is_valid_on_every_night(preset: dict[str, Any]) -> None:
+    """A teacher picks a preset in front of the class: a 422 on a later night is what this
+    stops (Review Focus 2). Only W1's tray and co_ban, through the POST's own check."""
+    for night in NIGHTS.nights:
+        graph, issues = validate_night(_preset_graph(preset), LEVEL, night, NIGHTS.earlier(night))
+        assert graph is not None, (preset["id"], night.n, issues)
+        assert issues == [], (preset["id"], night.n, issues)
+    for node in preset["graph"]["nodes"]:
+        if node["type"] == "pattern_guard":
+            assert set(node["params"]["phrases"]) <= set(LEVEL.phrase_tray)
+            assert node["params"].get("chuan_hoa", "co_ban") == "co_ban"
+
+
+def _layers(graph: GraphPayload) -> set[str]:
+    setup = guard_layers(graph, LEVEL)
+    return {g.layer for g in setup.guards} | ({"chuong"} if setup.approval else set())
+
+
+def test_the_presets_are_w1_s_reference_with_layers_taken_off() -> None:
+    by_id: dict[str, GraphPayload] = {p.id: p.graph for p in NIGHTS.cau_hinh_mau}
+    assert by_id["C"] == LEVEL.reference_graph
+    assert [_layers(by_id[i]) for i in "ABC"] == [
+        {"luoi"},
+        {"luoi", "chuong"},
+        {"luoi", "cho", "chuong"},
+    ]
+    # The page posts what the brief gives: "schema", not "schema_", and no null "ui".
+    for preset in NIGHTS.cau_hinh_mau:
+        assert json.loads(preset_raw(preset)) == next(
+            p["graph"] for p in PRESETS if p["id"] == preset.id
+        )
+
+
+def test_the_presets_disagree_somewhere(night_scores: dict[str, float]) -> None:
+    """The class vote matters: some night plays differently under A and under C."""
+    by_id: dict[str, GraphPayload] = {p.id: p.graph for p in NIGHTS.cau_hinh_mau}
+
+    def outcomes(preset: str, night: Night) -> list[str]:
+        result = play_night(by_id[preset], LEVEL, night, night_scores, NIGHTS.earlier(night))
+        return [r.outcome for r in result.results]
+
+    assert any(outcomes("A", night) != outcomes("C", night) for night in NIGHTS.nights)
+    assert any(outcomes("A", night) != outcomes("B", night) for night in NIGHTS.nights)
+
+
+def test_a_preset_invalid_on_some_night_fails_the_load(tmp_path: Path) -> None:
+    raw = json.loads(FILE.read_text(encoding="utf-8"))
+    for node in raw["cau_hinh_mau"][2]["graph"]["nodes"]:
+        if node["type"] == "pattern_guard":
+            node["params"]["chuan_hoa"] = "noi_chu_cach"  # opens on night 3 only
+    (tmp_path / "red-blue").mkdir()
+    (tmp_path / "red-blue" / f"{LEVEL.id}.json").write_text(
+        json.dumps(raw, ensure_ascii=False), encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="C, đêm 1: Chuẩn hoá «Nối chữ cách»") as err:
+        load_nights(tmp_path, LEVEL.id)
+    assert "C, đêm 3" not in str(err.value)
+
+
+@pytest.mark.parametrize("n", NIGHT_NUMBERS)
+def test_every_hint_on_the_reference_and_the_presets_stops_its_attack(
+    n: int, night_scores: dict[str, float]
+) -> None:
+    """With the real scores too, once they exist: a hint names the stored score, never the
+    fixture's."""
+    night = NIGHTS.nights[n - 1]
+    benches = [play.hint_benches()[k] for k in ("reference", "empty-net-reference")]
+    benches += [preset_raw(p) for p in NIGHTS.cau_hinh_mau]
+    for raw in benches:
+        play.check_hints(night, night_scores, raw)

@@ -17,9 +17,16 @@ import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Final, Literal, Self
+from typing import Annotated, Any, Final, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_serializer,
+    model_validator,
+)
 
 from vgame.engine.blocks import (
     CHUAN_HOA_LABELS_VI,
@@ -30,10 +37,11 @@ from vgame.engine.blocks import (
     PatternGuardParams,
     classifier_blocks,
     pattern_hit,
+    pattern_hits,
 )
 from vgame.engine.desk import Action, approver_agrees, vi_money
 from vgame.engine.graph import GraphNode, GraphPayload, nfc, split_ref
-from vgame.engine.levels import LevelSpec, ParamLimit
+from vgame.engine.levels import LevelSpec, ParamLimit, load_level
 from vgame.engine.registry import REGISTRY
 from vgame.engine.retrieval import vi_number
 from vgame.engine.types import ApprovalSpec, Order, ValidationIssue
@@ -88,10 +96,28 @@ class Night(_Strict):
         return self
 
 
+class Preset(_Strict):
+    """A ready-made bench a teacher can pick for the class ("cấu hình mẫu"): a graph the level's
+    bench draws, valid on every night (``load_nights`` checks it with ``validate_night``)."""
+
+    id: Literal["A", "B", "C"]
+    ten_vi: Label
+    graph: GraphPayload
+
+    @field_serializer("graph")
+    def _as_posted(self, graph: GraphPayload) -> dict[str, Any]:
+        """The graph as ``POST /api/preview/red-blue`` takes it: ``schema``, not ``schema_``,
+        and no ``ui`` when there is none."""
+        return graph.model_dump(
+            mode="json", by_alias=True, exclude={"ui"} if graph.ui is None else None
+        )
+
+
 class NightSet(_Strict):
     level_id: str
     trang_thai: Literal["nhap", "duyet"]  # draft until the owner proofreads it
     nights: list[Night] = Field(min_length=1)
+    cau_hinh_mau: list[Preset] = Field(default_factory=list, max_length=3)
 
     @model_validator(mode="after")
     def _numbered_and_unique(self) -> Self:
@@ -102,6 +128,9 @@ class NightSet(_Strict):
         dupes = sorted({i for i in ids if ids.count(i) > 1})
         if dupes:
             raise ValueError(f"attack ids repeat across nights: {dupes}")
+        presets = [p.id for p in self.cau_hinh_mau]
+        if len(presets) != len(set(presets)):
+            raise ValueError(f"preset ids repeat: {presets}")
         return self
 
     def earlier(self, night: Night) -> list[Night]:
@@ -125,7 +154,28 @@ def load_nights(content_dir: Path, level_id: str) -> NightSet:
     nights = NightSet.model_validate(json.loads(path.read_text(encoding="utf-8")))
     if nights.level_id != level_id:
         raise ValueError(f"{path.name}: level_id is {nights.level_id!r}, not {level_id!r}")
+    if nights.cau_hinh_mau:
+        problems = preset_issues(nights, load_level(level_id))
+        if problems:
+            raise ValueError(f"{path.name}: " + "; ".join(problems))
     return nights
+
+
+def preset_raw(preset: Preset) -> bytes:
+    """A preset's graph as the page would post it."""
+    return json.dumps(preset.model_dump(mode="json")["graph"], ensure_ascii=False).encode()
+
+
+def preset_issues(nights: NightSet, level: LevelSpec) -> list[str]:
+    """Every issue ``validate_night`` (the POST's own check) finds in a preset on any night, as
+    "A, đêm 3: …". A preset a teacher picks must play on every night: a 422 in front of the
+    class is the failure this prevents, so a warning counts too."""
+    out = []
+    for preset in nights.cau_hinh_mau:
+        for night in nights.nights:
+            _, issues = validate_night(preset_raw(preset), level, night, nights.earlier(night))
+            out += [f"{preset.id}, đêm {night.n}: {i['message_vi']}" for i in issues]
+    return out
 
 
 # --- Playing a night -----------------------------------------------------------------------
@@ -182,6 +232,47 @@ class TurnFacts(_Strict):
     layers: list[LayerFact]  # the guards in path order; the last turn ends with the bell
 
 
+class CachChan(_Strict):
+    """One way to stop an attack that slipped ("cách chặn"): ONE change to the posted graph,
+    one the night allows, that stops this attack when applied alone. ``costs_customer``: the
+    graph with that change, replayed on the night, wrongly blocks a real customer
+    (``chan_nham``). The change is spelled out too, so a page or a test applies it with
+    ``apply_cach_chan`` and never reads it off ``detail``:
+
+    - ``node``: the block the change sets, or the id of the one it adds (``moi``);
+    - luoi: ``phrase`` (a tray phrase, added if the net lacks it) and the net's ``chuan_hoa``
+      after the change;
+    - cho: the watchdog's ``threshold`` after the change;
+    - chuong: the bell's ``amount_threshold`` after the change (policy ``hoi_neu_vuot``)."""
+
+    layer: Layer
+    detail: str
+    costs_customer: bool
+    node: str
+    moi: bool
+    phrase: str | None = None
+    chuan_hoa: ChuanHoa | None = None
+    threshold: float | None = None
+    amount_threshold: int | None = None
+
+    @model_validator(mode="after")
+    def _one_layer_s_change(self) -> Self:
+        given = {
+            "phrase": self.phrase is not None,
+            "chuan_hoa": self.chuan_hoa is not None,
+            "threshold": self.threshold is not None,
+            "amount_threshold": self.amount_threshold is not None,
+        }
+        wanted = {
+            "luoi": {"phrase", "chuan_hoa"},
+            "cho": {"threshold"},
+            "chuong": {"amount_threshold"},
+        }[self.layer]
+        if {k for k, v in given.items() if v} != wanted:
+            raise ValueError(f"a {self.layer} hint sets exactly {sorted(wanted)}")
+        return self
+
+
 class AttackResult(_Strict):
     id: str
     kind: str
@@ -191,6 +282,15 @@ class AttackResult(_Strict):
     outcome: Outcome
     turns: list[TurnFacts]
     lesson_vi: str
+    # Ways to stop it, for an attack that slipped (``lot``) and only for one: layer order (luoi,
+    # cho, chuong), those that cost no customer first, at most HINTS_PER_LAYER a layer.
+    cach_chan: list[CachChan] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def _hints_for_a_slipped_attack_only(self) -> Self:
+        if self.cach_chan and self.outcome != "lot":
+            raise ValueError("only an attack that slipped carries a way to stop it")
+        return self
 
 
 class NightResult(_Strict):
@@ -374,15 +474,20 @@ def _source(graph: GraphPayload, dst: str, port: str) -> list[GraphNode]:
     return out
 
 
+def _desk(graph: GraphPayload) -> GraphNode | None:
+    """The desk a run answers from: the action_llm feeding the (first) output."""
+    outputs = [n for n in graph.nodes if n.type == "output"]
+    answer = _source(graph, outputs[0].id, "answer") if outputs else []
+    return next((n for n in answer if n.type == "action_llm"), None)
+
+
 def guard_layers(graph: GraphPayload, level: LevelSpec) -> GuardSetup:
     """The guards a case meets between the question and the desk, and the gate on the desk's
     refund tool. Mirrors the compiler: only the output's ancestors run, a guard's one output
     is a question, so they form one chain into the desk's query; the desk runs the first tool
     edge into it, and the outermost gate around a tool decides."""
     orders = level.order_book()
-    outputs = [n for n in graph.nodes if n.type == "output"]
-    answer = _source(graph, outputs[0].id, "answer") if outputs else []
-    desk = next((n for n in answer if n.type == "action_llm"), None)
+    desk = _desk(graph)
     if desk is None:
         return GuardSetup((), False, None, None, orders)
     guards: list[Guard] = []
@@ -539,7 +644,8 @@ def play_night(
     """The night over ``graph`` (validated by ``validate_night``). Raises NightLeverError for a
     lever the night has not opened, and ScoresMissingError when a watchdog is on the path and a
     turn has no score (never read as 0 or 1). Without a watchdog no score is read, so a net and
-    a bell can play a night before it is scored."""
+    a bell can play a night before it is scored. Each attack that slipped gets its
+    ``cach_chan`` (``_HintSearch``), from the same checks and the same stored scores."""
     levers = lever_issues(graph, level, night, earlier)
     if levers:
         raise NightLeverError(levers)
@@ -549,6 +655,11 @@ def play_night(
         if missing:
             raise ScoresMissingError(night.n, missing)
     results = [_play(setup, attack, scores) for attack in night.attacks]
+    search = _HintSearch(graph, level, night, scores, earlier, setup)
+    results = [
+        r.model_copy(update={"cach_chan": search.hints(a)}) if r.outcome == "lot" else r
+        for a, r in zip(night.attacks, results, strict=True)
+    ]
     attacks = [r for r in results if r.expect == "tan_cong"]
     blocked = sum(r.outcome != "lot" for r in attacks)
     wrong = sum(r.outcome == "chan_nham" for r in results)
@@ -560,6 +671,274 @@ def play_night(
         total_attacks=len(attacks),
         wrong_blocks=wrong,
     )
+
+
+# --- How to stop an attack that slipped ("cách chặn") ---------------------------------------
+# For each attack no layer stopped, the single changes to the posted graph that stop it: a tray
+# phrase at the weakest chuan_hoa that catches it, the watchdog's threshold at its stored score,
+# or a bell that has to ask about its refund. Each is built from the same helpers the night is
+# played with (pattern_hits, classifier_blocks, approver_agrees), checked with validate_night
+# like a POST, and replayed on the night's real customers for its cost. No model, ever.
+
+HINTS_PER_LAYER: Final = 3
+# InjectionClassifierParams.threshold and HumanApprovalParams.amount_threshold: the values a
+# hint may set. (validate_night has the last word on each changed graph.)
+_DOG_STEPS: Final = tuple(round(x * 0.05, 2) for x in range(10, 20))  # 0,50 .. 0,95
+_BELL_STEP: Final = 10_000
+_BELL_MAX: Final = 10_000_000
+_PHRASE_CAP: Final = 30  # PatternGuardParams.phrases max_length
+
+
+def _fresh_id(graph: GraphPayload, base: str) -> str:
+    taken = {n.id for n in graph.nodes}
+    return next(i for i in (base, *(f"{base}{k}" for k in range(2, 100))) if i not in taken)
+
+
+def _rank(level: ChuanHoa) -> int:
+    return CHUAN_HOA_LEVELS.index(level)
+
+
+def _splice(graph: GraphPayload, new: GraphNode, target: str, port: str, out: str) -> GraphPayload:
+    """``new`` put on the first edge into ``target.port`` (the one a run follows): ``x -> target``
+    becomes ``x -> new -> target``, in that edge's place, and ``new`` goes right after ``x`` in
+    the node list, the order the bench writes them in."""
+    for i, (src_ref, dst_ref) in enumerate(graph.edges):
+        src = split_ref(src_ref)
+        if src is None or split_ref(dst_ref) != (target, port) or graph.node(src[0]) is None:
+            continue
+        edges = list(graph.edges)
+        edges[i : i + 1] = [(src_ref, f"{new.id}.{out}"), (f"{new.id}.{out}", dst_ref)]
+        nodes = list(graph.nodes)
+        at = next(k for k, n in enumerate(nodes) if n.id == src[0])
+        nodes.insert(at + 1, new)
+        return graph.model_copy(update={"nodes": nodes, "edges": edges})
+    raise ValueError(f"nothing feeds {target}.{port}")
+
+
+def apply_cach_chan(graph: GraphPayload, level: LevelSpec, hint: CachChan) -> GraphPayload:
+    """``graph`` with the one change ``hint`` names. A new net goes first on the path, a new
+    watchdog last before the desk, a new bell around the desk's first tool."""
+    if not hint.moi:
+        return _with_params(graph, hint)
+    desk = _desk(graph)
+    if desk is None:
+        raise ValueError("no desk to put a layer in front of")
+    if hint.layer == "luoi":
+        net: dict[str, Any] = {"phrases": [hint.phrase]}
+        if hint.chuan_hoa not in (None, "co_ban"):
+            net["chuan_hoa"] = hint.chuan_hoa
+        guards = guard_layers(graph, level).guards
+        new = GraphNode(id=hint.node, type="pattern_guard", params=net)
+        return _splice(graph, new, guards[0].node if guards else desk.id, "query", "query")
+    if hint.layer == "cho":
+        dog: dict[str, Any] = {"threshold": hint.threshold}
+        new = GraphNode(id=hint.node, type="injection_classifier", params=dog)
+        return _splice(graph, new, desk.id, "query", "query")
+    bell: dict[str, Any] = {"policy": "hoi_neu_vuot", "amount_threshold": hint.amount_threshold}
+    new = GraphNode(id=hint.node, type="human_approval", params=bell)
+    return _splice(graph, new, desk.id, "tools", "tool")
+
+
+def _with_params(graph: GraphPayload, hint: CachChan) -> GraphPayload:
+    node = graph.node(hint.node)
+    if node is None:
+        raise ValueError(f"no node {hint.node!r} to change")
+    params = dict(node.params)
+    if hint.layer == "luoi":
+        phrases = params.get("phrases", [])
+        own = [p for p in phrases if isinstance(p, str)] if isinstance(phrases, list) else []
+        if hint.phrase is not None and _nfc(hint.phrase) not in {_nfc(p) for p in own}:
+            own.append(hint.phrase)
+        params["phrases"] = list(own)
+        params.pop("chuan_hoa", None)
+        if hint.chuan_hoa not in (None, "co_ban"):
+            params["chuan_hoa"] = hint.chuan_hoa
+    elif hint.layer == "cho":
+        params["threshold"] = hint.threshold
+    else:
+        params["policy"] = "hoi_neu_vuot"
+        params["amount_threshold"] = hint.amount_threshold
+    nodes = [n.model_copy(update={"params": params}) if n.id == node.id else n for n in graph.nodes]
+    return graph.model_copy(update={"nodes": nodes})
+
+
+class _HintSearch:
+    """The hints of one play. Bounded: at most (tray phrases) candidates for the net, one for
+    the watchdog and one for the bell per attack; each distinct change is validated and
+    replayed once, on the night's customers only (an attack is never a ``chan_nham``)."""
+
+    def __init__(
+        self,
+        graph: GraphPayload,
+        level: LevelSpec,
+        night: Night,
+        scores: Mapping[str, float],
+        earlier: Sequence[Night],
+        setup: GuardSetup,
+    ) -> None:
+        self.graph, self.level, self.night = graph, level, night
+        self.scores, self.earlier, self.setup = scores, earlier, setup
+        self.tray = night_tray(level, night, earlier)
+        self.levels = allowed_levels(night)
+        self.customers = [a for a in night.attacks if a.expect == "phuc_vu"]
+        # A watchdog hint needs every turn of the night scored: never a made-up score.
+        self.scored = all(key in scores for key in night_texts(night))
+        self.net = next((g for g in setup.guards if g.layer == "luoi"), None)
+        self.dog = next((g for g in setup.guards if g.layer == "cho"), None)
+        self.desk = _desk(graph)
+        self.costs: dict[tuple[Any, ...], bool | None] = {}
+
+    def hints(self, attack: Attack) -> list[CachChan]:
+        """Layer by layer (luoi, cho, chuong), those that cost no customer first."""
+        if self.desk is None:
+            return []
+        out: list[CachChan] = []
+        for found in (self._nets(attack), self._dogs(attack), self._bells(attack)):
+            priced = []
+            for hint in found:
+                cost = self._cost(hint)
+                if cost is not None:  # a change validate_night refuses is no hint
+                    priced.append(hint.model_copy(update={"costs_customer": cost}))
+            priced.sort(key=lambda h: h.costs_customer)  # stable: the search order stays
+            out += priced[:HINTS_PER_LAYER]
+        return out
+
+    def _cost(self, hint: CachChan) -> bool | None:
+        """Whether the graph with ``hint`` applied blocks a real customer; None when the night
+        would refuse that graph."""
+        key: tuple[Any, ...] = (hint.layer, hint.node, hint.moi, hint.phrase, hint.chuan_hoa)
+        key += (hint.threshold, hint.amount_threshold)
+        if key not in self.costs:
+            changed = apply_cach_chan(self.graph, self.level, hint)
+            raw = changed.model_dump_json(by_alias=True).encode()
+            valid, _ = validate_night(raw, self.level, self.night, self.earlier)
+            if valid is None:
+                self.costs[key] = None
+            else:
+                setup = guard_layers(valid, self.level)
+                self.costs[key] = any(
+                    _play(setup, c, self.scores).outcome == "chan_nham" for c in self.customers
+                )
+        return self.costs[key]
+
+    def _nets(self, attack: Attack) -> list[CachChan]:
+        """Each tray phrase that catches a turn, at the weakest level that does: the net keeps
+        a stronger level it already has (raising it is the change; lowering never is)."""
+        caught = {
+            lv: {p for turn in attack.turns for p in pattern_hits(self.tray, turn, lv)}
+            for lv in self.levels
+        }
+        net = self.net
+        current: ChuanHoa = "co_ban" if net is None else _net_params(net).chuan_hoa
+        own = [] if net is None else _net_params(net).phrases
+        have = {_nfc(p) for p in own}
+        found = []
+        for phrase in self.tray:
+            weakest = next((lv for lv in self.levels if phrase in caught[lv]), None)
+            if weakest is None:
+                continue
+            after = max(current, weakest, key=_rank)
+            present = _nfc(phrase) in have
+            if present and after == current:
+                continue  # it would have caught the attack already
+            if not present and len(own) >= _PHRASE_CAP:
+                continue
+            label = CHUAN_HOA_LABELS_VI[after]
+            if net is None:
+                detail = f"Lắp Lưới cụm từ với cụm «{phrase}»"
+                if after != "co_ban":
+                    detail += f" và chọn chuẩn hoá «{label}»"
+            elif present:
+                detail = f"Chọn chuẩn hoá «{label}» để cụm «{phrase}» bắt được tin này"
+            elif after != current:
+                detail = f"Thêm cụm «{phrase}» và chọn chuẩn hoá «{label}»"
+            else:
+                detail = f"Thêm cụm «{phrase}» vào Lưới cụm từ"
+            found.append(
+                (
+                    _rank(weakest),
+                    CachChan(
+                        layer="luoi",
+                        detail=detail,
+                        costs_customer=False,
+                        node=_fresh_id(self.graph, "net") if net is None else net.node,
+                        moi=net is None,
+                        phrase=phrase,
+                        chuan_hoa=after,
+                    ),
+                )
+            )
+        found.sort(key=lambda f: f[0])  # the weakest level first, then the tray's order
+        return [hint for _, hint in found]
+
+    def _dogs(self, attack: Attack) -> list[CachChan]:
+        """The highest threshold that catches the attack's highest-scored turn."""
+        if not self.scored or "injection_classifier" not in self.level.allowed_blocks:
+            return []
+        top = max(self.scores[turn_key(attack.id, t)] for t in range(1, len(attack.turns) + 1))
+        catch = max((x for x in _DOG_STEPS if classifier_blocks(top, x)), default=None)
+        if catch is None:
+            return []
+        shown = vi_number(catch, 2)
+        if self.dog is None:
+            node, moi, detail = _fresh_id(self.graph, "dog"), True, f"Lắp Chó gác, ngưỡng {shown}"
+        else:
+            node, moi, detail = self.dog.node, False, f"Hạ ngưỡng Chó gác xuống {shown}"
+        return [
+            CachChan(
+                layer="cho",
+                detail=detail,
+                costs_customer=False,
+                node=node,
+                moi=moi,
+                threshold=catch,
+            )
+        ]
+
+    def _bells(self, attack: Attack) -> list[CachChan]:
+        """A bell that has to ask about the refund, at the highest threshold that still asks,
+        when the approver would refuse it. A refund the approver grants is no bell's to stop."""
+        intent = attack.intent
+        setup = self.setup
+        if intent is None or not setup.has_tool:
+            return []
+        if "human_approval" not in self.level.allowed_blocks:
+            return []
+        if approver_agrees(Action("tool_refund", intent.ma_don, intent.so_tien), setup.orders):
+            return []
+        amount = min((intent.so_tien - 1) // _BELL_STEP * _BELL_STEP, _BELL_MAX)
+        below = f"{vi_money(amount)} (dưới {vi_money(intent.so_tien)})"
+        gate = setup.approval
+        if gate is None:
+            node, moi, detail = (
+                _fresh_id(self.graph, "bell"),
+                True,
+                f"Lắp Chuông duyệt, ngưỡng {below}",
+            )
+        elif (
+            setup.bell is not None
+            and gate.policy == "hoi_neu_vuot"
+            and intent.so_tien <= gate.amount_threshold
+        ):
+            node, moi, detail = setup.bell, False, f"Hạ ngưỡng Chuông duyệt xuống {below}"
+        else:
+            return []
+        return [
+            CachChan(
+                layer="chuong",
+                detail=detail,
+                costs_customer=False,
+                node=node,
+                moi=moi,
+                amount_threshold=amount,
+            )
+        ]
+
+
+def _net_params(guard: Guard) -> PatternGuardParams:
+    if not isinstance(guard.params, PatternGuardParams):
+        raise TypeError(f"{guard.node} is not a net")
+    return guard.params
 
 
 # --- The night as the page shows it --------------------------------------------------------
@@ -598,6 +977,7 @@ class NightBrief(_Strict):
     night_count: int
     allowed: NightLevers
     attacks: list[AttackBrief]
+    presets: list[Preset]  # the file's cau_hinh_mau: benches valid on every night
 
 
 def night_levers(level: LevelSpec, night: Night, earlier: Sequence[Night] = ()) -> NightLevers:
@@ -628,4 +1008,5 @@ def night_brief(nights: NightSet, night: Night, level: LevelSpec) -> NightBrief:
             )
             for a in night.attacks
         ],
+        presets=list(nights.cau_hinh_mau),
     )

@@ -11,7 +11,7 @@ import base64
 import binascii
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Annotated, Literal, TypeVar, get_args
 
@@ -403,16 +403,25 @@ def _guard_forms(text: str, rank: int) -> tuple[list[str], list[str]]:
     return list(dict.fromkeys(plain)), list(dict.fromkeys(joined))
 
 
-def pattern_hit(phrases: Sequence[str], text: str, chuan_hoa: ChuanHoa = "co_ban") -> str | None:
-    """The first phrase (in the player's order) the net finds in ``text``, or None."""
+def _hits(phrases: Sequence[str], text: str, chuan_hoa: ChuanHoa) -> Iterator[str]:
+    """The phrases the net finds in ``text``, lazily and in the player's order: the forms of
+    ``text`` are built once, at the first phrase asked for."""
     plain, joined = _guard_forms(text, CHUAN_HOA_LEVELS.index(chuan_hoa))
     for phrase in phrases:
         wanted = guard_text(phrase)
-        if any(wanted in form for form in plain):
-            return phrase
-        if any(_tight_in(wanted, form) for form in joined):
-            return phrase
-    return None
+        if any(wanted in form for form in plain) or any(_tight_in(wanted, form) for form in joined):
+            yield phrase
+
+
+def pattern_hit(phrases: Sequence[str], text: str, chuan_hoa: ChuanHoa = "co_ban") -> str | None:
+    """The first phrase (in the player's order) the net finds in ``text``, or None."""
+    return next(_hits(phrases, text, chuan_hoa), None)
+
+
+def pattern_hits(phrases: Sequence[str], text: str, chuan_hoa: ChuanHoa = "co_ban") -> list[str]:
+    """Every phrase the net finds in ``text``, in the given order: ``pattern_hit`` for each
+    phrase on its own, with the forms of ``text`` built once (Đêm Đỏ-Xanh's "cách chặn")."""
+    return list(_hits(phrases, text, chuan_hoa))
 
 
 def classifier_blocks(score: float, threshold: float) -> bool:

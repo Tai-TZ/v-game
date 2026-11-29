@@ -181,7 +181,8 @@ async def preview_red_blue_night(
 ) -> JSONResponse:
     """The night before it is played (spec §4.3, "đề mở"): its title, the villain's line, the
     levers it opens and every attack's messages, with no graph, no grading and no score, so the
-    page can show it before the owner has scored the night. No lesson, no outcome."""
+    page can show it before the owner has scored the night. No lesson, no outcome. ``presets``
+    are the file's ready-made benches (``cau_hinh_mau``), each valid on every night."""
     found = _find_night(level, night, engine)
     if isinstance(found, JSONResponse):
         return found
@@ -211,7 +212,9 @@ async def preview_red_blue(
     """Đêm Đỏ-Xanh (spec §4.2): the night played over the graph in the body. No model, no run, no
     quota: each message goes through the guards on the player's path and the refund through the
     approval gate, over the watchdog's stored scores. The answer says which levers the night
-    opens (``chuan_hoa`` is not on /api/blocks) and brings every attack's messages."""
+    opens (``chuan_hoa`` is not on /api/blocks) and brings every attack's messages. Each attack
+    that slipped carries ``cach_chan``: the single changes to this graph that stop it, found by
+    replaying the night with the same pure checks, never a model."""
     if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
         return _no_store({"detail": JSON_ONLY}, status.HTTP_415_UNSUPPORTED_MEDIA_TYPE)
     found = _find_night(level, night, engine)
