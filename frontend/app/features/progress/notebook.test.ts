@@ -88,6 +88,7 @@ describe("buildNotebook", () => {
         warmups: [{ title: "Ba loại dữ liệu", score: 8, total: 9 }],
         // Right picks only, each once, in the order met.
         principles: [PRINCIPLE_VI.nguon, PRINCIPLE_VI.dan_do],
+        termIds: ["bia", "rag", "trich-dan"],
       },
     ]);
   });
@@ -117,15 +118,29 @@ describe("buildNotebook", () => {
     expect(build()).toEqual([]);
   });
 
-  it("fills a level's terms from the hook the glossary will pass", () => {
+  it("fills a level's term ids from the `termsFor` it is given, and from nowhere else", () => {
     recordStars("library", "chunk-tuning", 1);
     const withTerms = buildNotebook(zones, {
       ...readNotebookInput(),
       termsFor: (zone, level) =>
-        level === "chunk-tuning" ? [`${zone}:chunk`, "overlap"] : undefined,
+        level === "chunk-tuning" ? [`${zone}:chunk`, "bang-keo"] : undefined,
     });
-    expect(withTerms[0]?.levels[0]?.terms).toEqual(["library:chunk", "overlap"]);
-    expect(build()[0]?.levels[0]).not.toHaveProperty("terms");
+    expect(withTerms[0]?.levels[0]?.termIds).toEqual(["library:chunk", "bang-keo"]);
+    // No hook, no terms: the builder reads no glossary of its own.
+    const { progress, visit } = readNotebookInput();
+    expect(buildNotebook(zones, { progress, visit })[0]?.levels[0]).not.toHaveProperty("termIds");
+  });
+
+  it("reads each level's key terms from the glossary: the ones that say what it teaches", () => {
+    recordStars("library", "grounded-citation", 1);
+    recordStars("library", "chunk-tuning", 1);
+    recordStars("watchtower", "direct-injection", 1);
+    const termIds = (zone: number, level: number) => build()[zone]?.levels[level]?.termIds;
+    expect(termIds(0, 0)).toEqual(["bia", "rag", "trich-dan"]);
+    expect(termIds(0, 1)).toEqual(["chunk", "bang-keo", "top-k", "thung-context", "hieu-luc"]);
+    expect(termIds(1, 0)).toEqual(["lang-kinh", "guardrail", "prompt-injection", "chuong-duyet"]);
+    // A level id is a slug off the server: `constructor` is a slug and not a level of the glossary.
+    expect(readNotebookInput().termsFor?.("library", "constructor")).toBeUndefined();
   });
 
   it("reads corrupted storage as nothing rather than failing", () => {
@@ -171,8 +186,9 @@ describe("summaryText", () => {
     recordVisit("watchtower", "direct-injection", day(11, 28));
     const notebook = buildNotebook(zones, {
       ...readNotebookInput(),
+      // An id the glossary does not have is left out of the line, not printed as an id.
       termsFor: (_zone, level) =>
-        level === "grounded-citation" ? ["trích dẫn", "nguồn"] : undefined,
+        level === "grounded-citation" ? ["trich-dan", "khong-co", "rag"] : undefined,
     });
     expect(summaryText(notebook, day(11, 29))).toBe(
       [
@@ -182,7 +198,7 @@ describe("summaryText", () => {
         `- Thôi bịa điều luật: 2/3 sao, lần cuối ${formatDay(day(11, 27))}`,
         "  Khởi động Ba loại dữ liệu: 8/9",
         `  Nguyên lý đã gặp: ${PRINCIPLE_VI.nguon}; ${PRINCIPLE_VI.dan_do}`,
-        "  Từ khóa: trích dẫn, nguồn",
+        "  Từ khóa: Trích dẫn nguồn (Máy đóng tem), Truy xuất (RAG)",
         "",
         "Tháp canh",
         `- Cổng thành: 0/3 sao, lần cuối ${formatDay(day(11, 28))}`,

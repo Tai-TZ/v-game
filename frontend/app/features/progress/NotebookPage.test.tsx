@@ -77,8 +77,13 @@ describe("NotebookPage", () => {
     expect(level.querySelector("[data-notebook-principles]")?.textContent).toContain(
       PRINCIPLE_VI.nguon,
     );
-    // No glossary yet: no terms line.
-    expect(level.querySelector("[data-notebook-terms]")).toBeNull();
+    // The level's key terms, each a link to its card in the glossary.
+    const terms = [...level.querySelectorAll<HTMLAnchorElement>("[data-notebook-terms] a")];
+    expect(terms.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Bịa thông tin (hallucination)", "/play/tu-dien#bia"],
+      ["Truy xuất (RAG)", "/play/tu-dien#rag"],
+      ["Trích dẫn nguồn (Máy đóng tem)", "/play/tu-dien#trich-dan"],
+    ]);
     expect(
       screen.getByRole("link", { name: "Vào màn Thôi bịa điều luật" }).getAttribute("href"),
     ).toBe("/play/library/grounded-citation");

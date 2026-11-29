@@ -1,3 +1,5 @@
+import { LEVEL_KEY_TERMS } from "~/features/glossary/placements";
+import { termById } from "~/features/glossary/terms";
 import { readMicro } from "~/features/micro/lastResult";
 import { warmupsBefore } from "~/features/micro/registry";
 import { PRINCIPLE_VI } from "~/features/workbench/copy";
@@ -23,11 +25,8 @@ export interface NotebookLevel {
   warmups: { title: string; score: number; total: number }[];
   /** Names of the principles the player matched to a hint, each once, in the order met. */
   principles: string[];
-  /**
-   * TODO(glossary): the level's key terms. The glossary feature fills this through `termsFor`
-   * in `buildNotebook`; until then no level has any and the page shows no terms line.
-   */
-  terms?: string[];
+  /** Glossary ids of the level's key terms (`termsFor`), when it has any. */
+  termIds?: string[];
 }
 
 export interface NotebookZone {
@@ -39,14 +38,17 @@ export interface NotebookZone {
 export interface NotebookInput {
   progress: Progress;
   visit: Visit | null;
-  /** Key terms of a level, once the glossary can name them. */
-  termsFor?: (zoneId: string, levelId: string) => string[] | undefined;
+  /** Glossary ids of a level's key terms. Passed in, so `buildNotebook` stays pure. */
+  termsFor?: (zoneId: string, levelId: string) => readonly string[] | undefined;
 }
 
 /** Reads this browser's stores. Every reader already treats blocked or corrupt storage as empty. */
 export const readNotebookInput = (): NotebookInput => ({
   progress: readProgress(),
   visit: readVisit(),
+  // Own keys only: a level id is a server slug, and `constructor` is one.
+  termsFor: (_zone, level) =>
+    Object.hasOwn(LEVEL_KEY_TERMS, level) ? LEVEL_KEY_TERMS[level] : undefined,
 });
 
 const newest = (times: readonly (number | undefined)[]) => {
@@ -74,7 +76,7 @@ export function buildNotebook(zones: readonly Zone[], input: NotebookInput): Not
       const touched =
         stars > 0 || runs.length > 0 || visited || warmups.length > 0 || principles.length > 0;
       if (!touched) continue;
-      const terms = input.termsFor?.(zone.id, level.id);
+      const termIds = input.termsFor?.(zone.id, level.id);
       levels.push({
         id: level.id,
         title: level.title,
@@ -86,7 +88,7 @@ export function buildNotebook(zones: readonly Zone[], input: NotebookInput): Not
         ]),
         warmups: warmups.map(({ title, score, total }) => ({ title, score, total })),
         principles,
-        ...(terms && terms.length > 0 && { terms }),
+        ...(termIds && termIds.length > 0 && { termIds: [...termIds] }),
       });
     }
     if (levels.length > 0) result.push({ id: zone.id, name: zone.name, levels });
@@ -111,7 +113,8 @@ export function summaryText(notebook: readonly NotebookZone[], now: number): str
       if (level.principles.length > 0) {
         lines.push(`  Nguyên lý đã gặp: ${level.principles.join("; ")}`);
       }
-      if (level.terms) lines.push(`  Từ khóa: ${level.terms.join(", ")}`);
+      const names = (level.termIds ?? []).flatMap((id) => termById(id)?.term ?? []);
+      if (names.length > 0) lines.push(`  Từ khóa: ${names.join(", ")}`);
     }
   }
   return lines.join("\n");

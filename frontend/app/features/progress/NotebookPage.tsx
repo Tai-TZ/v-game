@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
+import { glossaryHref, termById } from "~/features/glossary/terms";
 import { useProjector } from "~/features/projector/projector";
 import type { Zone } from "~/features/zones/schema";
 
@@ -38,6 +39,7 @@ export const NOTEBOOK_COPY = {
 export type NotebookData = { ok: true; zones: Zone[] } | { ok: false };
 
 function LevelCard({ zoneId, level }: { zoneId: string; level: NotebookLevel }) {
+  const terms = (level.termIds ?? []).flatMap((id) => termById(id) ?? []);
   return (
     <li data-notebook-level={level.id} className="rounded-md border border-line bg-surface p-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -71,11 +73,23 @@ function LevelCard({ zoneId, level }: { zoneId: string; level: NotebookLevel }) 
             </dd>
           </div>
         )}
-        {/* TODO(glossary): `level.terms` stays unset until the glossary names a level's terms. */}
-        {level.terms && (
+        {terms.length > 0 && (
           <div data-notebook-terms="">
             <dt className="text-fg-muted">Từ khóa</dt>
-            <dd>{level.terms.join(", ")}</dd>
+            <dd>
+              <ul className="flex flex-wrap gap-x-4">
+                {terms.map((term) => (
+                  <li key={term.id}>
+                    <Link
+                      to={glossaryHref(term.id)}
+                      className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
+                    >
+                      {term.term}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </dd>
           </div>
         )}
       </dl>
