@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { buttonClass } from "~/components/ui/button";
 import { ChevronLeftIcon } from "~/components/ui/icons";
+import { useVisit } from "~/features/progress/visit";
 import { useActiveTheme } from "~/features/theme/context";
 import { ThemeToggle } from "~/features/theme/ThemeToggle";
 import type { ZoneListResult } from "~/features/zones/api";
@@ -30,6 +31,9 @@ interface HubTopBarProps {
  */
 export function HubTopBar({ zones, onTalk, onRetry }: HubTopBarProps) {
   const [open, setOpen] = useState(false);
+  // /play is pre-rendered: the record is read after mount so the first paint is the same for all.
+  // No title lookup here (the zone list has no levels); the bundle budget is tight.
+  const visit = useVisit();
   /**
    * Whether the player stands behind the main building now, not when the list opened: a talk
    * from the open list moves them, and a stale row sent them a few steps instead of across.
@@ -80,6 +84,18 @@ export function HubTopBar({ zones, onTalk, onRetry }: HubTopBarProps) {
         </Link>
         <WeatherChip place={place} />
       </div>
+
+      {visit && (
+        <div className="on-scene absolute top-[68px] left-4 z-20 lg:top-[76px] lg:left-6">
+          <Link
+            to={`/play/${visit.zone}/${visit.level}`}
+            data-hub-continue=""
+            className={buttonClass("secondary")}
+          >
+            Tiếp tục màn đang làm
+          </Link>
+        </div>
+      )}
 
       <div className="on-scene absolute top-4 right-4 z-20 flex gap-2 lg:top-6 lg:right-6">
         <button
@@ -137,6 +153,14 @@ export function HubTopBar({ zones, onTalk, onRetry }: HubTopBarProps) {
             >
               {inBack ? "Về mặt trước" : "Đi tới khuôn viên phía sau"}
             </button>
+          </li>
+          <li>
+            <Link
+              to="/play/so-on"
+              className="flex min-h-12 w-full items-center px-4 text-sm font-semibold hover:bg-subtle"
+            >
+              Mở sổ ôn
+            </Link>
           </li>
           {zones === undefined &&
             showSkeleton &&

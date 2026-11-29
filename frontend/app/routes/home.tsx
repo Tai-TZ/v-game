@@ -41,7 +41,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
       </a>
       <SiteHeader sections={SECTIONS} />
       <main id="noi-dung">
-        <Hero />
+        <Hero zones={loaderData.zones} />
         <ShiftDemo />
         <ZonesSection zones={loaderData.zones} />
         <LearningLoop />

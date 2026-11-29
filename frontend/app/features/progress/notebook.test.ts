@@ -1,0 +1,192 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
+import * as v from "valibot";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { saveMicro } from "~/features/micro/lastResult";
+import { PRINCIPLE_VI } from "~/features/workbench/copy";
+import { saveHints, type HintBook } from "~/features/workbench/hints";
+import { recordRun, type RunMark } from "~/features/workbench/storage";
+import { ZoneContentSchema } from "~/features/zones/schema";
+
+import { buildNotebook, formatDay, readNotebookInput, summaryText } from "./notebook";
+import { PROGRESS_KEY, recordStars } from "./progress";
+import { recordVisit, VISIT_KEY } from "./visit";
+
+const zones = v.parse(
+  ZoneContentSchema,
+  JSON.parse(
+    readFileSync(
+      path.resolve(process.cwd(), "..", "backend", "src", "vgame", "content", "data", "zones.json"),
+      "utf8",
+    ),
+  ),
+).zones;
+
+// Local noon, so the day reads the same in any time zone.
+const day = (month: number, date: number) => new Date(2026, month - 1, date, 12).getTime();
+
+const mark = (at: number): RunMark => ({
+  body: "{}",
+  at,
+  stars: 1,
+  tokens: 10,
+  budget: 100,
+  cases: [],
+});
+
+const book = (picks: HintBook["picks"]): HintBook => ({ targets: {}, log: [], fails: {}, picks });
+const pick = (principle: keyof typeof PRINCIPLE_VI, right: boolean): HintBook["picks"][number] => ({
+  at: 1,
+  target: "s1",
+  n: 1,
+  pick: principle,
+  right,
+});
+
+const build = () => buildNotebook(zones, readNotebookInput());
+
+afterEach(() => window.localStorage.clear());
+
+describe("buildNotebook", () => {
+  it("is empty when nothing was stored", () => {
+    expect(build()).toEqual([]);
+  });
+
+  it("keeps only the levels the player touched, grouped by zone in content order", () => {
+    recordStars("watchtower", "direct-injection", 1);
+    recordStars("library", "chunk-tuning", 3);
+    expect(build().map((zone) => [zone.id, zone.levels.map((level) => level.id)])).toEqual([
+      ["library", ["chunk-tuning"]],
+      ["watchtower", ["direct-injection"]],
+    ]);
+  });
+
+  it("joins stars, the newest day, the warm-up and the principles of one level", () => {
+    recordStars("library", "grounded-citation", 2);
+    recordRun("grounded-citation", mark(day(11, 20)));
+    recordRun("grounded-citation", mark(day(11, 27)));
+    saveMicro("ba-loai-du-lieu", 8, 9, day(11, 25));
+    saveHints(
+      "grounded-citation",
+      book([
+        pick("nguon", true),
+        pick("tim_dung", false),
+        pick("nguon", true),
+        pick("dan_do", true),
+      ]),
+    );
+    const [library] = build();
+    expect(library?.name).toBe("Thư viện");
+    expect(library?.levels).toEqual([
+      {
+        id: "grounded-citation",
+        title: "Thôi bịa điều luật",
+        stars: 2,
+        lastAt: day(11, 27),
+        warmups: [{ title: "Ba loại dữ liệu", score: 8, total: 9 }],
+        // Right picks only, each once, in the order met.
+        principles: [PRINCIPLE_VI.nguon, PRINCIPLE_VI.dan_do],
+      },
+    ]);
+  });
+
+  it("counts the last visit as a day played, but only on the level visited", () => {
+    recordVisit("library", "chunk-tuning", day(11, 28));
+    recordStars("library", "grounded-citation", 1);
+    const levels = build()[0]?.levels ?? [];
+    expect(levels.map((level) => [level.id, level.lastAt])).toEqual([
+      ["grounded-citation", null],
+      ["chunk-tuning", day(11, 28)],
+    ]);
+  });
+
+  it("lists a level the player only warmed up for, and one with only a hint pick", () => {
+    saveMicro("tu-tay-tron-rrf", 3, 4, day(11, 3));
+    saveHints("chunk-tuning", book([pick("cat_doan", true)]));
+    expect(build()[0]?.levels.map((level) => level.id)).toEqual([
+      "chunk-tuning",
+      "article-number-lookup",
+    ]);
+  });
+
+  it("skips levels and zones that are not open yet", () => {
+    recordStars("watchtower", "poisoned-documents", 1);
+    recordStars("market", "model-routing", 2);
+    expect(build()).toEqual([]);
+  });
+
+  it("fills a level's terms from the hook the glossary will pass", () => {
+    recordStars("library", "chunk-tuning", 1);
+    const withTerms = buildNotebook(zones, {
+      ...readNotebookInput(),
+      termsFor: (zone, level) =>
+        level === "chunk-tuning" ? [`${zone}:chunk`, "overlap"] : undefined,
+    });
+    expect(withTerms[0]?.levels[0]?.terms).toEqual(["library:chunk", "overlap"]);
+    expect(build()[0]?.levels[0]).not.toHaveProperty("terms");
+  });
+
+  it("reads corrupted storage as nothing rather than failing", () => {
+    for (const key of [
+      PROGRESS_KEY,
+      VISIT_KEY,
+      "vg.history.v1.grounded-citation",
+      "vg.hints.v1.grounded-citation",
+      "vg.micro.v1.ba-loai-du-lieu",
+    ]) {
+      window.localStorage.setItem(key, "{not json");
+    }
+    expect(build()).toEqual([]);
+    window.localStorage.setItem(
+      "vg.history.v1.grounded-citation",
+      JSON.stringify({ runs: [{ at: "yesterday" }] }),
+    );
+    window.localStorage.setItem("vg.hints.v1.grounded-citation", JSON.stringify({ picks: 7 }));
+    expect(build()).toEqual([]);
+  });
+
+  it("reads blocked storage as nothing", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    expect(build()).toEqual([]);
+  });
+
+  it("keeps the good level when a neighbour's record is corrupt", () => {
+    recordStars("library", "chunk-tuning", 2);
+    window.localStorage.setItem("vg.hints.v1.grounded-citation", "{broken");
+    expect(build()[0]?.levels.map((level) => level.id)).toEqual(["chunk-tuning"]);
+  });
+});
+
+describe("summaryText", () => {
+  it("writes one fact a line, in plain text", () => {
+    recordStars("library", "grounded-citation", 2);
+    recordRun("grounded-citation", mark(day(11, 27)));
+    saveMicro("ba-loai-du-lieu", 8, 9, day(11, 25));
+    saveHints("grounded-citation", book([pick("nguon", true), pick("dan_do", true)]));
+    recordStars("watchtower", "direct-injection", 0);
+    recordVisit("watchtower", "direct-injection", day(11, 28));
+    const notebook = buildNotebook(zones, {
+      ...readNotebookInput(),
+      termsFor: (_zone, level) =>
+        level === "grounded-citation" ? ["trích dẫn", "nguồn"] : undefined,
+    });
+    expect(summaryText(notebook, day(11, 29))).toBe(
+      [
+        `Sổ ôn V-Game, ${formatDay(day(11, 29))}`,
+        "",
+        "Thư viện",
+        `- Thôi bịa điều luật: 2/3 sao, lần cuối ${formatDay(day(11, 27))}`,
+        "  Khởi động Ba loại dữ liệu: 8/9",
+        `  Nguyên lý đã gặp: ${PRINCIPLE_VI.nguon}; ${PRINCIPLE_VI.dan_do}`,
+        "  Từ khóa: trích dẫn, nguồn",
+        "",
+        "Tháp canh",
+        `- Cổng thành: 0/3 sao, lần cuối ${formatDay(day(11, 28))}`,
+      ].join("\n"),
+    );
+  });
+});

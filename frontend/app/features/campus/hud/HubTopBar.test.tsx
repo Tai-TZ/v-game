@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { recordVisit } from "~/features/progress/visit";
 import { ThemeProvider } from "~/features/theme/context";
 import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
 
@@ -57,6 +58,7 @@ const row = (name: string) => within(list()).getByRole("button", { name, hidden:
 
 afterEach(() => {
   cleanup();
+  window.localStorage.clear();
   hubStore.getState().closeDialog();
   hubStore.setState({ met: {} });
   hubStore.getState().placePlayer(SPAWN, SPAWN_HEADING);
@@ -99,5 +101,26 @@ describe("the zone list's way to the back of campus", () => {
     fireEvent.click(row("Về mặt trước"));
     const { motion } = hubStore.getState();
     expect(motion.route.at(-1) ?? motion.target).toEqual(SPAWN);
+  });
+});
+
+describe("where was I", () => {
+  it("offers a way back to the level last opened, and nothing before one was", () => {
+    show();
+    expect(screen.queryByRole("link", { name: "Tiếp tục màn đang làm" })).toBeNull();
+    cleanup();
+    recordVisit("library", "chunk-tuning");
+    show();
+    expect(screen.getByRole("link", { name: "Tiếp tục màn đang làm" }).getAttribute("href")).toBe(
+      "/play/library/chunk-tuning",
+    );
+  });
+
+  it("opens the review notebook from the zone list", () => {
+    show();
+    openList();
+    expect(
+      within(list()).getByRole("link", { name: "Mở sổ ôn", hidden: true }).getAttribute("href"),
+    ).toBe("/play/so-on");
   });
 });

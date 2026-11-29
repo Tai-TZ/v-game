@@ -3,8 +3,11 @@ import { Link } from "react-router";
 import { buttonClass } from "~/components/ui/button";
 import { useActiveTheme } from "~/features/theme/context";
 import { themeAssetUrl } from "~/features/theme/paths";
+import type { Zone } from "~/features/zones/schema";
 
-export function Hero() {
+import { ContinueLink } from "./ContinueLink";
+
+export function Hero({ zones }: { zones: readonly Zone[] }) {
   const theme = useActiveTheme();
   const { hero, brand } = theme;
   const srcSet = hero.sources
@@ -48,6 +51,7 @@ export function Hero() {
             <Link to="/play" prefetch="intent" className={buttonClass("primary")}>
               Vào khuôn viên
             </Link>
+            <ContinueLink zones={zones} />
             <a href="#ca-truc" className={buttonClass("on-ink")}>
               Xem một ca trực
             </a>
