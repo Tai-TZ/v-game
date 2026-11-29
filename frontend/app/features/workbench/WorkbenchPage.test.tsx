@@ -145,6 +145,15 @@ describe("the recorded run on the page", () => {
     expect(loadHistory(L1)[0]?.next).toBeUndefined();
   });
 
+  it("says whose configuration it is: the starter's, and when the bench has moved off it", async () => {
+    await openRecorded();
+    const notice = () => document.querySelector("[data-recorded-notice]")?.textContent ?? "";
+    expect(notice()).toContain("chưa phải lượt của bạn");
+    expect(notice()).not.toContain("đã khác lượt ghi này");
+    fireEvent.click(screen.getByRole("switch", { name: /Vòm Sao/ }));
+    expect(notice()).toContain("Cấu hình trên bàn thợ của bạn đã khác lượt ghi này.");
+  });
+
   it("shows no slip result when the learner filled no slip", async () => {
     await openRecorded();
     expect(screen.queryByRole("region", { name: "Phiếu đoán của bạn" })).toBeNull();

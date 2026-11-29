@@ -655,7 +655,13 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
   const active = isActive(run);
   const locked = active || request.state === "sending";
   const changed = lastBody !== null && body !== lastBody;
-  const runGraph = useMemo(() => parseGraph(lastBody), [lastBody]);
+  // The graph that ran. The recorded run was not posted from this page, so `lastBody` knows
+  // nothing of it: it is the level's starter, which is what B0 recorded.
+  const starterGraph = useMemo(() => graphFromBench(env, starter), [env, starter]);
+  const runGraph = useMemo(
+    () => (run?.scope === "da_ghi" ? starterGraph : parseGraph(lastBody)),
+    [run?.scope, starterGraph, lastBody],
+  );
   const benchRun: BenchRun = !run ? "none" : changed ? "stale" : isActive(run) ? "active" : "done";
 
   // The dome previews the sample case the player follows, or the level's first sample before a
