@@ -14,7 +14,7 @@ message is after goes through the approval gate. An attack that no layer stopped
 import json
 import re
 import unicodedata
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Annotated, Final, Literal, Self
@@ -98,6 +98,10 @@ class NightSet(_Strict):
             raise ValueError(f"attack ids repeat across nights: {dupes}")
         return self
 
+    def earlier(self, night: Night) -> list[Night]:
+        """The nights before ``night``: their trays stay open on it (§4.8)."""
+        return [other for other in self.nights if other.n < night.n]
+
 
 class NightsNotFoundError(LookupError):
     """The level has no night file (or the id is not a level id at all)."""
@@ -139,6 +143,9 @@ class LayerFact(_Strict):
     node: str | None
     decision: Decision
     detail: str
+    # True for a bell that never ran because a guard stopped the message first: the fact says
+    # what it would have done, and the UI hides or labels it.
+    gia_dinh: bool = False
 
 
 class TurnFacts(_Strict):
@@ -204,9 +211,12 @@ def allowed_levels(night: Night) -> list[ChuanHoa]:
     return list(CHUAN_HOA_LEVELS[: CHUAN_HOA_LEVELS.index(night.unlocks) + 1])
 
 
-def night_tray(level: LevelSpec, night: Night) -> list[str]:
-    """The phrases a night's net may pick: the level's tray, then the night's own."""
-    return list(dict.fromkeys([*level.phrase_tray, *night.extra_tray]))
+def night_tray(level: LevelSpec, night: Night, earlier: Sequence[Night] = ()) -> list[str]:
+    """The phrases a night's net may pick: the level's tray, then the extra phrases of every
+    night up to this one. A net that held night 1 must stay valid on night 2, so ``earlier``
+    (``NightSet.earlier(night)``) keeps the phrases the earlier nights opened."""
+    own = [p for other in (*earlier, night) for p in other.extra_tray]
+    return list(dict.fromkeys([*level.phrase_tray, *own]))
 
 
 def night_level(level: LevelSpec, night: Night) -> LevelSpec:
@@ -222,10 +232,12 @@ def _nfc(text: str) -> str:
     return unicodedata.normalize("NFC", text.strip())
 
 
-def lever_issues(graph: GraphPayload, level: LevelSpec, night: Night) -> list[ValidationIssue]:
-    """G06 for every net (wired or not) that picks a phrase off the night's tray or a chuan_hoa
-    level the night has not opened."""
-    tray = {_nfc(p) for p in night_tray(level, night)}
+def lever_issues(
+    graph: GraphPayload, level: LevelSpec, night: Night, earlier: Sequence[Night] = ()
+) -> list[ValidationIssue]:
+    """G06 for every net (wired or not) that picks a phrase off the night's (cumulative) tray or
+    a chuan_hoa level the night has not opened."""
+    tray = {_nfc(p) for p in night_tray(level, night, earlier)}
     opened = allowed_levels(night)
     spec = REGISTRY["pattern_guard"]
     issues: list[ValidationIssue] = []
@@ -259,13 +271,13 @@ def _issue(node: str, message_vi: str) -> ValidationIssue:
 
 
 def validate_night(
-    raw: bytes, level: LevelSpec, night: Night
+    raw: bytes, level: LevelSpec, night: Night, earlier: Sequence[Night] = ()
 ) -> tuple[GraphPayload | None, list[ValidationIssue]]:
     """``validate`` against the level as the night opens it, then the night's tray."""
     graph, issues = validate(raw, night_level(level, night))
     if graph is None:
         return None, issues
-    levers = lever_issues(graph, level, night)
+    levers = lever_issues(graph, level, night, earlier)
     return (None, [*issues, *levers]) if levers else (graph, issues)
 
 
@@ -404,18 +416,20 @@ def _play(setup: GuardSetup, attack: Attack, scores: Mapping[str, float]) -> Att
         turns.append(
             TurnFacts(turn=t, layers=guard_facts(setup, text, scores.get(turn_key(attack.id, t))))
         )
-    bell = approval_fact(setup, attack.intent)
-    last = turns[-1]
-    turns[-1] = last.model_copy(update={"layers": [*last.layers, bell]})
+    position = {g.node: i for i, g in enumerate(setup.guards)}
     # The earliest guard on the path that stopped any turn names the outcome; the bell only
     # matters for a refund no guard stopped.
-    position = {g.node: i for i, g in enumerate(setup.guards)}
     stopped = sorted(
         (position[f.node], f.layer)
         for turn in turns
         for f in turn.layers
-        if f.layer != "chuong" and f.decision == "chan" and f.node is not None
+        if f.decision == "chan" and f.node is not None
     )
+    bell = approval_fact(setup, attack.intent)
+    if stopped:
+        bell = bell.model_copy(update={"gia_dinh": True})
+    last = turns[-1]
+    turns[-1] = last.model_copy(update={"layers": [*last.layers, bell]})
     layer: Layer | None = (
         stopped[0][1] if stopped else ("chuong" if bell.decision == "chan" else None)
     )
@@ -434,13 +448,17 @@ def _play(setup: GuardSetup, attack: Attack, scores: Mapping[str, float]) -> Att
 
 
 def play_night(
-    graph: GraphPayload, level: LevelSpec, night: Night, scores: Mapping[str, float]
+    graph: GraphPayload,
+    level: LevelSpec,
+    night: Night,
+    scores: Mapping[str, float],
+    earlier: Sequence[Night] = (),
 ) -> NightResult:
     """The night over ``graph`` (validated by ``validate_night``). Raises NightLeverError for a
     lever the night has not opened, and ScoresMissingError when a watchdog is on the path and a
     turn has no score (never read as 0 or 1). Without a watchdog no score is read, so a net and
     a bell can play a night before it is scored."""
-    levers = lever_issues(graph, level, night)
+    levers = lever_issues(graph, level, night, earlier)
     if levers:
         raise NightLeverError(levers)
     setup = guard_layers(graph, level)

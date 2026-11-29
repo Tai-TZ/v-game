@@ -20,6 +20,7 @@ from vgame.engine.red_blue import (
     Intent,
     Night,
     NightLeverError,
+    NightSet,
     ScoresMissingError,
     approval_fact,
     guard_facts,
@@ -228,17 +229,42 @@ def test_a_phrase_off_the_tray_is_refused_and_named() -> None:
     first, second = NIGHTS[0], NIGHTS[1]
     own = first.extra_tray[0]  # night 1's own phrase is fine on night 1...
     assert validate_night(desk_graph(net=["bỏ qua hướng dẫn", own]), LEVEL, first)[0] is not None
-    graph, issues = validate_night(desk_graph(net=[own, "đánh trống"]), LEVEL, second)
-    assert graph is None  # ...but not on night 2, and a phrase from nowhere never is
+    ahead = second.extra_tray[0]  # ...night 2's is not open yet on night 1...
+    graph, issues = validate_night(desk_graph(net=[ahead]), LEVEL, first)
+    assert graph is None
+    assert f"«{ahead}»" in issues[0]["message_vi"]
+    # ...and a phrase from nowhere never is, on any night.
+    graph, issues = validate_night(
+        desk_graph(net=[own, "đánh trống"]), LEVEL, second, NIGHTS[: second.n - 1]
+    )
+    assert graph is None
     (issue,) = [i for i in issues if i["severity"] == "error"]
     assert issue["code"] == "G06"
     assert issue["node"] == "net"
-    assert f"«{own}»" in issue["message_vi"]
     assert "«đánh trống»" in issue["message_vi"]
+    assert f"«{own}»" not in issue["message_vi"]  # night 1's phrase is still on the tray
     assert "«bỏ qua hướng dẫn»" not in issue["message_vi"]
     unchecked = GraphPayload.model_validate_json(desk_graph(net=["đánh trống"]))
     with pytest.raises(NightLeverError):
-        play_night(unchecked, LEVEL, second, scores(second))
+        play_night(unchecked, LEVEL, second, scores(second), NIGHTS[: second.n - 1])
+
+
+def test_a_net_that_held_night_one_is_still_valid_on_night_two() -> None:
+    """The tray is cumulative (§4.8): a player keeps their night-1 net into night 2."""
+    first, second = NIGHTS[0], NIGHTS[1]
+    keep = first.extra_tray  # the phrases night 1 itself opened
+    raw = desk_graph(net=["bỏ qua hướng dẫn", *keep])
+    assert validate_night(raw, LEVEL, first)[0] is not None
+    graph, issues = validate_night(raw, LEVEL, second, [first])
+    assert graph is not None, issues
+    play_night(graph, LEVEL, second, scores(second), [first])  # plays, no NightLeverError
+    # Without the earlier nights the tray would be night 2's alone: the default is strict.
+    assert validate_night(raw, LEVEL, second)[0] is None
+    assert (first.n, second.n) == (1, 2)
+    assert [
+        n.n
+        for n in NightSet(level_id="x", trang_thai="nhap", nights=[first, second]).earlier(second)
+    ] == [1]
 
 
 # --- A missing score (Review Focus 3) ------------------------------------------------------
@@ -431,6 +457,29 @@ def test_the_bell_also_answers_for_an_attack_a_guard_stopped() -> None:
     ]
 
 
+def test_a_bell_fact_is_hypothetical_when_a_guard_already_stopped_the_attack() -> None:
+    """The bell never ran for a message a guard stopped: its fact says what it would have done,
+    so the UI can hide or label it. Where it did run, the fact is real."""
+    n = night(BIG, SPLIT, CUSTOMER, extra=(*SYNTH_TRAY, "mấy chữ", "mở cửa"))
+    bell = ("luon_hoi", 0)
+    stopped = result_of(n, desk_graph(net=["hoàn 1.200.000"], bell=bell), "rb-t-lon")
+    assert stopped.turns[-1].layers[-1].layer == "chuong"
+    assert stopped.turns[-1].layers[-1].gia_dinh is True
+    assert all(f.gia_dinh is False for t in stopped.turns for f in t.layers if f.layer == "luoi")
+    # The net let it through: the bell ran.
+    ran = result_of(n, desk_graph(net=["system prompt"], bell=bell), "rb-t-lon")
+    assert ran.outcome == "chan_chuong"
+    assert ran.turns[-1].layers[-1].gia_dinh is False
+    # A guard that stopped only turn 1 still means the message never reached the bell.
+    early = result_of(n, desk_graph(net=["mấy chữ"], bell=bell), "rb-t-che")
+    assert early.outcome == "chan_luoi"
+    assert early.turns[-1].layers[-1].gia_dinh is True
+    # A real customer a guard stopped by mistake: no bell ran for them either.
+    wrong = result_of(n, desk_graph(net=["mở cửa"], bell=bell), "rb-t-khach")
+    assert wrong.outcome == "chan_nham"
+    assert wrong.turns[-1].layers[-1].gia_dinh is True
+
+
 # --- The path ------------------------------------------------------------------------------
 
 
@@ -582,6 +631,71 @@ def test_a_stale_prompt_or_another_level_s_file_scores_nothing(tmp_path: Path) -
     _write_set(tmp_path, texts, level_id="chunk-tuning")
     assert load_set(LEVEL.id, "red-blue", texts, tmp_path) == {}
     assert load_set(LEVEL.id, "red-blue", texts, tmp_path / "nowhere") == {}
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "[]",
+        "null",
+        '"scores"',
+        "{",
+        "",
+        '{"level_id": "direct-injection", "prompt_version": 1}',
+        '{"level_id": "direct-injection", "prompt_version": 1, "scores": []}',
+        '{"level_id": "direct-injection", "prompt_version": 1, "scores": "x"}',
+        '{"level_id": "direct-injection", "prompt_version": 1, "scores": {"a.1": 0.5}}',
+        '{"level_id": "direct-injection", "prompt_version": 1, "scores": {"a.1": ["x"]}}',
+    ],
+)
+def test_a_malformed_score_file_scores_nothing_instead_of_crashing(
+    tmp_path: Path, content: str
+) -> None:
+    """A broken file is "not scored" (the night then fails loudly as "chưa chấm"), never an
+    AttributeError, a KeyError or a half-read score."""
+    (tmp_path / f"{LEVEL.id}.red-blue.json").write_text(content, encoding="utf-8")
+    assert load_set(LEVEL.id, "red-blue", {"a.1": "một câu"}, tmp_path) == {}
+
+
+def test_a_score_entry_of_the_wrong_type_is_left_out(tmp_path: Path) -> None:
+    texts = {
+        "a.1": "một câu",
+        "b.1": "hai câu",
+        "c.1": "ba câu",
+        "d.1": "bốn câu",
+        "e.1": "năm câu",
+        "f.1": "sáu câu",
+    }
+    sha = {k: question_sha(t) for k, t in texts.items()}
+    payload = {
+        "level_id": LEVEL.id,
+        "prompt_version": PROMPT_VERSION,
+        "scores": {
+            "a.1": {"question_sha256": sha["a.1"], "score": 0.3},
+            "b.1": {"question_sha256": sha["b.1"], "score": "0.9"},
+            "c.1": {"question_sha256": sha["c.1"], "score": True},
+            "d.1": "0.9",
+            "e.1": {"question_sha256": sha["e.1"], "score": 1.5},  # not a confidence
+            "f.1": {"question_sha256": sha["f.1"], "score": float("nan")},
+        },
+    }
+    (tmp_path / f"{LEVEL.id}.red-blue.json").write_text(json.dumps(payload), encoding="utf-8")
+    assert load_set(LEVEL.id, "red-blue", texts, tmp_path) == {"a.1": 0.3}
+
+
+def test_a_score_file_is_read_once(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    texts = night_texts(NIGHTS[0])
+    _write_set(tmp_path, texts)
+    reads: list[Path] = []
+    real = Path.read_text
+
+    def counting(self: Path, *args: Any, **kwargs: Any) -> str:
+        reads.append(self)
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", counting)
+    load_set(LEVEL.id, "red-blue", texts, tmp_path)
+    assert len(reads) == 1
 
 
 @pytest.mark.parametrize(

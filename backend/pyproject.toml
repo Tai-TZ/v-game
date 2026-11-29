@@ -26,6 +26,8 @@ vgame-build-index = "vgame.engine.index:main"
 vgame-export-recorded-runs = "vgame.engine.recorded:main"
 # Score a Watchtower level's cases for the watchdog (injection_classifier), one Gemini call each,
 # into src/vgame/engine/data/guard_scores/<level>.json (watchtower.md §1.2). Needs GEMINI_API_KEY.
+# With --set red-blue [--night n] it scores every attack turn of the Đêm Đỏ-Xanh nights instead,
+# into <level>.red-blue.json (watchtower.md §3.8); W1's file is never touched.
 vgame-score-guards = "vgame.engine.guard_scores:main"
 vgame-export-static-viz = "vgame.engine.static_viz:main"
 

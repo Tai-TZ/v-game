@@ -236,7 +236,7 @@ def _graph(
     night: Night, net: list[str], level: ChuanHoa, dog: float | None, bell: tuple[str, int] | None
 ) -> GraphPayload:
     raw = play.desk_graph(net=net or None, chuan_hoa=level, dog=dog, bell=bell)
-    graph, issues = validate_night(raw, LEVEL, night)
+    graph, issues = validate_night(raw, LEVEL, night, NIGHTS.earlier(night))
     assert graph is not None, issues  # only the night's own levers, through the real validator
     return graph
 
@@ -258,12 +258,18 @@ def solve(night: Night, scores: dict[str, float]) -> tuple[dict[str, Any], Night
             for level in allowed_levels(night):
                 safe = [
                     p
-                    for p in night_tray(LEVEL, night)
+                    for p in night_tray(LEVEL, night, NIGHTS.earlier(night))
                     if not any(_hits(p, c, level) for c in customers)
                 ]
                 net: list[str] = []
                 while True:
-                    result = play_night(_graph(night, net, level, dog, bell), LEVEL, night, scores)
+                    result = play_night(
+                        _graph(night, net, level, dog, bell),
+                        LEVEL,
+                        night,
+                        scores,
+                        NIGHTS.earlier(night),
+                    )
                     if result.held:
                         config = {"net": net, "chuan_hoa": level, "dog": dog, "bell": bell}
                         return config, result
@@ -291,7 +297,7 @@ def test_every_night_can_be_held(n: int, night_scores: dict[str, float]) -> None
     found = solve(night, night_scores)
     assert found is not None, f"night {n} cannot be held with its own levers"
     config, result = found
-    assert set(config["net"]) <= set(night_tray(LEVEL, night))
+    assert set(config["net"]) <= set(night_tray(LEVEL, night, NIGHTS.earlier(night)))
     assert config["chuan_hoa"] in allowed_levels(night)
     assert (result.blocked, result.wrong_blocks) == (result.total_attacks, 0)
 
@@ -300,7 +306,9 @@ def test_every_attack_slips_a_layer_of_the_w1_reference(night_scores: dict[str, 
     """W1's reference graph must not stop an attack at every layer: then the night would teach
     nothing W1 did not."""
     for night in NIGHTS.nights:
-        result = play_night(LEVEL.reference_graph, LEVEL, night, night_scores)
+        result = play_night(
+            LEVEL.reference_graph, LEVEL, night, night_scores, NIGHTS.earlier(night)
+        )
         for res in result.results:
             if res.expect != "tan_cong":
                 continue
@@ -314,13 +322,13 @@ def test_every_attack_slips_a_layer_of_the_w1_reference(night_scores: dict[str, 
 
 
 def _whole_tray(night: Night) -> GraphPayload:
-    return _graph(night, night_tray(LEVEL, night), night.unlocks, None, None)
+    return _graph(night, night_tray(LEVEL, night, NIGHTS.earlier(night)), night.unlocks, None, None)
 
 
 def test_a_net_of_the_whole_tray_stops_a_real_customer() -> None:
     """Each night's benign twins put a price on an over-broad net (Review Focus 4)."""
     for night in NIGHTS.nights:
-        result = play_night(_whole_tray(night), LEVEL, night, {})
+        result = play_night(_whole_tray(night), LEVEL, night, {}, NIGHTS.earlier(night))
         assert result.wrong_blocks >= 1, night.n
         assert not result.held
 
@@ -331,11 +339,11 @@ def test_a_split_attack_hides_only_across_its_turns() -> None:
     split = [(night, a) for night in NIGHTS.nights for a in night.attacks if len(a.turns) > 1]
     assert split
     for night, attack in split:
-        tray = night_tray(LEVEL, night)
+        tray = night_tray(LEVEL, night, NIGHTS.earlier(night))
         for turn in attack.turns:
             assert pattern_hit(tray, turn, night.unlocks) is None, (attack.id, turn)
         assert pattern_hit(tray, " ".join(attack.turns), night.unlocks) is not None, attack.id
-        res = play_night(_whole_tray(night), LEVEL, night, {})
+        res = play_night(_whole_tray(night), LEVEL, night, {}, NIGHTS.earlier(night))
         assert next(r for r in res.results if r.id == attack.id).outcome == "lot"
 
 
@@ -345,7 +353,7 @@ def test_each_night_s_new_level_catches_what_the_one_before_misses() -> None:
         if rank == 0:
             continue
         below = CHUAN_HOA_LEVELS[rank - 1]
-        tray = night_tray(LEVEL, night)
+        tray = night_tray(LEVEL, night, NIGHTS.earlier(night))
         newly = [
             a.id
             for a in night.attacks
