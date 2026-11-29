@@ -1,10 +1,14 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
 import { CheckIcon } from "~/components/ui/icons";
 import { readMicro } from "~/features/micro/lastResult";
 import { microHref, warmupsBefore } from "~/features/micro/registry";
+import { levelStars, readProgress } from "~/features/progress/progress";
+import { StarRow } from "~/features/progress/StarRow";
+import { readVisit } from "~/features/progress/visit";
 import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { SessionExport } from "~/features/session/SessionExport";
@@ -54,17 +58,32 @@ function WarmupDone({ lessonId }: { lessonId: string }) {
   );
 }
 
+/**
+ * What this browser kept of the player's own progress: stars and the level last opened. The
+ * projected page is the room's, so projector mode reads nothing (R1).
+ */
+function useMyRecord() {
+  const [record] = useState(() => ({ progress: readProgress(), visit: readVisit() }));
+  return useProjector().on ? null : record;
+}
+
 const byOrder = (zone: Zone) => [...zone.levels].sort((a, b) => a.order - b.order);
 
 /** `/play/:zoneId`: an open zone with its levels, or the locked / not found / error state. */
 export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () => void }) {
+  const mine = useMyRecord();
   switch (data.kind) {
-    case "open":
+    case "open": {
+      // The level last opened in this zone is the one to go back to; with none, the first.
+      const levels = byOrder(data.zone);
+      const visited = levels.find(
+        (level) => mine?.visit?.zone === data.zone.id && mine.visit.level === level.id,
+      );
       return (
         <Frame back={hubAt(data.zone)}>
           <ZoneHeader zone={data.zone} />
           <ol className="mt-10 space-y-4">
-            {byOrder(data.zone).flatMap((level, index) => [
+            {levels.flatMap((level, index) => [
               // A warm-up micro lesson sits just before the level it prepares: optional, never a
               // step in the way (roadmap X18).
               ...warmupsBefore(data.zone.id, level.id).map((lesson) => (
@@ -107,6 +126,17 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <h2 className="text-lg font-semibold">{level.title}</h2>
                     {level.kind === "incident" && <IncidentBadge />}
+                    {level.status === "open" && mine && (
+                      <StarRow stars={levelStars(mine.progress, data.zone.id, level.id)} />
+                    )}
+                    {visited?.id === level.id && (
+                      <span
+                        data-last-visited=""
+                        className="rounded-sm bg-brand-tint px-2 py-0.5 text-xs font-semibold text-brand"
+                      >
+                        Đang làm
+                      </span>
+                    )}
                   </div>
                   <p className="mt-1 text-fg-muted">{level.brief}</p>
                   <ConceptChips concepts={level.concepts} className="mt-3" />
@@ -118,9 +148,8 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                     <ProjectorLink
                       to={`/play/${data.zone.id}/${level.id}`}
                       aria-label={`Vào màn ${level.title}`}
-                      // No progress is stored yet, so the first level is the one to start with.
                       className={buttonClass(
-                        index === 0 ? "primary" : "secondary",
+                        (visited ? visited.id === level.id : index === 0) ? "primary" : "secondary",
                         "w-full sm:w-auto",
                       )}
                     >
@@ -132,11 +161,19 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
             ])}
           </ol>
           <SessionExport />
-          <ProjectorLink to={hubAt(data.zone)} className={buttonClass("secondary", "mt-10")}>
-            {BACK_LABEL}
-          </ProjectorLink>
+          <div className="mt-10 flex flex-wrap gap-3">
+            <ProjectorLink to={hubAt(data.zone)} className={buttonClass("secondary")}>
+              {BACK_LABEL}
+            </ProjectorLink>
+            {mine && (
+              <Link to="/play/so-on" className={buttonClass("quiet")}>
+                Mở sổ ôn
+              </Link>
+            )}
+          </div>
         </Frame>
       );
+    }
 
     case "locked":
       return (

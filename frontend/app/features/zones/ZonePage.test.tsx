@@ -7,6 +7,8 @@ import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { saveMicro } from "~/features/micro/lastResult";
+import { recordStars } from "~/features/progress/progress";
+import { recordVisit } from "~/features/progress/visit";
 import { ThemeProvider } from "~/features/theme/context";
 import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
 
@@ -202,5 +204,77 @@ describe("ZonePage", () => {
     expect(screen.getByRole("alert")).toBeDefined();
     screen.getByRole("button", { name: "Thử lại" }).click();
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  describe("the player's own record", () => {
+    const row = (id: string) => {
+      const found = document.querySelector<HTMLElement>(`[data-level="${id}"]`);
+      if (!found) throw new Error(`No row for ${id}.`);
+      return found;
+    };
+    const earned = (id: string) => row(id).querySelectorAll('[data-star="earned"]').length;
+    const empty = (id: string) => row(id).querySelectorAll('[data-star="empty"]').length;
+    const isPrimary = (id: string) =>
+      screen.getByRole("link", { name: `Vào màn ${zoneTitle(id)}` }).className;
+    const zoneTitle = (id: string) =>
+      zones.flatMap((z) => z.levels).find((level) => level.id === id)?.title ?? id;
+
+    it("shows the stars a level earned as icons, with the count in words", () => {
+      recordStars("library", "grounded-citation", 2);
+      recordStars("library", "chunk-tuning", 3);
+      renderPage({ kind: "open", zone: zone("library") });
+      expect([earned("grounded-citation"), empty("grounded-citation")]).toEqual([2, 1]);
+      expect(row("grounded-citation").querySelector("[data-stars]")?.textContent).toBe("2/3 sao");
+      expect([earned("chunk-tuning"), empty("chunk-tuning")]).toEqual([3, 0]);
+      expect(row("chunk-tuning").querySelector("[data-stars]")?.textContent).toBe("3/3 sao");
+      // Not played: the goal, three open stars.
+      expect([earned("article-number-lookup"), empty("article-number-lookup")]).toEqual([0, 3]);
+      expect(row("article-number-lookup").querySelector("[data-stars]")?.textContent).toBe(
+        "0/3 sao",
+      );
+    });
+
+    it("draws no stars on a level that is still coming", () => {
+      renderPage({ kind: "open", zone: zone("watchtower") });
+      expect(row("poisoned-documents").querySelector("[data-stars]")).toBeNull();
+      expect(row("direct-injection").querySelector("[data-stars]")).not.toBeNull();
+    });
+
+    it("marks the level last opened 'Đang làm' and makes it the one to go on with", () => {
+      recordVisit("library", "chunk-tuning");
+      renderPage({ kind: "open", zone: zone("library") });
+      const marked = [...document.querySelectorAll("[data-last-visited]")];
+      expect(marked).toHaveLength(1);
+      expect(marked[0]?.textContent).toBe("Đang làm");
+      expect(row("chunk-tuning").contains(marked[0] ?? null)).toBe(true);
+      expect(isPrimary("chunk-tuning")).toContain("bg-brand");
+      expect(isPrimary("grounded-citation")).not.toContain("bg-brand ");
+    });
+
+    it("keeps the first level as the one to start with when the visit is in another zone", () => {
+      recordVisit("watchtower", "direct-injection");
+      renderPage({ kind: "open", zone: zone("library") });
+      expect(document.querySelector("[data-last-visited]")).toBeNull();
+      expect(isPrimary("grounded-citation")).toContain("bg-brand ");
+    });
+
+    it("links to the notebook from the page footer", () => {
+      renderPage({ kind: "open", zone: zone("library") });
+      expect(screen.getByRole("link", { name: "Mở sổ ôn" }).getAttribute("href")).toBe(
+        "/play/so-on",
+      );
+    });
+
+    // The projected page is the room's: stars and the place last visited are the teacher's own.
+    it("shows none of it on the projector, whatever this browser kept", () => {
+      recordStars("library", "grounded-citation", 2);
+      recordVisit("library", "chunk-tuning");
+      renderPage({ kind: "open", zone: zone("library") }, vi.fn(), "/play/library?chieu=1");
+      expect(document.querySelectorAll("[data-level]")).toHaveLength(3);
+      expect(document.querySelector("[data-stars]")).toBeNull();
+      expect(document.querySelector("[data-last-visited]")).toBeNull();
+      expect(screen.queryByRole("link", { name: "Mở sổ ôn" })).toBeNull();
+      expect(isPrimary("grounded-citation")).toContain("bg-brand ");
+    });
   });
 });
