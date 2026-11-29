@@ -1,3 +1,6 @@
+import { readdirSync } from "node:fs";
+import path from "node:path";
+
 import { describe, expect, it } from "vitest";
 
 import { parseRecorded, recordedUrl, replayRecorded } from "./recorded";
@@ -80,5 +83,25 @@ describe("recordedUrl", () => {
 
   it("will not let a level id climb out of the runs folder", () => {
     expect(recordedUrl("../../etc/passwd")).toBe("/runs/..%2F..%2Fetc%2Fpasswd.json");
+  });
+});
+
+// The results band tells a learner the log "trượt có chủ ý": it is the starter, recorded failing
+// on purpose so there is something to find. A re-export that earned a star would make that
+// sentence false in front of every learner who only ever sees this run.
+describe("every shipped recorded log", () => {
+  const shipped = readdirSync(path.resolve(process.cwd(), "public", "runs"))
+    .filter((name) => name.endsWith(".json"))
+    .map((name) => name.replace(/\.json$/, ""));
+
+  it("covers every level that has one", () => {
+    expect(shipped.sort()).toEqual([...LEVEL_IDS, ...WATCHTOWER_IDS].sort());
+  });
+
+  it.each(shipped)("%s earned no star, as the notice says", (id) => {
+    const events = (file(id) as { events: { type: string; score?: { stars: number } }[] }).events;
+    const scored = events.filter((event) => event.type === "run.scored");
+    expect(scored).toHaveLength(1);
+    expect(scored[0]?.score?.stars).toBe(0);
   });
 });
