@@ -3,7 +3,6 @@ import * as v from "valibot";
 import { API_BASE } from "~/lib/api";
 import { IssueSchema, type Graph, type Issue } from "~/features/workbench/schema";
 
-import { UNSCORED_MESSAGE } from "./copy";
 import { NightBriefSchema, NightResultSchema, type NightBrief, type NightResult } from "./types";
 
 /**
@@ -31,24 +30,46 @@ export type PlayResult = { ok: true; result: NightResult } | Failure;
 const NETWORK: Failure = { ok: false, kind: "network" };
 const MISSING: Failure = { ok: false, kind: "missing" };
 
-const Detail = v.looseObject({ detail: v.optional(v.string()) });
+const Unscored = v.looseObject({ detail: v.string() });
 const Rejected = v.looseObject({ detail: v.optional(v.string()), issues: v.array(IssueSchema) });
 
 const query = (level: string, night: number) => `level=${encodeURIComponent(level)}&night=${night}`;
 
+/** A cold Render instance answers in about 30 s; a call that outlasts this is a dead one. */
+export const REQUEST_TIMEOUT_MS = 45_000;
+
+const aborted = () => new DOMException("Aborted", "AbortError");
+
+/**
+ * One request. A caller's abort rejects (a page that left wants no answer); a timeout, a thrown
+ * fetch or a body that cannot be read is `null`, which the callers read as `network`.
+ */
 async function call(
   url: string,
   init: RequestInit,
+  signal: AbortSignal | undefined,
 ): Promise<{ status: number; json: unknown } | null> {
-  let response: Response;
+  const controller = new AbortController();
+  const relay = () => controller.abort();
+  if (signal?.aborted) controller.abort();
+  else signal?.addEventListener("abort", relay, { once: true });
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    response = await fetch(url, init);
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") throw error;
-    return null;
+    let response: Response;
+    try {
+      response = await fetch(url, { ...init, signal: controller.signal });
+    } catch {
+      if (signal?.aborted) throw aborted();
+      return null;
+    }
+    const json: unknown = await response.json().catch(() => null);
+    // An abort during the body read lands in the catch above as null: tell it from a bad body.
+    if (signal?.aborted) throw aborted();
+    return { status: response.status, json };
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", relay);
   }
-  const json: unknown = await response.json().catch(() => null);
-  return { status: response.status, json };
 }
 
 /** The refusals both routes share; null when the status is not one of them. */
@@ -73,11 +94,14 @@ export async function fetchNight(
   n: number,
   signal?: AbortSignal,
 ): Promise<BriefResult> {
-  const answer = await call(`${API_BASE}/api/preview/red-blue/night?${query(level, n)}`, {
-    headers: { Accept: "application/json" },
-    cache: "no-store",
-    ...(signal ? { signal } : {}),
-  });
+  const answer = await call(
+    `${API_BASE}/api/preview/red-blue/night?${query(level, n)}`,
+    {
+      headers: { Accept: "application/json" },
+      cache: "no-store",
+    },
+    signal,
+  );
   if (!answer) return NETWORK;
   if (answer.status === 200) {
     const parsed = v.safeParse(NightBriefSchema, answer.json);
@@ -95,25 +119,28 @@ export async function playNight(
   graph: Graph,
   signal?: AbortSignal,
 ): Promise<PlayResult> {
-  const answer = await call(`${API_BASE}/api/preview/red-blue?${query(level, n)}`, {
-    method: "POST",
-    headers: { Accept: "application/json", "Content-Type": "application/json" },
-    body: JSON.stringify(graph),
-    cache: "no-store",
-    ...(signal ? { signal } : {}),
-  });
+  const answer = await call(
+    `${API_BASE}/api/preview/red-blue?${query(level, n)}`,
+    {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify(graph),
+      cache: "no-store",
+    },
+    signal,
+  );
   if (!answer) return NETWORK;
   if (answer.status === 200) {
     const parsed = v.safeParse(NightResultSchema, answer.json);
     return parsed.success ? { ok: true, result: parsed.output } : NETWORK;
   }
   if (answer.status === 503) {
-    const detail = v.safeParse(Detail, answer.json);
-    return {
-      ok: false,
-      kind: "unscored",
-      message: (detail.success ? detail.output.detail : undefined) ?? UNSCORED_MESSAGE,
-    };
+    // Only the backend's own JSON answer is "unscored": an empty, HTML or text 503 is a gateway
+    // or a cold start, and telling the learner to play without the dog would be wrong.
+    const unscored = v.safeParse(Unscored, answer.json);
+    return unscored.success
+      ? { ok: false, kind: "unscored", message: unscored.output.detail }
+      : NETWORK;
   }
   return refusal(answer.status, answer.json) ?? NETWORK;
 }

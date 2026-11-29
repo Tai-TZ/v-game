@@ -107,6 +107,54 @@ describe("night storage", () => {
     }
   });
 
+  it("drops only the malformed night and keeps the rest, and the levers", () => {
+    const good = { held: true, best: { blocked: 6, total: 6, wrong: 0 }, at: AT.toISOString() };
+    window.localStorage.setItem(
+      redBlueKey(LEVEL),
+      JSON.stringify({
+        levers: { chuan_hoa: "bo_ky_tu_an", extra: ["đồng ý rồi"] },
+        nights: { 1: good, 2: { held: "yes" }, x: good, 3: null },
+      }),
+    );
+    expect(readRedBlue(LEVEL)).toEqual({
+      levers: { chuan_hoa: "bo_ky_tu_an", extra: ["đồng ý rồi"] },
+      nights: { 1: good },
+    });
+  });
+
+  it("keeps the nights when only the levers are malformed, and the levers when only nights are", () => {
+    const good = { held: true, best: { blocked: 6, total: 6, wrong: 0 }, at: AT.toISOString() };
+    window.localStorage.setItem(
+      redBlueKey(LEVEL),
+      JSON.stringify({ levers: { chuan_hoa: "la_hoac", extra: [] }, nights: { 1: good } }),
+    );
+    expect(readRedBlue(LEVEL)).toEqual({
+      levers: { chuan_hoa: "co_ban", extra: [] },
+      nights: { 1: good },
+    });
+    window.localStorage.setItem(
+      redBlueKey(LEVEL),
+      JSON.stringify({ levers: { chuan_hoa: "noi_chu_cach", extra: [] }, nights: "x" }),
+    );
+    expect(readRedBlue(LEVEL)).toEqual({
+      levers: { chuan_hoa: "noi_chu_cach", extra: [] },
+      nights: {},
+    });
+  });
+
+  it("a save after one bad record keeps the good ones", () => {
+    const good = { held: true, best: { blocked: 6, total: 6, wrong: 0 }, at: AT.toISOString() };
+    window.localStorage.setItem(
+      redBlueKey(LEVEL),
+      JSON.stringify({
+        levers: { chuan_hoa: "co_ban", extra: [] },
+        nights: { 1: good, 2: { broken: true } },
+      }),
+    );
+    saveNight(LEVEL, 3, missed, { now: AT });
+    expect(Object.keys(readRedBlue(LEVEL).nights)).toEqual(["1", "3"]);
+  });
+
   it("a corrupt value is overwritten by the next save, not merged into it", () => {
     window.localStorage.setItem(redBlueKey(LEVEL), "{broken");
     expect(saveNight(LEVEL, 1, held, { now: AT })).toBe(true);

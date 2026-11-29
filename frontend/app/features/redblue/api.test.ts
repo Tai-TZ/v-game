@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { fetchNight, playNight } from "./api";
+import { REQUEST_TIMEOUT_MS, fetchNight, playNight } from "./api";
 import { NightBriefSchema, NightResultSchema } from "./types";
 import { BRIEF_JSON, ISSUE_JSON, RESULT_JSON, jsonResponse } from "./test-fixtures";
 import { parse } from "valibot";
@@ -15,7 +15,19 @@ const GRAPH: Graph = {
   edges: [["q", "net"]],
 };
 
-function stub(response: Response | (() => Promise<Response>)) {
+/** A fetch that answers only by being aborted, as a real one does. */
+function abortable(init: RequestInit | undefined): Promise<never> {
+  return new Promise((_resolve, reject) => {
+    const fail = () => reject(new DOMException("aborted", "AbortError"));
+    if (init?.signal?.aborted) {
+      fail();
+      return;
+    }
+    init?.signal?.addEventListener("abort", fail);
+  });
+}
+
+function stub(response: Response | typeof fetch) {
   const fetchMock = vi.fn<typeof fetch>(
     typeof response === "function" ? response : () => Promise.resolve(response),
   );
@@ -68,7 +80,7 @@ describe("fetchNight", () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toMatch(/\/api\/preview\/red-blue\/night\?level=direct-injection&night=1$/);
     expect(init.method ?? "GET").toBe("GET");
-    expect(init.signal).toBe(controller.signal);
+    expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
   it("encodes the level it is given", async () => {
@@ -97,9 +109,74 @@ describe("fetchNight", () => {
     expect(await fetchNight("direct-injection", 1)).toEqual({ ok: false, kind: "network" });
   });
 
-  it("lets an abort through: a page that left wants no answer", async () => {
-    stub(() => Promise.reject(new DOMException("aborted", "AbortError")));
-    await expect(fetchNight("direct-injection", 1)).rejects.toMatchObject({ name: "AbortError" });
+  it("lets the caller's abort through: a page that left wants no answer", async () => {
+    stub((_url, init) => abortable(init));
+    const controller = new AbortController();
+    const pending = fetchNight("direct-injection", 1, controller.signal);
+    controller.abort();
+    await expect(pending).rejects.toMatchObject({ name: "AbortError" });
+    // Already aborted before the call: the same.
+    await expect(fetchNight("direct-injection", 1, controller.signal)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  });
+
+  it("an abort during the body read still rejects, it is not a network answer", async () => {
+    const controller = new AbortController();
+    stub(() => {
+      controller.abort();
+      return Promise.resolve({
+        status: 200,
+        json: () => Promise.reject(new DOMException("aborted", "AbortError")),
+      } as Response);
+    });
+    await expect(fetchNight("direct-injection", 1, controller.signal)).rejects.toMatchObject({
+      name: "AbortError",
+    });
+  });
+
+  it("a fetch that never answers is a network failure after the timeout, not a caller abort", async () => {
+    vi.useFakeTimers();
+    try {
+      stub((_url, init) => abortable(init));
+      const controller = new AbortController();
+      const pending = fetchNight("direct-injection", 1, controller.signal);
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS - 1);
+      let settled = false;
+      void pending.then(() => (settled = true));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(await pending).toEqual({ ok: false, kind: "network" });
+      expect(controller.signal.aborted).toBe(false);
+      // The same for a play, and no timer is left behind by an answer that came in time.
+      stub((_url, init) => abortable(init));
+      const play = playNight("direct-injection", 1, GRAPH);
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      expect(await play).toEqual({ ok: false, kind: "network" });
+      stub(jsonResponse(200, BRIEF_JSON));
+      await fetchNight("direct-injection", 1);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a body that stalls past the timeout is a network failure too", async () => {
+    vi.useFakeTimers();
+    try {
+      stub((_url, init) =>
+        Promise.resolve({
+          status: 200,
+          json: () => abortable(init),
+        } as unknown as Response),
+      );
+      const pending = fetchNight("direct-injection", 1);
+      await vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      expect(await pending).toEqual({ ok: false, kind: "network" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -125,11 +202,21 @@ describe("playNight", () => {
     });
   });
 
-  it("503 with no readable detail still says what it is", async () => {
-    stub(new Response("upstream", { status: 503 }));
-    const played = await playNight("direct-injection", 1, GRAPH);
-    expect(played).toMatchObject({ ok: false, kind: "unscored" });
-    expect(!played.ok && played.kind === "unscored" && played.message).toBeTruthy();
+  it("a 503 that is not the backend's JSON answer is a sleeping API, not an unscored night", async () => {
+    const bodies: [string, string | null][] = [
+      ["an HTML gateway page", "<html><body>Service starting</body></html>"],
+      ["plain text", "upstream"],
+      ["an empty body", ""],
+      ["JSON with no detail", "{}"],
+      ["JSON with a detail that is not a string", '{"detail": 3}'],
+    ];
+    for (const [name, body] of bodies) {
+      stub(new Response(body, { status: 503 }));
+      expect(await playNight("direct-injection", 1, GRAPH), name).toEqual({
+        ok: false,
+        kind: "network",
+      });
+    }
   });
 
   it("422 with issues is a lever, with the issues to show on the slots", async () => {

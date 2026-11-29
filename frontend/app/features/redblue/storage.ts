@@ -30,20 +30,37 @@ const NightRecordSchema = v.pipe(
 );
 export type NightRecord = v.InferOutput<typeof NightRecordSchema>;
 
-const StateSchema = v.object({
-  levers: NightLeversSchema,
-  nights: v.record(v.pipe(v.string(), v.regex(/^[1-9][0-9]?$/)), NightRecordSchema),
-});
-export type RedBlueState = v.InferOutput<typeof StateSchema>;
+export interface RedBlueState {
+  levers: NightLevers;
+  nights: Record<string, NightRecord>;
+}
+
+const NIGHT_KEY = /^[1-9][0-9]?$/;
 
 const empty = (): RedBlueState => ({ levers: { chuan_hoa: "co_ban", extra: [] }, nights: {} });
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Read piece by piece: one malformed night (or a malformed lever pick) is dropped and the rest
+ * kept, so the next save does not overwrite good records with an empty state.
+ */
 export function readRedBlue(level: string): RedBlueState {
   if (!LEVEL.test(level)) return empty();
   try {
     const raw = window.localStorage.getItem(redBlueKey(level));
-    const parsed = v.safeParse(StateSchema, raw === null ? null : JSON.parse(raw));
-    return parsed.success ? parsed.output : empty();
+    const stored: unknown = raw === null ? null : JSON.parse(raw);
+    if (!isObject(stored)) return empty();
+    const levers = v.safeParse(NightLeversSchema, stored.levers);
+    const nights: Record<string, NightRecord> = {};
+    if (isObject(stored.nights)) {
+      for (const [key, value] of Object.entries(stored.nights)) {
+        const night = v.safeParse(NightRecordSchema, value);
+        if (NIGHT_KEY.test(key) && night.success) nights[key] = night.output;
+      }
+    }
+    return { levers: levers.success ? levers.output : empty().levers, nights };
   } catch {
     return empty();
   }
