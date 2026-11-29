@@ -165,6 +165,7 @@ export function Results({
     });
   const score = run.score;
   if (!score) return null;
+  const recorded = run.scope === "da_ghi";
   const asked = whyCase(run);
   const menu = asked && WHY_MENU[level.id]?.[asked.why];
   const ask = asked && menu && why !== "skipped" ? { c: asked.c, menu } : null;
@@ -225,16 +226,19 @@ export function Results({
       <h2 id="wb-results" tabIndex={-1} className="text-2xl font-bold tracking-tight">
         Kết quả ca tối nay
       </h2>
-      {run.scope === "da_ghi" && (
-        <p className="mt-2 text-sm text-fg-muted">
-          {VIZ_STAMP.recorded}
-          {runGraph && !sameJson(runGraph, graph) && ` · ${RECORDED_VI.notYours}`}
-        </p>
-      )}
+      {recorded && <p className="mt-2 text-sm text-fg-muted">{VIZ_STAMP.recorded}</p>}
       <div
         data-results-band=""
         className="mt-4 max-w-prose rounded-md bg-subtle p-4 chieu:max-sm:p-2"
       >
+        {recorded && (
+          <div data-recorded-notice="" className="mb-4 border-l-4 border-line-strong pl-3 text-sm">
+            <p className="font-semibold">{RECORDED_VI.notice}</p>
+            {runGraph && !sameJson(runGraph, graph) && (
+              <p className="mt-1 text-fg-muted">{RECORDED_VI.benchChanged}</p>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span aria-hidden="true" className="flex gap-1">
             {([0, 1, 2] as const).map((index) =>

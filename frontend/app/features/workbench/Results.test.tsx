@@ -7,7 +7,7 @@ import { Results } from "./Results";
 import type { RunView } from "./run";
 import type { RunMark } from "./storage";
 import type { GoldReveal, Graph } from "./schema";
-import { VIZ_STAMP } from "./copy";
+import { RECORDED_VI, VIZ_STAMP } from "./copy";
 import { frame, parseSse, readText, replay, testEnv } from "./test-fixtures";
 
 const l1 = testEnv("grounded-citation");
@@ -588,7 +588,7 @@ describe("a recorded run says so on the results (N4)", () => {
       l1,
       dense,
     );
-    expect(screen.getByText(/không phải cấu hình của bạn/)).toBeDefined();
+    expect(screen.getByText(RECORDED_VI.benchChanged)).toBeDefined();
   });
 
   it("stays quiet about the configuration when the bench is still the starter", () => {
@@ -596,7 +596,47 @@ describe("a recorded run says so on the results (N4)", () => {
     if (!starter) throw new Error("L1 starter is not drawable");
     const graph = graphFromBench(l1, starter);
     show(recorded(), graph, l1, graph);
-    expect(screen.queryByText(/không phải cấu hình của bạn/)).toBeNull();
+    expect(screen.queryByText(RECORDED_VI.benchChanged)).toBeNull();
+  });
+
+  // The log fails on purpose, so a learner who only ever sees it reads 0/3 and "Chưa đạt" as
+  // their own result. The notice sits inside the band, above the stars it would be read with.
+  it("says in the results band, above the stars, that the run is not the player's", () => {
+    show(recorded(), dense, l1, dense);
+    const band = document.querySelector("[data-results-band]");
+    const notice = band?.querySelector("[data-recorded-notice]");
+    expect(notice?.textContent).toContain(
+      "Đây là lượt ghi sẵn của cấu hình khởi đầu, chưa phải lượt của bạn. Nó trượt có chủ ý để bạn tìm ra lỗi.",
+    );
+    expect(band?.firstElementChild).toBe(notice);
+    expect(notice?.compareDocumentPosition(band?.querySelector("[data-star]") ?? band!)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("keeps the stars and the verdict stamps as the run graded them", () => {
+    show(recorded(), dense, l1, dense);
+    expect(screen.getByText(/\/3 sao/)).toBeDefined();
+    expect(document.querySelectorAll("[data-stamp]")).toHaveLength(3);
+  });
+
+  it("puts no notice on the player's own run", () => {
+    show(finishedRun({ "lib-l1-v01": trap }), dense, l1, dense);
+    expect(document.querySelector("[data-recorded-notice]")).toBeNull();
+  });
+
+  it("adds the bench line inside the notice, only when the bench has moved", () => {
+    const starter = starterBench(l1);
+    if (!starter) throw new Error("L1 starter is not drawable");
+    show(
+      recorded(),
+      graphFromBench(l1, setParam(l1, starter, "vector_search", "top_k", 9)),
+      l1,
+      dense,
+    );
+    expect(document.querySelector("[data-recorded-notice]")?.textContent).toContain(
+      "Cấu hình trên bàn thợ của bạn đã khác lượt ghi này.",
+    );
   });
 });
 

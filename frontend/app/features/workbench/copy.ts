@@ -255,9 +255,13 @@ export const RECORDED_VI = {
   open: "Xem lượt đã ghi",
   note: "Lượt chạy thật của cấu hình khởi đầu, 0 lời gọi AI.",
   failed: "Chưa xem được lượt đã ghi của màn này. Mở ca vẫn chạy bình thường.",
+  // The log fails on purpose and carries 0/3 stars; to a learner who only ever sees this run
+  // (4 AI calls a day) that reads as their own result unless it is said above the stars.
+  notice:
+    "Đây là lượt ghi sẵn của cấu hình khởi đầu, chưa phải lượt của bạn. Nó trượt có chủ ý để bạn tìm ra lỗi.",
   // §8.4: next to a bench the player has already changed, the log needs to say whose
   // configuration it is -- otherwise its numbers read as a measurement of their bench.
-  notYours: "Lượt của cấu hình khởi đầu, không phải cấu hình của bạn.",
+  benchChanged: "Cấu hình trên bàn thợ của bạn đã khác lượt ghi này.",
 } as const;
 
 /** N4: walking a finished run case by case. */
