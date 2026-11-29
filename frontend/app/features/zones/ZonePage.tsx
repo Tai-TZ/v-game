@@ -1,7 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
+import { CheckIcon } from "~/components/ui/icons";
+import { readMicro } from "~/features/micro/lastResult";
 import { microHref, warmupsBefore } from "~/features/micro/registry";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { SessionExport } from "~/features/session/SessionExport";
@@ -37,6 +39,18 @@ function ZoneHeader({ zone }: { zone: Zone }) {
   );
 }
 
+/** A warm-up already checked: its last score in words beside an icon, not in colour alone. */
+function WarmupDone({ lessonId }: { lessonId: string }) {
+  const [last] = useState(() => readMicro(lessonId));
+  if (!last) return null;
+  return (
+    <span data-warmup-done="" className="flex items-center gap-1 text-sm font-semibold">
+      <CheckIcon className="size-4 shrink-0 text-success" />
+      Đã làm · {last.score}/{last.total}
+    </span>
+  );
+}
+
 const byOrder = (zone: Zone) => [...zone.levels].sort((a, b) => a.order - b.order);
 
 /** `/play/:zoneId`: an open zone with its levels, or the locked / not found / error state. */
@@ -60,13 +74,16 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                     <span className="font-semibold">Khởi động 2 phút</span>
                     <span className="text-fg-muted"> · {lesson.title} · không tính sao</span>
                   </p>
-                  <ProjectorLink
-                    to={microHref(lesson)}
-                    aria-label={`Làm bài khởi động ${lesson.title}`}
-                    className={buttonClass("quiet")}
-                  >
-                    Làm bài khởi động
-                  </ProjectorLink>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <WarmupDone lessonId={lesson.id} />
+                    <ProjectorLink
+                      to={microHref(lesson)}
+                      aria-label={`Làm bài khởi động ${lesson.title}`}
+                      className={buttonClass("quiet")}
+                    >
+                      Làm bài khởi động
+                    </ProjectorLink>
+                  </div>
                 </li>
               )),
               <li

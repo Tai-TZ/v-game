@@ -3,11 +3,16 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CARDS, PLACES, type PlaceId } from "./dataKinds";
 import { DataKindsPage } from "./DataKindsPage";
+import { readMicro } from "./lastResult";
+import { DATA_KINDS_LESSON } from "./registry";
 import { renderLesson } from "./test-render";
 
 const show = () => renderLesson(<DataKindsPage />);
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 const row = (id: string) => {
   const el = document.querySelector<HTMLElement>(`[data-card="${id}"]`);
@@ -88,6 +93,35 @@ describe("the three-kinds micro lesson", () => {
     // Each kind that happened says what it teaches; the one that did not stays quiet.
     const lessons = [...(grade?.querySelectorAll<HTMLElement>("[data-miss-lesson]") ?? [])];
     expect(lessons.map((el) => el.dataset.missLesson)).toEqual(["vao_kho", "nhoi_loi_dan"]);
+  });
+
+  it("names the cards that went wrong, under the kind of mistake, and no other card", () => {
+    show();
+    const lookup = firstOf("tra_cuu");
+    const store = firstOf("kho_vector");
+    pickAll({ [lookup.id]: "kho_vector", [store.id]: "loi_dan" });
+    fireEvent.click(check());
+    const lesson = (miss: string) =>
+      document.querySelector<HTMLElement>(`[data-miss-lesson="${miss}"]`)?.textContent ?? "";
+    expect(lesson("vao_kho")).toContain(`«${lookup.text}»`);
+    expect(lesson("vao_kho")).not.toContain(store.text);
+    expect(lesson("nhoi_loi_dan")).toContain(`«${store.text}»`);
+    expect(lesson("nhoi_loi_dan")).not.toContain(lookup.text);
+  });
+
+  it("keeps the last checked result across a reload and shows it up top", () => {
+    show();
+    expect(document.querySelector("[data-last-result]")).toBeNull();
+    const lookup = firstOf("tra_cuu");
+    pickAll({ [lookup.id]: "kho_vector" });
+    fireEvent.click(check());
+    expect(readMicro(DATA_KINDS_LESSON.id)).toMatchObject({ score: 8, total: 9 });
+
+    // A reload: a fresh page, the same browser.
+    cleanup();
+    show();
+    expect(document.querySelector("[data-last-result]")?.textContent).toBe("Lần trước: 8/9");
+    expect(document.querySelector("[data-grade]")).toBeNull();
   });
 
   it("calls out a decoy that was followed by its wording", () => {

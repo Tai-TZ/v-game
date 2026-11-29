@@ -137,6 +137,7 @@ export function DataKindsPage() {
         <GradeBox
           lesson={DATA_KINDS}
           right={grade.right}
+          total={grade.total}
           onStartOver={() => {
             setGrade(null);
             setPicks({});
@@ -151,7 +152,12 @@ export function DataKindsPage() {
           </p>
           {MISSES.filter((miss) => grade.misses[miss] > 0).map((miss) => (
             <p key={miss} data-miss-lesson={miss} className="mt-2 max-w-prose text-sm">
-              <span className="font-semibold">{VERDICT_VI[miss]}.</span> {MISS_LESSON_VI[miss]}
+              <span className="font-semibold">{VERDICT_VI[miss]}:</span>{" "}
+              {grade.cards
+                .filter((c) => c.verdict === miss)
+                .map((c) => `«${CARDS.find((k) => k.id === c.id)?.text}»`)
+                .join(", ")}
+              . {MISS_LESSON_VI[miss]}
             </p>
           ))}
           <h2 id={`${id}-rule`} className="mt-4 font-semibold">

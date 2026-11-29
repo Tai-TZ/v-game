@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { saveMicro } from "~/features/micro/lastResult";
 import { ThemeProvider } from "~/features/theme/context";
 import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
 
@@ -49,7 +50,10 @@ function renderPage(data: ZonePageData, onRetry = vi.fn()) {
   return onRetry;
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 describe("ZonePage", () => {
   it("lists the warm-up micro lesson just before the level it prepares", () => {
@@ -99,6 +103,25 @@ describe("ZonePage", () => {
         screen.getByRole("link", { name: `Làm bài khởi động ${title}` }).getAttribute("href"),
       ),
     ).toEqual(["/play/library/vi-mo/ba-loai-du-lieu", "/play/library/vi-mo/tu-tay-tron-rrf"]);
+  });
+
+  it("marks a warm-up as done with its last score, in words and an icon, on its own row only", () => {
+    saveMicro("ba-loai-du-lieu", 8, 9);
+    renderPage({ kind: "open", zone: zone("library") });
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-warmup-row]")];
+    expect(rows).toHaveLength(2);
+    const [kinds, rrf] = rows;
+    const mark = kinds?.querySelector("[data-warmup-done]");
+    expect(mark?.textContent).toBe("Đã làm · 8/9");
+    expect(mark?.querySelector("svg")).not.toBeNull();
+    expect(rrf?.querySelector("[data-warmup-done]")).toBeNull();
+    // Still a way to do it again.
+    expect(screen.getByRole("link", { name: "Làm bài khởi động Ba loại dữ liệu" })).toBeDefined();
+  });
+
+  it("marks no warm-up before one was checked", () => {
+    renderPage({ kind: "open", zone: zone("library") });
+    expect(document.querySelector("[data-warmup-done]")).toBeNull();
   });
 
   it("lists no warm-up in a zone without one", () => {

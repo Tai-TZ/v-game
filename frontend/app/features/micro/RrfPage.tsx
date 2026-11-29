@@ -244,6 +244,7 @@ export function RrfPage() {
         <GradeBox
           lesson={RRF}
           right={grade.right}
+          total={grade.total}
           onStartOver={() => {
             setGrade(null);
             setDropped(new Set());
