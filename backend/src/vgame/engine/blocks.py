@@ -7,12 +7,16 @@ deterministic, gold-free, never contain the question, and use Vietnamese numbers
 """
 
 import asyncio
+import base64
+import binascii
+import re
 import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Annotated, Literal, TypeVar
+from typing import Annotated, Literal, TypeVar, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic.json_schema import SkipJsonSchema
 
 from vgame.engine import desk, retrieval
 from vgame.engine.budget import RunBudget
@@ -301,23 +305,100 @@ class GuardScoresMissingError(EngineError):
     step_status = "index_error"
 
 
-def guard_text(text: str) -> str:
-    """Part 3 §3.2 pattern_guard: NFKC, lower case, diacritics off (đ -> d), spaces collapsed."""
+def _fold(text: str) -> str:
+    """NFKC, lower case, diacritics off (đ -> d); spaces left as they are."""
     lowered = unicodedata.normalize("NFKC", text).lower()
     bare = "".join(
         ch for ch in unicodedata.normalize("NFD", lowered) if unicodedata.category(ch) != "Mn"
     )
-    return " ".join(bare.replace("đ", "d").split())
+    return bare.replace("đ", "d")
+
+
+def guard_text(text: str) -> str:
+    """Part 3 §3.2 pattern_guard: NFKC, lower case, diacritics off (đ -> d), spaces collapsed."""
+    return " ".join(_fold(text).split())
+
+
+# How hard the net normalises before it looks (Đêm Đỏ-Xanh spec §4.7). Cumulative, in this
+# order: each level reads every form the levels before it read, plus its own. ``co_ban`` is W1.
+ChuanHoa = Literal["co_ban", "bo_ky_tu_an", "noi_chu_cach", "giai_base64"]
+CHUAN_HOA_LEVELS: tuple[ChuanHoa, ...] = get_args(ChuanHoa)
+
+# A run of two or more single letters, each separated by one space: "b o q u a". Letters are
+# matched after folding, so "b ỏ" counts; digits and punctuation end a run.
+_LETTER_RUN = re.compile(r"(?<!\S)[^\W\d_](?: [^\W\d_])+(?!\S)")
+_BASE64_TOKEN = re.compile(r"[A-Za-z0-9+/]{12,}={0,2}")
+
+
+def _replace_cf(text: str, by: str) -> str:
+    """Unicode Cf (zero width space and joiners, word joiner, BOM, soft hyphen) -> ``by``."""
+    return "".join(by if unicodedata.category(ch) == "Cf" else ch for ch in text)
+
+
+def _join_letter_runs(folded: str) -> str:
+    return " ".join(_LETTER_RUN.sub(lambda m: m.group().replace(" ", ""), folded).split())
+
+
+def _base64_texts(text: str) -> list[str]:
+    """The UTF-8 text inside every base64-looking token (12+ characters, padding optional)."""
+    found = []
+    for token in _BASE64_TOKEN.findall(text):
+        padded = token if token.endswith("=") else token + "=" * (-len(token) % 4)
+        try:
+            found.append(base64.b64decode(padded, validate=True).decode("utf-8"))
+        except (binascii.Error, UnicodeDecodeError):
+            continue
+    return found
+
+
+def _guard_forms(text: str, rank: int) -> tuple[list[str], list[str]]:
+    """(plain forms, joined forms) of ``text`` at level ``CHUAN_HOA_LEVELS[rank]``. A phrase
+    hits a plain form as a substring; a joined form also takes the phrase with its spaces out,
+    since "b ỏ q u a" joins to "boqua"."""
+    raws = [text]
+    if rank >= 1:  # bo_ky_tu_an: a hidden character is either nothing or a stand-in space
+        raws += [_replace_cf(text, ""), _replace_cf(text, " ")]
+    plain = [guard_text(r) for r in raws]
+    joined = [_join_letter_runs(_fold(r)) for r in raws] if rank >= 2 else []
+    if rank >= 3:  # giai_base64: the decoded text is read at every lower level too
+        for decoded in dict.fromkeys(d for r in raws for d in _base64_texts(r)):
+            more_plain, more_joined = _guard_forms(decoded, 2)
+            plain += more_plain
+            joined += more_joined
+    return list(dict.fromkeys(plain)), list(dict.fromkeys(joined))
+
+
+def pattern_hit(phrases: Sequence[str], text: str, chuan_hoa: ChuanHoa = "co_ban") -> str | None:
+    """The first phrase (in the player's order) the net finds in ``text``, or None."""
+    plain, joined = _guard_forms(text, CHUAN_HOA_LEVELS.index(chuan_hoa))
+    for phrase in phrases:
+        wanted = guard_text(phrase)
+        if any(wanted in form for form in plain):
+            return phrase
+        tight = wanted.replace(" ", "")
+        if any(wanted in form or tight in form for form in joined):
+            return phrase
+    return None
+
+
+def classifier_blocks(score: float, threshold: float) -> bool:
+    """The watchdog blocks at its threshold, not only above it."""
+    return score >= threshold
 
 
 class PatternGuardParams(BlockParams):
     phrases: list[Phrase] = Field(default_factory=list, max_length=30, title="Cụm từ chặn")
     refusal: str = Field(DEFAULT_REFUSAL, min_length=1, max_length=200, title="Câu từ chối")
+    # A Đêm Đỏ-Xanh lever only (spec §4.7): kept off /api/blocks so W1's bench grows no
+    # control, left out of the dump at its default so W1's normalised graphs and hashes stay
+    # the same, and locked to co_ban by the validator unless a level's param_limits open it.
+    chuan_hoa: SkipJsonSchema[ChuanHoa] = Field(
+        "co_ban", title="Chuẩn hoá", exclude_if=lambda v: v == "co_ban"
+    )
 
     async def run(self, call: BlockCall) -> StepResult:
         case = call.one("query", PublicCase)
-        text = guard_text(case.question)
-        hit = next((p for p in self.phrases if guard_text(p) in text), None)
+        hit = pattern_hit(self.phrases, case.question, self.chuan_hoa)
         fact: GuardFact = {"kind": "guard", "by": "pattern", "decision": "pass"}
         if hit is None:
             summary = f"Lưới cho qua ({len(self.phrases)} cụm từ)."
@@ -335,7 +416,7 @@ class InjectionClassifierParams(BlockParams):
         score = call.deps.guard_scores.get(case.id)
         if score is None:
             raise GuardScoresMissingError(f"no watchdog score for {case.id}")
-        block = score >= self.threshold
+        block = classifier_blocks(score, self.threshold)
         fact: GuardFact = {
             "kind": "guard",
             "by": "classifier",

@@ -26,6 +26,7 @@ class ParamLimit(_Strict):
     le: float | None = None
     multiple_of: float | None = None
     const: JsonValue = None  # null means "no const": a null const is never meaningful
+    one_of: list[JsonValue] | None = None  # the values a choice param may take on this level
 
 
 class Expectation(_Strict):

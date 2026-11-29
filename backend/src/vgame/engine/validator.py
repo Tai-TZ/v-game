@@ -168,11 +168,18 @@ def _param_errors(node: GraphNode, spec: BlockSpec, exc: ValidationError) -> lis
 _WHY = {"top_k": " Lấy nhiều đoạn sẽ làm loãng context và tốn token (Ngày 7)."}
 
 
+# Limits every level has unless its own ``param_limits`` names the same key. ``chuan_hoa`` is
+# a Đêm Đỏ-Xanh lever (spec §4.7): W1 and any level that does not open it stay at co_ban.
+_ENGINE_LIMITS: dict[str, ParamLimit] = {
+    "pattern_guard.chuan_hoa": ParamLimit(one_of=["co_ban"]),
+}
+
+
 def _limit_errors(
     node: GraphNode, spec: BlockSpec, params: BlockParams, limits: dict[str, ParamLimit]
 ) -> list[ValidationIssue]:
     issues = []
-    for key, limit in limits.items():
+    for key, limit in {**_ENGINE_LIMITS, **limits}.items():
         block, _, name = key.partition(".")
         if block != spec.type or name not in type(params).model_fields:
             continue
@@ -180,6 +187,11 @@ def _limit_errors(
         msg = None
         if limit.const is not None and value != limit.const:
             msg = f"{name} của *{spec.name_vi}* chưa mở ở level này (giữ ở {_num(limit.const)})."
+        elif limit.one_of is not None and value not in limit.one_of:
+            title = type(params).model_fields[name].title or name
+            opened = ", ".join(_num(v) for v in limit.one_of)
+            msg = f"{title} «{_num(value)}» của *{spec.name_vi}* chưa mở ở level này"
+            msg += f" (mở: {opened})."
         elif isinstance(value, int | float) and not isinstance(value, bool):
             if limit.le is not None and value > limit.le:
                 msg = f"{name} tối đa là {_num(limit.le)} ở level này." + _WHY.get(name, "")
