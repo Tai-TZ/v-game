@@ -6,6 +6,7 @@ import { CheckIcon, CrossIcon } from "~/components/ui/icons";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { ZONE_BAR } from "~/features/zones/ui";
 
+import { readMicro, saveMicro } from "./lastResult";
 import { levelHref, type MicroLesson } from "./registry";
 
 /**
@@ -25,6 +26,8 @@ export function MicroFrame({
   how: string;
   children: ReactNode;
 }) {
+  // Read once, as the page opens: what the last visit left, not the grade of this one.
+  const [last] = useState(() => readMicro(lesson.id));
   return (
     <PageFrame back={levelHref(lesson)} backLabel={`Về màn ${lesson.levelTitle}`}>
       <div aria-hidden="true" className={`h-[5px] w-12 ${ZONE_BAR[lesson.zone]}`} />
@@ -36,6 +39,11 @@ export function MicroFrame({
       <p className="mt-2 max-w-prose text-sm text-fg-muted">
         Bài này không tốn lượt gọi AI và không tính sao. {how}
       </p>
+      {last && (
+        <p data-last-result="" className="mt-2 text-sm font-semibold tabular-nums">
+          Lần trước: {last.score}/{last.total}
+        </p>
+      )}
       {children}
     </PageFrame>
   );
@@ -77,11 +85,13 @@ export function CheckRow({
 export function GradeBox({
   lesson,
   right,
+  total,
   onStartOver,
   children,
 }: {
   lesson: MicroLesson;
   right: number;
+  total: number;
   onStartOver: () => void;
   children: ReactNode;
 }) {
@@ -89,6 +99,8 @@ export function GradeBox({
   useEffect(() => {
     box.current?.focus();
   }, []);
+  // Whatever the player checked last is what the next visit and the zone page show.
+  useEffect(() => saveMicro(lesson.id, right, total), [lesson.id, right, total]);
   return (
     <div
       ref={box}

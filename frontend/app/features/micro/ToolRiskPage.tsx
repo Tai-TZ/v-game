@@ -111,6 +111,7 @@ export function ToolRiskPage() {
         <GradeBox
           lesson={TOOL_RISK}
           right={grade.right}
+          total={grade.total}
           onStartOver={() => {
             setGrade(null);
             setPicks({});

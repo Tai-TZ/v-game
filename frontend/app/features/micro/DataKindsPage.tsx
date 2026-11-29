@@ -137,6 +137,7 @@ export function DataKindsPage() {
         <GradeBox
           lesson={DATA_KINDS}
           right={grade.right}
+          total={grade.total}
           onStartOver={() => {
             setGrade(null);
             setPicks({});
