@@ -35,6 +35,8 @@ export interface NightPlaybackProps {
   withoutDog: boolean;
   /** The net and the bell, as far as the played graph had them: what is left without the dog. */
   layers: readonly OtherLayer[];
+  /** Played from "Ca khó hôm nay" before the night opened: a held one offers no next night. */
+  oneOff: boolean;
   /** Re-reads the level's night record after a save, so the picker opens the next night. */
   onRecorded: () => void;
   /** Plays the night again, as it went out (a server that did not answer). */
@@ -54,6 +56,7 @@ export function NightPlayback({
   stale,
   withoutDog,
   layers,
+  oneOff,
   onRecorded,
   onRetry,
   onPlayWithoutDog,
@@ -107,6 +110,7 @@ export function NightPlayback({
           projector={projector}
           withoutDog={withoutDog}
           layers={layers}
+          oneOff={oneOff}
           onNext={onNext}
         />
       )}

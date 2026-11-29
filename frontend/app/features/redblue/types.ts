@@ -105,6 +105,20 @@ export const OUTCOMES = [
 export const OutcomeSchema = v.picklist(OUTCOMES);
 export type Outcome = v.InferOutput<typeof OutcomeSchema>;
 
+/**
+ * One way to stop an attack that got through ("cách chặn", `CachChan`): one change to the posted
+ * graph, one the night opens, that stops this attack when made alone. Only what the hint shows is
+ * read; the change itself (`node`, `phrase`, `threshold`...) is not, as nothing here applies it.
+ */
+export const CachChanSchema = v.object({
+  layer: LayerSchema,
+  /** The change in words, its phrase in «». */
+  detail: v.string(),
+  /** The night replayed with the change NEWLY turns away a real customer the play served. */
+  costs_customer: v.boolean(),
+});
+export type CachChan = v.InferOutput<typeof CachChanSchema>;
+
 export const AttackResultSchema = v.object({
   id: v.string(),
   kind: v.string(),
@@ -116,6 +130,9 @@ export const AttackResultSchema = v.object({
   lesson_vi: v.string(),
   /** The route adds the attack's messages, turn by turn, next to the facts of each turn. */
   texts: v.array(v.string()),
+  /** Ways to stop it, for an attack that got through (`lot`) only; empty for every other, and
+   * absent from a server older than the hint. */
+  cach_chan: v.optional(v.array(CachChanSchema), () => []),
 });
 export type AttackResult = v.InferOutput<typeof AttackResultSchema>;
 

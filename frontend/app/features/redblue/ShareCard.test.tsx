@@ -61,6 +61,7 @@ function play(result: NightResult = every, projector = false) {
       stale={false}
       withoutDog={false}
       layers={["luoi", "chuong"]}
+      oneOff={false}
       onRecorded={() => undefined}
       onRetry={() => undefined}
       onPlayWithoutDog={() => undefined}

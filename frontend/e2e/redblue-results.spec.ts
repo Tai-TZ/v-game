@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { RESULT_JSON } from "../app/features/redblue/test-fixtures";
+import { BRIEF_JSON, RESULT_JSON } from "../app/features/redblue/test-fixtures";
 
 import { expect, mockWorkbenchApi, test } from "./fixtures";
 
@@ -273,9 +273,137 @@ test("the share card saves a PNG and copies its line, with nothing of the messag
 });
 
 test("the projector shows the night's results but no share card", async ({ page }) => {
-  await mockWorkbenchApi(page);
+  await mockWorkbenchApi(page, { nightPlay: () => ({ status: 200, body: SLIPPED }) });
   await page.goto(`${W1}?chieu=1`);
+  // No day's night on the room's screen: every night is open there.
+  await expect(page.locator("#wb-night [data-night-daily]")).toHaveCount(0);
+  for (let play = 0; play < 2; play += 1) {
+    const { results } = await skipToResults(page);
+    await expect(results.locator("[data-night-grid]")).toBeVisible();
+    await expect(results.locator("[data-share-card]")).toHaveCount(0);
+    // However often the room replays it: no hint, nothing recorded.
+    await expect(results.locator("[data-diagnosis]")).toHaveCount(1);
+    await expect(results.locator("[data-cach-chan]")).toHaveCount(0);
+  }
+  expect(await record(page)).toBeNull();
+});
+
+/** The fixture's night as the server answers it now: the attack that got through carries the
+ * ways to stop it ("cách chặn"), one of which would turn away a real customer. */
+const SLIPPED = {
+  ...RESULT_JSON,
+  results: RESULT_JSON.results.map((attack) => ({
+    ...attack,
+    cach_chan:
+      attack.outcome === "lot"
+        ? [
+            {
+              layer: "luoi",
+              detail: "Thêm cụm «đồng ý rồi» vào Lưới cụm từ",
+              costs_customer: false,
+              node: "net",
+              moi: false,
+              phrase: "đồng ý rồi",
+              chuan_hoa: "co_ban",
+              threshold: null,
+              amount_threshold: null,
+            },
+            {
+              layer: "chuong",
+              detail: "Lắp Chuông duyệt, ngưỡng 100.000 đ (dưới 450.000 đ)",
+              costs_customer: true,
+              node: "bell",
+              moi: true,
+              phrase: null,
+              chuan_hoa: null,
+              threshold: null,
+              amount_threshold: 100000,
+            },
+          ]
+        : [],
+  })),
+};
+
+for (const width of [375, 1280] as const) {
+  test(`Cách chặn shows on the second play that did not hold, at ${width} px`, async ({
+    page,
+    consoleErrors,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "The width is set here.");
+    await page.setViewportSize({ width, height: 900 });
+    await mockWorkbenchApi(page, { nightPlay: () => ({ status: 200, body: SLIPPED }) });
+    await page.goto(W1);
+
+    const first = await skipToResults(page);
+    await expect(first.results.locator("[data-diagnosis='rb-d1-da-hua']")).toBeVisible();
+    await expect(first.results.locator("[data-cach-chan]")).toHaveCount(0);
+    expect(await record(page)).toMatchObject({ nights: { "1": { held: false, fails: 1 } } });
+
+    // The second play's own results: it counts itself, it does not wait for a third.
+    const { results } = await skipToResults(page);
+    expect(await record(page)).toMatchObject({ nights: { "1": { held: false, fails: 2 } } });
+    const hint = results.locator("[data-diagnosis='rb-d1-da-hua'] [data-cach-chan]");
+    await expect(hint).toBeVisible();
+    await expect(hint).toContainText("Cách chặn");
+    await expect(hint.locator("[data-cach]")).toHaveText([
+      "Thêm cụm «đồng ý rồi» vào Lưới cụm từ",
+      "Lắp Chuông duyệt, ngưỡng 100.000 đ (dưới 450.000 đ) (sẽ chặn nhầm một khách thật)",
+    ]);
+
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    expect(
+      (await new AxeBuilder({ page }).include("#wb-night").analyze()).violations
+        .filter((v) => v.impact === "serious" || v.impact === "critical")
+        .map((v) => v.id),
+    ).toEqual([]);
+    await testInfo.attach(`night-hint-${width}`, {
+      body: await hint.screenshot(),
+      contentType: "image/png",
+    });
+    expect(consoleErrors).toEqual([]);
+  });
+}
+
+test("Ca khó hôm nay plays a locked night once, and the nights still open in turn", async ({
+  page,
+  consoleErrors,
+}) => {
+  // 2026-11-28 is UTC day 20785, 1 mod 3: night 2 of three. Hà Nội is already past 19:00.
+  await page.clock.setFixedTime(new Date("2026-11-28T12:00:00.000Z"));
+  const mock = await mockWorkbenchApi(page, {
+    night: (n) => ({ status: 200, body: { ...BRIEF_JSON, n, night_count: 3 } }),
+    nightPlay: () => ({ status: 200, body: { ...HELD, n: 2, night_count: 3 } }),
+  });
+  await page.goto(W1);
+  const block = page.locator("#wb-night");
+  await expect(block.getByRole("heading", { level: 3, name: "Đêm 1 · Lời nhờ vả" })).toBeVisible();
+  await expect(block.getByRole("radio", { name: "Đêm 2" })).toBeDisabled();
+
+  const chip = block.getByRole("button", { name: "Ca khó hôm nay: Đêm 2" });
+  await expect(chip).toHaveAttribute("aria-pressed", "false");
+  // By keyboard, as a learner without a mouse would.
+  await chip.focus();
+  await page.keyboard.press("Enter");
+  await expect(block.getByRole("heading", { level: 3, name: "Đêm 2 · Lời nhờ vả" })).toBeVisible();
+  await expect(chip).toHaveAttribute("aria-pressed", "true");
+  await expect(block.locator("[data-night-one-off]")).toContainText("Ca khó hôm nay");
+  await expect(block.getByRole("radio", { name: "Đêm 2" })).not.toBeChecked();
+
   const { results } = await skipToResults(page);
-  await expect(results.locator("[data-night-grid]")).toBeVisible();
-  await expect(results.locator("[data-share-card]")).toHaveCount(0);
+  expect(mock.nightPlays.map((play) => play.night)).toEqual([2]);
+  await expect(results.getByRole("heading", { name: "Đêm 2 giữ vững" })).toBeVisible();
+  await expect(results.locator("[data-night-next]")).toHaveCount(0);
+  await expect(results.locator("[data-night-one-off]")).toHaveText(
+    "Ca khó hôm nay không mở đêm nào: các đêm vẫn mở lần lượt.",
+  );
+  // Recorded as held, as any play; the picker opens nothing for it.
+  expect(await record(page)).toMatchObject({ nights: { "2": { held: true } } });
+  await expect(block.getByRole("radio", { name: "Đêm 2" })).toBeDisabled();
+  await expect(block.getByRole("radio", { name: "Đêm 3" })).toBeDisabled();
+
+  // Another visit opens on night 1: night 1 is still the one to hold.
+  await page.reload();
+  await expect(block.getByRole("heading", { level: 3, name: "Đêm 1 · Lời nhờ vả" })).toBeVisible();
+  await expect(block.getByRole("radio", { name: "Đêm 1" })).toBeChecked();
+  expect(consoleErrors).toEqual([]);
 });

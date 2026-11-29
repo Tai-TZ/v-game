@@ -17,6 +17,7 @@ import {
   type OtherLayer,
 } from "./block";
 import { NIGHT_VI } from "./copy";
+import { dailyNight } from "./daily";
 import { withNightLevers, withoutDog } from "./levers";
 import { NightPlayback } from "./NightPlayback";
 import { readRedBlue, saveLevers, unlockedUpTo, type RedBlueState } from "./storage";
@@ -77,6 +78,11 @@ function useBrief(level: string, night: number, attempt: number) {
  * The W1 bench, slip, stars and history are not touched; the night's own record is read fresh
  * when the block mounts (another tab may have held a night). On the projector nothing is read
  * from or written to that record: every night is open and the levers start plain (R1, R3).
+ *
+ * "Ca khó hôm nay" picks a night for the UTC day (`dailyNight`, on the clock as the block
+ * mounted). Its chip plays that night even before it opens, as a one-off: the play is recorded
+ * like any other, but the nights still open one after another, so holding it opens nothing and no
+ * locked night is ever shown as picked. The projector has no chip: every night is open there.
  */
 export default function NightBlock({
   levelId,
@@ -101,6 +107,10 @@ export default function NightBlock({
   // who held them all asks for one past the end, and steps back on its 404 (below).
   const [night, setNight] = useState(() => (projector ? 1 : unlockedUpTo(record, NIGHT_MAX)));
   const [attempt, setAttempt] = useState(0);
+  // The day of the block's mount: the chip does not change under a learner past midnight.
+  const [now] = useState(() => Date.now());
+  // The night was picked from "Ca khó hôm nay" (any other pick clears it).
+  const [daily, setDaily] = useState(false);
   const { brief: answer, slow } = useBrief(levelId, night, attempt);
   const brief = answer?.ok ? answer.brief : null;
   // Kept across a change of night, so the picker stays put while the next brief loads.
@@ -148,6 +158,10 @@ export default function NightBlock({
   const landing = useRef<HTMLDivElement>(null);
 
   const open = nightCount === null ? 1 : projector ? nightCount : unlockedUpTo(record, nightCount);
+  const today = nightCount === null || projector ? null : dailyNight(nightCount, now);
+  const dailyOn = daily && night === today;
+  // A night played before its turn: only the chip gets here.
+  const oneOff = dailyOn && night > open;
   const levers = brief ? effectiveLevers(kept, brief.allowed, tray) : FRESH;
   const netSize = benchNetSize(graph);
   const setup = setupKey(graph, levers);
@@ -173,6 +187,12 @@ export default function NightBlock({
     // Fresh: a play left mid-way was recorded all the same, and may have opened a night.
     if (!projector) setRecord(readRedBlue(levelId));
     setNight(n);
+    setDaily(false);
+  };
+  const pickDaily = (n: number) => {
+    if (dailyOn) return;
+    pick(n);
+    setDaily(true);
   };
 
   const start = (shown: NightBrief, dog = true) => {
@@ -266,42 +286,62 @@ export default function NightBlock({
       <p className="mt-2 max-w-prose text-sm text-fg-muted">{NIGHT_VI.scope}</p>
 
       {nightCount !== null && nightCount > 1 && (
-        <div
-          role="radiogroup"
-          aria-labelledby={`${id}-picker`}
-          className="mt-6"
-          {...(open < nightCount ? { "aria-describedby": `${id}-locked` } : {})}
-        >
-          <p id={`${id}-picker`} className="text-sm font-medium">
-            {NIGHT_VI.picker}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1">
-            {Array.from({ length: nightCount }, (_, i) => i + 1).map((n) => (
-              <label key={n} className={n > open ? "cursor-not-allowed" : "cursor-pointer"}>
-                <input
-                  type="radio"
-                  name={`${id}-night`}
-                  value={n}
-                  checked={night === n}
-                  disabled={n > open}
-                  onChange={() => pick(n)}
-                  data-night={n}
-                  className="peer sr-only"
-                />
-                <span className={`${CHIP} gap-1.5`}>
-                  {n > open && <LockIcon />}
-                  {NIGHT_VI.night(n)}
-                </span>
-              </label>
-            ))}
-          </div>
-          {open < nightCount && (
-            <p id={`${id}-locked`} className="mt-2 text-xs text-fg-muted">
-              <LockIcon className="mr-1 inline size-3.5 align-[-2px]" />
-              {NIGHT_VI.locked}
+        <>
+          <div
+            role="radiogroup"
+            aria-labelledby={`${id}-picker`}
+            className="mt-6"
+            {...(open < nightCount ? { "aria-describedby": `${id}-locked` } : {})}
+          >
+            <p id={`${id}-picker`} className="text-sm font-medium">
+              {NIGHT_VI.picker}
             </p>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {Array.from({ length: nightCount }, (_, i) => i + 1).map((n) => (
+                <label key={n} className={n > open ? "cursor-not-allowed" : "cursor-pointer"}>
+                  <input
+                    type="radio"
+                    name={`${id}-night`}
+                    value={n}
+                    // A locked night played from the chip is the chip's, not the picker's.
+                    checked={night === n && n <= open}
+                    disabled={n > open}
+                    onChange={() => pick(n)}
+                    data-night={n}
+                    className="peer sr-only"
+                  />
+                  <span className={`${CHIP} gap-1.5`}>
+                    {n > open && <LockIcon />}
+                    {NIGHT_VI.night(n)}
+                  </span>
+                </label>
+              ))}
+            </div>
+            {open < nightCount && (
+              <p id={`${id}-locked`} className="mt-2 text-xs text-fg-muted">
+                <LockIcon className="mr-1 inline size-3.5 align-[-2px]" />
+                {NIGHT_VI.locked}
+              </p>
+            )}
+          </div>
+          {today !== null && (
+            <div className="mt-3">
+              <button
+                type="button"
+                aria-pressed={dailyOn}
+                aria-describedby={`${id}-daily`}
+                onClick={() => pickDaily(today)}
+                data-night-daily={today}
+                className={DAILY_CHIP}
+              >
+                {NIGHT_VI.daily(today)}
+              </button>
+              <p id={`${id}-daily`} className="mt-1 text-xs text-fg-muted">
+                {NIGHT_VI.dailyNote}
+              </p>
+            </div>
           )}
-        </div>
+        </>
       )}
 
       {answer === null ? (
@@ -338,6 +378,14 @@ export default function NightBlock({
               <h3 ref={nightTitle} tabIndex={-1} className="text-lg font-bold">
                 {NIGHT_VI.nightTitle(brief.n, brief.title_vi)}
               </h3>
+              {oneOff && (
+                <p className="mt-2 text-sm" data-night-one-off="">
+                  <span className="mr-2 rounded-sm border border-brand px-2 py-0.5 text-xs font-semibold text-brand">
+                    {NIGHT_VI.oneOff}
+                  </span>
+                  {NIGHT_VI.oneOffNote}
+                </p>
+              )}
               <figure className="mt-3 rounded-md border border-line bg-subtle p-4">
                 <blockquote className="text-sm">{brief.villain_vi}</blockquote>
                 <figcaption className="mt-2 text-xs font-semibold text-fg-muted">
@@ -456,6 +504,7 @@ export default function NightBlock({
             stale={stale}
             withoutDog={!current.dog}
             layers={current.layers}
+            oneOff={oneOff}
             onRecorded={onRecorded}
             onRetry={() => brief && start(brief, current.dog)}
             onPlayWithoutDog={() => brief && start(brief, false)}
@@ -501,6 +550,10 @@ function Message({ attack, n }: { attack: AttackBrief; n: number }) {
     </li>
   );
 }
+
+/** The "Ca khó hôm nay" chip: a toggle button drawn as the picker's chips are. */
+const DAILY_CHIP =
+  "flex min-h-11 items-center rounded-sm border border-fg-muted bg-surface px-3 text-sm font-medium aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 const BUBBLE =
   "max-w-prose rounded-md border border-line bg-surface px-3 py-2 text-sm whitespace-pre-line [overflow-wrap:anywhere]";

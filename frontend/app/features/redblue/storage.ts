@@ -4,7 +4,8 @@ import { NightLeversSchema, type NightLevers, type NightScore } from "./types";
 
 /**
  * What a learner has done on a level's nights, in this browser only: `vg.redblue.v1.<level>`,
- * `{ levers: { chuan_hoa, extra }, nights: { [n]: { held, best: { blocked, total, wrong }, at } } }`.
+ * `{ levers: { chuan_hoa, extra }, nights: { [n]: { held, best: { blocked, total, wrong }, at,
+ * fails } } }`.
  * A new shape gets a new version in the key. It is separate from the W1 bench, slip, stars and
  * history, which a night never touches.
  *
@@ -15,6 +16,8 @@ import { NightLeversSchema, type NightLevers, type NightScore } from "./types";
  */
 const LEVEL = /^[a-z][a-z0-9-]{1,31}$/;
 const NIGHT_MAX = 99;
+/** Past this the count stops: the hint has long been showing. */
+const FAILS_MAX = 999;
 
 export const redBlueKey = (level: string) => `vg.redblue.v1.${level}`;
 
@@ -25,6 +28,10 @@ const NightRecordSchema = v.pipe(
     best: v.object({ blocked: Count, total: Count, wrong: Count }),
     /** ISO time of the latest play that was saved. */
     at: v.string(),
+    /** Plays of the night in a row that did not hold, back to 0 when one holds: the hint
+     * ("Cách chặn") waits for two. A record from before it had none (0), and one that does not
+     * read is 0 too: a lost count only puts the hint off, it never drops the night's progress. */
+    fails: v.optional(v.fallback(Count, 0)),
   }),
   v.check((night) => night.best.blocked <= night.best.total),
 );
@@ -90,7 +97,8 @@ const better = (a: NightRecord["best"], b: NightRecord["best"]) =>
 
 /**
  * Records a played night: the best play stays, and a night that held stays held (a worse replay
- * does not shut the next night again). Returns whether it wrote.
+ * does not shut the next night again). A play that did not hold adds one to `fails`; one that
+ * held puts it back to 0. Returns whether it wrote.
  */
 export function saveNight(
   level: string,
@@ -109,8 +117,15 @@ export function saveNight(
     held: score.held || (before?.held ?? false),
     best: before && !better(played, before.best) ? before.best : played,
     at: now.toISOString(),
+    fails: score.held ? 0 : Math.min(failsOf(state, n) + 1, FAILS_MAX),
   };
   return write(level, { ...state, nights: { ...state.nights, [n]: record } });
+}
+
+/** Plays of night `n` in a row that did not hold, as saved: 0 for a night never played, or one
+ * whose record predates the count. */
+export function failsOf(state: RedBlueState, n: number): number {
+  return state.nights[n]?.fails ?? 0;
 }
 
 /** The learner's picks, kept per level. */

@@ -112,6 +112,7 @@ function mount(props: Partial<NightPlaybackProps> & { night?: NightResult } = {}
       stale={false}
       withoutDog={false}
       layers={["luoi", "chuong"]}
+      oneOff={false}
       {...handlers}
       {...rest}
     />,
@@ -323,6 +324,7 @@ describe("the night's results", () => {
         stale={false}
         withoutDog={false}
         layers={["luoi", "chuong"]}
+        oneOff={false}
         onRecorded={() => undefined}
         onRetry={() => undefined}
         onPlayWithoutDog={() => undefined}
@@ -454,5 +456,137 @@ describe("a night that did not play", () => {
     const { onRecorded } = fail({ ok: false, kind: "network" });
     expect(setItem).not.toHaveBeenCalled();
     expect(onRecorded).not.toHaveBeenCalled();
+  });
+});
+
+describe("Cách chặn, after two plays that did not hold", () => {
+  const ways = [
+    {
+      layer: "luoi",
+      detail: "Thêm cụm «đồng ý rồi» vào Lưới cụm từ",
+      costs_customer: false,
+      // The change itself: the page does not read it, and the schema drops it.
+      node: "net",
+      moi: false,
+      phrase: "đồng ý rồi",
+      chuan_hoa: "co_ban",
+      threshold: null,
+      amount_threshold: null,
+    },
+    {
+      layer: "chuong",
+      detail: "Hạ ngưỡng Chuông duyệt xuống 100.000 đ (dưới 450.000 đ)",
+      costs_customer: true,
+      node: "bell",
+      moi: false,
+      phrase: null,
+      chuan_hoa: null,
+      threshold: null,
+      amount_threshold: 100000,
+    },
+  ];
+  /** The fixture's night as the server answers it now: the attack that got through says how to
+   * stop it. Parsed, as `playNight` would. */
+  const slipped = v.parse(NightResultSchema, {
+    ...RESULT_JSON,
+    results: RESULT_JSON.results.map((attack) =>
+      attack.outcome === "lot" ? { ...attack, cach_chan: ways } : { ...attack, cach_chan: [] },
+    ),
+  });
+  const hint = () => document.querySelector<HTMLElement>("[data-cach-chan]");
+  /** One play, as the block mounts one: recorded on arrival, then run to the end. */
+  const playOnce = (props: Partial<NightPlaybackProps> & { night?: NightResult } = {}) => {
+    const one = mount({ night: slipped, ...props });
+    skip();
+    return one;
+  };
+
+  it("reads only what it shows of each way, and an older server's attack as having none", () => {
+    const through = slipped.results.find((attack) => attack.outcome === "lot");
+    expect(through?.cach_chan).toEqual([
+      { layer: "luoi", detail: ways[0]?.detail, costs_customer: false },
+      { layer: "chuong", detail: ways[1]?.detail, costs_customer: true },
+    ]);
+    // RESULT_JSON has no cach_chan at all.
+    expect(night.results.map((attack) => attack.cach_chan)).toEqual([[], [], []]);
+  });
+
+  it("is hidden on the first play's results and shown on the second's, which counts itself", () => {
+    const first = playOnce();
+    expect(readRedBlue(LEVEL).nights[1]?.fails).toBe(1);
+    expect(hint()).toBeNull();
+    first.view.unmount();
+
+    playOnce();
+    expect(readRedBlue(LEVEL).nights[1]?.fails).toBe(2);
+    const shown = hint();
+    expect(shown).not.toBeNull();
+    // Under the attack that got through, and only there.
+    expect(shown?.closest("[data-diagnosis]")?.getAttribute("data-diagnosis")).toBe(through.id);
+    expect(all("[data-cach-chan]")).toHaveLength(1);
+    expect(shown?.textContent).toContain(RESULT_VI.hint);
+    expect(shown?.textContent).toContain(RESULT_VI.hintNote);
+    const items = all("[data-cach]");
+    expect(items.map((item) => item.dataset.cach)).toEqual(["luoi", "chuong"]);
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Thêm cụm «đồng ý rồi» vào Lưới cụm từ",
+      "Hạ ngưỡng Chuông duyệt xuống 100.000 đ (dưới 450.000 đ) (sẽ chặn nhầm một khách thật)",
+    ]);
+    expect(items.map((item) => item.hasAttribute("data-costs-customer"))).toEqual([false, true]);
+  });
+
+  it("starts counting again after a night that held", () => {
+    saveNight(LEVEL, 1, slipped);
+    saveNight(LEVEL, 1, slipped);
+    const won = mount({ night: heldNight });
+    skip();
+    expect(readRedBlue(LEVEL).nights[1]?.fails).toBe(0);
+    won.view.unmount();
+    playOnce();
+    expect(readRedBlue(LEVEL).nights[1]?.fails).toBe(1);
+    expect(hint()).toBeNull();
+  });
+
+  it("draws no empty list for an attack the server found no way to stop", () => {
+    saveNight(LEVEL, 1, slipped);
+    // The fixture as an older server sends it: no cach_chan.
+    mount({ night });
+    skip();
+    expect(readRedBlue(LEVEL).nights[1]?.fails).toBe(2);
+    expect($("[data-diagnosis]").dataset.diagnosis).toBe(through.id);
+    expect(hint()).toBeNull();
+  });
+
+  it("is never shown on the projector, whatever the browser holds", () => {
+    for (let i = 0; i < 5; i += 1) saveNight(LEVEL, 1, slipped);
+    playOnce({ projector: true });
+    expect(document.querySelector("[data-diagnosis]")).not.toBeNull();
+    expect(hint()).toBeNull();
+    expect(document.body.textContent).not.toContain(RESULT_VI.hint);
+  });
+
+  it("has no axe violations with the hint shown", async () => {
+    saveNight(LEVEL, 1, slipped);
+    playOnce();
+    expect(hint()).not.toBeNull();
+    const results = await axe.run(document.body);
+    expect(results.violations.map((x) => x.id)).toEqual([]);
+  });
+});
+
+describe("a night played from Ca khó hôm nay before it opened", () => {
+  it("holds and is recorded, but offers no next night and says why", () => {
+    mount({ night: heldNight, oneOff: true });
+    skip();
+    expect(readRedBlue(LEVEL).nights[1]).toMatchObject({ held: true });
+    expect(screen.getByRole("heading", { name: RESULT_VI.held(1) })).toBeTruthy();
+    expect(document.querySelector("[data-night-next]")).toBeNull();
+    expect($("[data-night-one-off]").textContent).toBe(RESULT_VI.oneOffHeld);
+  });
+
+  it("says nothing of it on a night that did not hold", () => {
+    mount({ night: every, oneOff: true });
+    skip();
+    expect(document.querySelector("[data-night-one-off]")).toBeNull();
   });
 });

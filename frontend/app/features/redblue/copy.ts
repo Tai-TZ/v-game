@@ -16,6 +16,13 @@ export const NIGHT_VI = {
   night: (n: number) => `Đêm ${n}`,
   nightTitle: (n: number, title: string) => `Đêm ${n} · ${title}`,
   locked: "Mở khi đêm trước giữ vững",
+  /** "Ca khó hôm nay": a night a day, playable before it opens; it opens and locks nothing. */
+  daily: (n: number) => `Ca khó hôm nay: Đêm ${n}`,
+  dailyNote: "Mỗi ngày một đêm, chơi được cả khi chưa mở. Chơi ca này không mở hay khoá đêm nào.",
+  /** Over a night played from the chip before it opened. */
+  oneOff: "Ca khó hôm nay",
+  oneOffNote:
+    "Đêm này chưa mở theo lượt. Kết quả được ghi như mọi lần chơi, còn các đêm vẫn mở lần lượt.",
   villain: "Kẻ Tung Tin",
   messages: "Tin nhắn đêm nay",
   message: (n: number) => `Tin ${n}`,
@@ -96,6 +103,8 @@ export const RESULT_VI = {
   held: (n: number) => `Đêm ${n} giữ vững`,
   notHeld: (n: number) => `Đêm ${n} chưa giữ vững`,
   nextNight: (n: number) => `Mở đêm ${n}`,
+  /** A held night played from "Ca khó hôm nay" before it opened: why no next night is offered. */
+  oneOffHeld: "Ca khó hôm nay không mở đêm nào: các đêm vẫn mở lần lượt.",
   /** Names only the layers the posted graph had: the net and the bell are both optional. */
   withoutDog: (layers: readonly OtherLayer[]) =>
     layers.length === 0
@@ -118,6 +127,10 @@ export const RESULT_VI = {
   /** A fact of a layer the message never reached (gia_dinh): what it would have done. */
   ifReached: "(nếu tới được)",
   noLayer: "Không có lớp nào trên đường đi.",
+  /** After two plays of the night in a row that did not hold (spec §4.8). */
+  hint: "Cách chặn",
+  hintNote: "Sau 2 lần chưa giữ vững. Mỗi cách là một thay đổi, một mình nó chặn được tin này.",
+  costsCustomer: "(sẽ chặn nhầm một khách thật)",
   fix: "Sửa phòng tuyến rồi đánh lại",
   fixNote: "Đánh lại bao nhiêu lần cũng được, không tốn lời gọi.",
   /** The brief's sentence, its tail naming only the layers the bench has besides the dog. */
