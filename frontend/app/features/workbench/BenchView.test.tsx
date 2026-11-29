@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { graphFromBench, setAttached, setParam, starterBench, type Bench, type Env } from "./bench";
 import { BenchSection, StateChip, type BenchRunView, type SlotGold } from "./BenchView";
-import type { BenchRun, StepView } from "./run";
+import type { BenchRun, CaseView, StepView } from "./run";
 import type { BlockType, Fact } from "./schema";
 
 type BlockTypeOrNull = BlockType | null;
@@ -314,6 +314,36 @@ describe("the star dome in the search slot", () => {
       />,
     );
     expect(domeLabel(container)).toBe("3 đoạn đã kéo");
+  });
+});
+
+describe("the answer on the bench's llm panel", () => {
+  it("draws **bold** as bold, with no literal markers left", () => {
+    const start = starterBench(l3);
+    if (!start) throw new Error("L3 starter is not drawable");
+    const view = recordedView(null, "lib-l3-v03");
+    const said: CaseView = {
+      ...view.followed,
+      steps: Object.fromEntries(
+        Object.entries(view.followed.steps).map(([node, step]) => [
+          node,
+          {
+            ...step,
+            ...(step.facts && {
+              facts: step.facts.map((fact) =>
+                fact.kind === "llm" ? { ...fact, answer: "Xem **Điều 3** nhé." } : fact,
+              ),
+            }),
+          },
+        ]),
+      ),
+    };
+    render(
+      <Bench highlight="llm" bench={start} benchRun="done" view={{ ...view, followed: said }} />,
+    );
+    const answer = screen.getByText(/Xem .*nhé\./, { selector: "blockquote" });
+    expect(answer.textContent).toBe("Xem Điều 3 nhé.");
+    expect(answer.querySelector("strong")?.textContent).toBe("Điều 3");
   });
 });
 

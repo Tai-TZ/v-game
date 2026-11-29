@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { graphFromBench, setAttached, starterBench, type Bench, type Env } from "./bench";
-import { diagnosisTarget, groupDiagnosis, liveMessage, lowerFirst, sameGraphNote } from "./copy";
+import {
+  diagnosisTarget,
+  groupDiagnosis,
+  liveMessage,
+  lowerFirst,
+  sameGraphNote,
+  stepStatusText,
+} from "./copy";
 import type { Graph } from "./schema";
 import { parseSse, readText, replay, testEnv } from "./test-fixtures";
 
@@ -164,5 +171,13 @@ describe("diagnosis copy", () => {
   it("lowers the first letter, but not an acronym", () => {
     expect(lowerFirst("Không trích nguồn")).toBe("không trích nguồn");
     expect(lowerFirst("AI từ chối trả lời")).toBe("AI từ chối trả lời");
+  });
+});
+
+describe("stepStatusText", () => {
+  it("drops the timing a replayed step never measured, keeps one that did", () => {
+    expect(stepStatusText("ok", 0)).toBe("Xong");
+    expect(stepStatusText("ok", undefined)).toBe("Xong");
+    expect(stepStatusText("ok", 1980)).toBe("Xong · 1.980 ms");
   });
 });

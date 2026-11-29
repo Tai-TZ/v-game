@@ -1102,6 +1102,104 @@ test.describe("the cheap try (B5)", () => {
     expect(kept.history).toBeNull();
   });
 
+  // Production gives a learner 4 AI calls a day: most only ever see this run, so it has to be
+  // honest about whose it is, grade their slip, and read as prose.
+  test("tells the learner the recorded run is not theirs, and grades their slip against it", async ({
+    page,
+  }) => {
+    await mockWorkbenchApi(page, {
+      post: () => ({ status: 503, body: { detail: "Máy chủ đang ngủ." } }),
+    });
+    await page.goto(L1);
+    const slip = page.getByRole("region", { name: "Đoán trước khi mở ca" });
+    await slip.getByRole("group", { name: "Đạt mấy/10?" }).getByText("3", { exact: true }).click();
+    const first = slip.getByRole("group", { name: "Câu #1 · Câu mẫu" });
+    await first.getByText("Đạt", { exact: true }).click();
+    await first.getByText("Chắc", { exact: true }).click();
+    await page.getByRole("button", { name: "Xem lượt đã ghi" }).click();
+
+    // The notice is the first thing in the band, above the stars and the stamps it explains.
+    const band = page.locator("[data-results-band]");
+    const notice = band.locator("[data-recorded-notice]");
+    await expect(notice).toContainText(
+      "Đây là lượt ghi sẵn của cấu hình khởi đầu, chưa phải lượt của bạn. Nó trượt có chủ ý để bạn tìm ra lỗi.",
+    );
+    await expect(notice).not.toContainText("đã khác lượt ghi này");
+    const above = await notice.evaluate(
+      (el) =>
+        el.getBoundingClientRect().bottom <=
+        (document.querySelector("[data-star]")?.getBoundingClientRect().top ?? 0),
+    );
+    expect(above).toBe(true);
+    await expect(page.getByText("0/3 sao", { exact: true })).toBeVisible();
+
+    // The slip, graded like a live run's.
+    const result = page.getByRole("region", { name: "Phiếu đoán của bạn" });
+    await expect(result).toContainText("Bạn đoán 3 câu đạt; thực tế 0/10 câu đạt. Lệch 3 câu.");
+    await expect(result.getByText("Bất ngờ ở câu #1")).toBeVisible();
+    await expect(page.getByText("Đoán đúng 0/1 câu đã đoán.").first()).toBeVisible();
+
+    // Still nobody's attempt.
+    const kept = await page.evaluate(() => ({
+      progress: window.localStorage.getItem("vg-progress-v1"),
+      history: window.localStorage.getItem("vg.history.v1.grounded-citation"),
+      draft: window.localStorage.getItem("vg.guess.v1.grounded-citation"),
+    }));
+    expect(kept).toEqual({ progress: null, history: null, draft: null });
+    await expect(page.locator("#wb-hints")).toHaveCount(0);
+
+    // A bench the learner has since changed is said to differ.
+    await page.getByRole("switch", { name: "Gắn Vòm Sao" }).check();
+    await expect(notice).toContainText("Cấu hình trên bàn thợ của bạn đã khác lượt ghi này.");
+  });
+
+  test("reads the recorded run's trace as prose: no ** markers, no 0 ms on every step", async ({
+    page,
+  }) => {
+    await mockWorkbenchApi(page, {
+      post: () => ({ status: 503, body: { detail: "Máy chủ đang ngủ." } }),
+    });
+    await page.goto(L1);
+    await page.getByRole("button", { name: "Xem lượt đã ghi" }).click();
+    await expect(page.locator("article[id^='cau-']")).toHaveCount(10);
+    // Every case's trace, opened.
+    await page.evaluate(() => {
+      for (const d of document.querySelectorAll("article[id^='cau-'] details"))
+        d.setAttribute("open", "");
+    });
+    const text = await page
+      .locator("article[id^='cau-'] details")
+      .evaluateAll((els) => els.map((el) => el.textContent).join("\n"));
+    expect(text).toContain("Xong");
+    expect(text).not.toContain("**");
+    expect(text).not.toMatch(/Xong · 0 ms/);
+  });
+
+  test("steps the floating Tới Mở ca link aside while the results are on screen", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "mobile", "The link is phone-only (lg:hidden).");
+    await mockWorkbenchApi(page, {
+      post: () => ({ status: 503, body: { detail: "Máy chủ đang ngủ." } }),
+    });
+    await page.goto(L1);
+    const jump = page.locator("[data-jump-open]");
+    await expect(jump).toBeVisible();
+    await page.getByRole("button", { name: "Xem lượt đã ghi" }).click();
+    await expect(page.getByRole("heading", { level: 2, name: "Kết quả ca tối nay" })).toBeVisible();
+    // Deep in the results, with the aside (Mở ca itself) well above the screen: only the results
+    // are in view, so only they can be what keeps the link away.
+    await page.locator("#cau-8").scrollIntoViewIfNeeded();
+    const asideAbove = await page.evaluate(
+      () => (document.getElementById("wb-aside")?.getBoundingClientRect().bottom ?? 0) < 0,
+    );
+    expect(asideAbove).toBe(true);
+    await expect(jump).toHaveCount(0);
+    // Back up at the bench, with Mở ca out of view and the results too, it is there again.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(jump).toBeVisible();
+  });
+
   test("walks the recorded run case by case with the scrub bar", async ({ page }) => {
     await mockWorkbenchApi(page);
     await page.goto("/play/library/grounded-citation");

@@ -77,6 +77,16 @@ export function rich(text: string): ReactNode {
     .map((part, index) => (index % 2 === 1 ? <strong key={index}>{part}</strong> : part));
 }
 
+/**
+ * The model's answer with `**X**` as <strong>X</strong>. Elements, never HTML: the text is the
+ * model's, so a tag in it stays a tag on the page. A lone `*` (a list bullet) stays as typed.
+ */
+export function bold(text: string): ReactNode {
+  return text
+    .split(/\*\*([^*\n]+)\*\*/)
+    .map((part, index) => (index % 2 === 1 ? <strong key={index}>{part}</strong> : part));
+}
+
 export const slotId = (env: Env, type: BlockType) => `slot-${nodeIds(env.level)[type]}`;
 
 // Never an unchecked radio: one arrow key there would silently change the value.
@@ -1240,7 +1250,7 @@ function FactView({ fact, step, gold }: { fact: Fact; step: StepView; gold: Slot
       )}
       {fact.answer && (
         <blockquote className="border-l-2 border-line-strong pl-3 whitespace-pre-line">
-          {fact.answer}
+          {bold(fact.answer)}
         </blockquote>
       )}
     </div>

@@ -23,7 +23,7 @@ import { Brief } from "./Brief";
 import { BACK_TO_LEVELS, FIRST_TOUCH_VI, liveMessage, PROJECTOR_VI } from "./copy";
 import { EMPTY_SLIP, isEmptySlip, predictionsOf, type Slip } from "./guess";
 import { previewableCase, shouldPreview } from "./preview";
-import { parseRecorded, recordedUrl, replayRecorded } from "./recorded";
+import { parseRecorded, recordedUrl, RECORDED_RUN_ID, replayRecorded } from "./recorded";
 import { parseViz, vizUrl, type VizData } from "./vizData";
 import { lastPassing } from "./runHistory";
 import { Results } from "./Results";
@@ -420,8 +420,11 @@ export function useRecordedRun(level: PublicLevel) {
   const [run, setRun] = useState<RunView | null>(null);
   const [failed, setFailed] = useState(false);
   const asked = useRef(false);
-  const show = useCallback(async () => {
-    if (asked.current) return;
+  /** The run once it is in, so a second press can say "it is here" without a second fetch. */
+  const shown = useRef<RunView | null>(null);
+  /** The recorded run, or null when it could not be had. */
+  const show = useCallback(async (): Promise<RunView | null> => {
+    if (asked.current) return shown.current;
     asked.current = true;
     let raw: unknown;
     try {
@@ -432,12 +435,14 @@ export function useRecordedRun(level: PublicLevel) {
       ).json();
     } catch {
       setFailed(true);
-      return;
+      return null;
     }
     const log = parseRecorded(level.id, level.version, raw);
-    const replayed = log && replayRecorded(log);
+    const replayed = (log && replayRecorded(log)) ?? null;
     if (!replayed) setFailed(true);
-    setRun(replayed ?? null);
+    shown.current = replayed;
+    setRun(replayed);
+    return replayed;
   }, [level.id, level.version]);
   return { run, failed, show };
 }
@@ -650,7 +655,13 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
   const active = isActive(run);
   const locked = active || request.state === "sending";
   const changed = lastBody !== null && body !== lastBody;
-  const runGraph = useMemo(() => parseGraph(lastBody), [lastBody]);
+  // The graph that ran. The recorded run was not posted from this page, so `lastBody` knows
+  // nothing of it: it is the level's starter, which is what B0 recorded.
+  const starterGraph = useMemo(() => graphFromBench(env, starter), [env, starter]);
+  const runGraph = useMemo(
+    () => (run?.scope === "da_ghi" ? starterGraph : parseGraph(lastBody)),
+    [run?.scope, starterGraph, lastBody],
+  );
   const benchRun: BenchRun = !run ? "none" : changed ? "stale" : isActive(run) ? "active" : "done";
 
   // The dome previews the sample case the player follows, or the level's first sample before a
@@ -828,7 +839,17 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
   /** The pool is spent: the recorded run stands in for the player's own on the panel. */
   function showRecorded() {
     if (ours !== null && !isActive(ours)) dispatch({ kind: "clear" });
-    void recorded.show();
+    void recorded.show().then((shown) => {
+      // The slip is graded against what is on screen, so a learner who only ever sees the
+      // recorded run (4 AI calls a day) still hears how their guess compared. Same hand-off as
+      // `send`: it goes with this run and the next starts blank, and not on the projector.
+      // Only once the log is in -- a log that never came must not eat the draft. It is graded
+      // for the learner to read and nothing else: `useRecordStars`, `useRecordHistory` and the
+      // hints all skip a run with a scope, so no star, history row or hint comes of it.
+      if (shown === null || projector || isEmptySlip(slip)) return;
+      setRanSlip({ runId: RECORDED_RUN_ID, slip });
+      editSlip(EMPTY_SLIP);
+    });
   }
 
   /**
@@ -982,7 +1003,7 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
             onFollow={follow}
           />
         </aside>
-        {!projector && !active && <JumpToOpen />}
+        {!projector && !active && <JumpToOpen results={run?.score && !masked ? run.runId : null} />}
       </div>
       {awaitingReveal && (
         <RevealGate onReveal={() => setRevealed({ runId: awaitingReveal, body })} />
@@ -1001,6 +1022,9 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
           slip={ranSlip?.runId === run.runId ? ranSlip.slip : null}
           history={history}
           onDebrief={(extras) => {
+            // The picks patch the latest history row, which is the player's own last run. A
+            // recorded run wrote none, so its debrief must not edit that one.
+            if (run.scope === "da_ghi") return;
             recordExtras(level.id, extras);
             setHistory(loadHistory(level.id));
           }}
@@ -1036,18 +1060,36 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
 /**
  * Plan v0.7 3.1, phones: below lg the aside comes after the whole bench, and Mở ca sat about
  * 3.000 px down. A link pinned to the foot of the screen takes the hand there and gets out of
- * the way once the aside is in view. It moves focus to the button; it never runs a shift
- * itself, so the quota's own label and checks stay the only way in.
+ * the way once the aside is in view, and while the results are: pinned over them it covers text,
+ * and the way to Mở ca is not what the reader is after. It moves focus to the button; it never
+ * runs a shift itself, so the quota's own label and checks stay the only way in.
+ *
+ * `results`: the id of the run whose results are drawn, so the watch follows them in and out.
  */
-function JumpToOpen() {
+function JumpToOpen({ results }: { results: string | null }) {
   const [inView, setInView] = useState(false);
   useEffect(() => {
-    const aside = document.getElementById("wb-aside");
-    if (!aside || typeof IntersectionObserver === "undefined") return;
-    const watch = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting ?? false));
-    watch.observe(aside);
-    return () => watch.disconnect();
-  }, []);
+    const found: (Element | null)[] = [
+      document.getElementById("wb-aside"),
+      results === null ? null : (document.getElementById("wb-results")?.closest("section") ?? null),
+    ];
+    const watched = found.filter((el) => el !== null);
+    if (watched.length === 0 || typeof IntersectionObserver === "undefined") return;
+    // The entries only name what changed, so what is in view is kept between callbacks.
+    const seen = new Set<Element>();
+    const watch = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) seen.add(entry.target);
+        else seen.delete(entry.target);
+      }
+      setInView(seen.size > 0);
+    });
+    for (const el of watched) watch.observe(el);
+    return () => {
+      watch.disconnect();
+      setInView(false);
+    };
+  }, [results]);
   if (inView) return null;
   return (
     <a
