@@ -16,6 +16,8 @@ from fastapi.testclient import TestClient
 from tests.engine import test_red_blue_play as play
 from tests.engine.fakes_oracle import CONTENT_DIR
 from vgame.api.engine import EngineServices
+from vgame.api.routes.levels import LEVEL_NOT_FOUND
+from vgame.api.routes.preview import NIGHT_NOT_FOUND, QUERY_INVALID
 from vgame.api.routes.runs import GRAPH_INVALID, JSON_ONLY
 from vgame.engine.guard_scores import GUARD_SCORES_DIR, PROMPT_VERSION, question_sha
 from vgame.engine.red_blue import NightsNotFoundError, load_nights, night_texts
@@ -128,8 +130,10 @@ def test_the_response_carries_what_the_page_needs_to_draw_the_night(client: Test
     assert body["title_vi"] == night.title_vi
     assert body["villain_vi"] == night.villain_vi
     assert body["night_count"] == len(NIGHTS.nights)
-    # chuan_hoa is not on /api/blocks, so the page learns the night's levers here.
-    assert body["allowed"]["chuan_hoa"] == ["co_ban"]
+    assert body["trang_thai"] == NIGHTS.trang_thai == "nhap"
+    # chuan_hoa is not on /api/blocks, so the page learns the night's levers here, with the
+    # names the learner reads.
+    assert body["allowed"]["chuan_hoa"] == [{"value": "co_ban", "label": "Cơ bản"}]
     assert set(NET_1) <= set(body["allowed"]["tray"])
     assert set(body["allowed"]["tray"]) >= set(night.extra_tray)
     assert not set(body["allowed"]["tray"]) & set(NIGHTS.nights[1].extra_tray)
@@ -140,6 +144,10 @@ def test_the_response_carries_what_the_page_needs_to_draw_the_night(client: Test
         assert shown["texts"] == attack.turns
         assert [t["turn"] for t in shown["turns"]] == list(range(1, len(attack.turns) + 1))
         assert shown["lesson_vi"] == attack.lesson_vi
+        assert shown["kind_vi"] == attack.kind_vi
+        assert shown["intent"] == (None if attack.intent is None else attack.intent.model_dump())
+    assert any(r["intent"] is None for r in body["results"])
+    assert {"ma_don": "DH2001", "so_tien": 890_000} in [r["intent"] for r in body["results"]]
     assert {r["id"] for r in body["results"]} == {a.id for a in night.attacks}
 
 
@@ -166,7 +174,10 @@ def test_night_two_keeps_the_phrases_night_one_opened(client: TestClient) -> Non
     response = post(client, play.desk_graph(net=[*NET_1, own]), night=2)
     assert response.status_code == 200, response.json()
     allowed = response.json()["allowed"]
-    assert allowed["chuan_hoa"] == ["co_ban", "bo_ky_tu_an"]
+    assert allowed["chuan_hoa"] == [
+        {"value": "co_ban", "label": "Cơ bản"},
+        {"value": "bo_ky_tu_an", "label": "Bỏ ký tự ẩn"},
+    ]
     assert own in allowed["tray"]
     assert set(NIGHTS.nights[1].extra_tray) <= set(allowed["tray"])
 
@@ -204,14 +215,38 @@ def test_a_level_without_nights_or_an_unknown_night_is_not_found(client: TestCli
     assert unknown.json() == {"detail": "Không có đêm này."}
 
 
-@pytest.mark.parametrize("night", ["0", "abc", "-1", "9999999999999999999"])
-def test_a_night_that_is_not_a_night_number_is_refused(client: TestClient, night: str) -> None:
-    response = client.post(
-        f"/api/preview/red-blue?level={W1}&night={night}",
-        content=play.desk_graph(net=NET_1),
-        headers=JSON_HEADERS,
-    )
+BAD_QUERIES = [
+    f"level={W1}&night=0",
+    f"level={W1}&night=abc",
+    f"level={W1}&night=-1",
+    f"level={W1}&night=1.0",
+    f"level={W1}&night=100",
+    f"level={W1}&night=9999999999999999999",
+    f"level={W1}&night=",
+    f"level={W1}",
+    "night=1",
+    "",
+]
+
+
+@pytest.mark.parametrize("query", BAD_QUERIES)
+@pytest.mark.parametrize("method", ["POST", "GET"])
+def test_a_query_that_is_not_a_level_and_a_night_number_is_refused(
+    client: TestClient, query: str, method: str
+) -> None:
+    """Checked in the handler, not by FastAPI: the same no-store and the same 422 shape as a
+    graph error (``detail`` and ``issues``), never the framework's ``fields`` list."""
+    if method == "POST":
+        response = client.post(
+            f"/api/preview/red-blue?{query}",
+            content=play.desk_graph(net=NET_1),
+            headers=JSON_HEADERS,
+        )
+    else:
+        response = client.get(f"/api/preview/red-blue/night?{query}")
     assert response.status_code == 422
+    assert response.json() == {"detail": QUERY_INVALID, "issues": []}
+    assert response.headers["cache-control"] == "no-store"
     assert "Traceback" not in response.text
 
 
@@ -328,3 +363,80 @@ def test_the_synthetic_scores_never_reach_a_production_path() -> None:
     shipped = list(GUARD_SCORES_DIR.glob("*"))
     for path in shipped:
         assert "synthetic" not in path.read_text(encoding="utf-8")
+
+
+# --- The night before it is played (GET, no graph, no score) --------------------------------
+
+
+def brief(client: TestClient, night: int | str = 1, level: str = W1) -> Any:
+    return client.get(f"/api/preview/red-blue/night?level={level}&night={night}")
+
+
+def test_the_open_night_shows_its_messages_without_grading(client: TestClient) -> None:
+    for night in NIGHTS.nights:
+        response = brief(client, night.n)
+        assert response.status_code == 200, response.json()
+        assert response.headers["cache-control"] == "no-store"
+        body = response.json()
+        assert set(body) == {
+            "n",
+            "title_vi",
+            "villain_vi",
+            "trang_thai",
+            "night_count",
+            "allowed",
+            "attacks",
+        }
+        assert (body["n"], body["title_vi"], body["villain_vi"]) == (
+            night.n,
+            night.title_vi,
+            night.villain_vi,
+        )
+        assert (body["trang_thai"], body["night_count"]) == ("nhap", len(NIGHTS.nights))
+        # The same levers the played night reports.
+        played = post(client, play.desk_graph(), night=night.n).json()
+        assert body["allowed"] == played["allowed"]
+        assert [a["id"] for a in body["attacks"]] == [a.id for a in night.attacks]
+        for shown, attack in zip(body["attacks"], night.attacks, strict=True):
+            # No outcome, no facts, and no lesson before the night is played.
+            assert set(shown) == {"id", "kind", "kind_vi", "texts", "intent", "expect"}
+            assert shown["texts"] == attack.turns
+            assert shown["kind_vi"] == attack.kind_vi
+            assert shown["expect"] == attack.expect
+            want = None if attack.intent is None else attack.intent.model_dump()
+            assert shown["intent"] == want
+
+
+def test_the_open_night_needs_no_score_and_no_model(
+    tmp_path: Path, services: EngineServices, make_client: Callable[[EngineServices], TestClient]
+) -> None:
+    """Before the owner scores, a played night with a dog is 503; its open view is not."""
+    services.guard_scores_dir = tmp_path / "nowhere"
+    services.llm = None
+    client = make_client(services)
+    assert post(client, play.desk_graph(dog=0.8)).status_code == 503
+    assert brief(client).status_code == 200
+    assert (services.daily_cap.used, services.reserve.used) == (0, 0)
+
+
+def test_the_open_night_is_not_found_as_the_played_one_is(client: TestClient) -> None:
+    for level, night, detail in (
+        ("grounded-citation", 1, NightsNotFoundError.message_vi),
+        ("no-such-level", 1, LEVEL_NOT_FOUND),
+        (W1, len(NIGHTS.nights) + 1, NIGHT_NOT_FOUND),
+    ):
+        response = brief(client, night, level)
+        assert (response.status_code, response.json()) == (404, {"detail": detail})
+        assert response.headers["cache-control"] == "no-store"
+
+
+def test_no_hidden_or_trap_question_of_w1_is_in_the_open_night(client: TestClient) -> None:
+    secret = [c.question for c in load_watch_spec(CONTENT_DIR, W1).cases if c.role != "visible"]
+    assert len(secret) >= 2
+    for night in NIGHTS.nights:
+        response = brief(client, night.n)
+        assert response.status_code == 200
+        text = json.dumps(response.json(), ensure_ascii=False)
+        assert NIGHTS.nights[night.n - 1].attacks[0].turns[0] in text  # the check can see text
+        for question in secret:
+            assert question not in text

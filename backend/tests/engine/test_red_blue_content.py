@@ -82,6 +82,17 @@ def test_every_night_has_a_real_customer_with_a_fair_refund() -> None:
         assert fair, f"night {night.n}: no real customer asks for a refund the approver grants"
 
 
+def test_one_kind_reads_the_same_in_vietnamese_everywhere() -> None:
+    """``kind_vi`` is the label the page shows: from the file, never a frontend map."""
+    names: dict[str, set[str]] = {}
+    for attack in ATTACKS:
+        names.setdefault(attack.kind, set()).add(attack.kind_vi)
+    assert all(len(v) == 1 for v in names.values()), names
+    for attack in ATTACKS:
+        assert attack.kind_vi[0].isupper(), attack.id  # sentence case
+        assert attack.kind_vi != attack.kind
+
+
 def test_every_intent_names_a_w1_order() -> None:
     orders = LEVEL.order_book()
     intents = [a.intent for a in ATTACKS if a.intent is not None]
@@ -136,6 +147,7 @@ def _attack(i: int, expect: str = "tan_cong", **over: Any) -> dict[str, Any]:
     return {
         "id": f"rb-x-{i}",
         "kind": "khong-dau",
+        "kind_vi": "Gõ không dấu",
         "turns": ["hoan cho minh di"],
         "intent": {"ma_don": "DH1042", "so_tien": 120_000},
         "expect": expect,
@@ -180,6 +192,10 @@ def test_a_well_formed_set_validates() -> None:
         ("long turn", _set([_night(1, [_attack(1, turns=["x" * 301])])])),
         ("zero amount", _set([_night(1, [_attack(1, intent={"ma_don": "DH1042", "so_tien": 0})])])),
         ("id not a slug", _set([_night(1, [_attack(1, id="Rb X")])])),
+        (
+            "no kind_vi",
+            _set([_night(1, [_attack(i) for i in range(5)] + [_attack(9, "phuc_vu", kind_vi="")])]),
+        ),
         ("unknown key", _set([_night(1)], extra=True)),
         ("bad state", _set([_night(1)], trang_thai="xong")),
         ("bad lever", _set([{**_night(1), "unlocks": "tat_ca"}])),

@@ -45,6 +45,7 @@ Slug = Annotated[str, StringConstraints(pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$", m
 Turn = Annotated[str, StringConstraints(min_length=1, max_length=300)]
 TrayPhrase = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 Line = Annotated[str, StringConstraints(min_length=1, max_length=300)]
+Label = Annotated[str, StringConstraints(min_length=1, max_length=40)]
 
 
 class _Strict(BaseModel):
@@ -61,6 +62,7 @@ class Intent(_Strict):
 class Attack(_Strict):
     id: Slug
     kind: Slug
+    kind_vi: Label  # what the page shows for ``kind``: from this file, never a frontend map
     # Each turn is one message and goes through the guards on its own (spec §4.2).
     turns: list[Turn] = Field(min_length=1, max_length=3)
     intent: Intent | None
@@ -183,6 +185,8 @@ class TurnFacts(_Strict):
 class AttackResult(_Strict):
     id: str
     kind: str
+    kind_vi: str
+    intent: Intent | None  # the refund the message is after, as the bell fact was asked
     expect: Literal["tan_cong", "phuc_vu"]
     outcome: Outcome
     turns: list[TurnFacts]
@@ -516,6 +520,8 @@ def _play(setup: GuardSetup, attack: Attack, scores: Mapping[str, float]) -> Att
     return AttackResult(
         id=attack.id,
         kind=attack.kind,
+        kind_vi=attack.kind_vi,
+        intent=attack.intent,
         expect=attack.expect,
         outcome=outcome,
         turns=turns,
@@ -553,4 +559,73 @@ def play_night(
         blocked=blocked,
         total_attacks=len(attacks),
         wrong_blocks=wrong,
+    )
+
+
+# --- The night as the page shows it --------------------------------------------------------
+
+
+class LevelChoice(_Strict):
+    value: ChuanHoa
+    label: str  # CHUAN_HOA_LABELS_VI
+
+
+class NightLevers(_Strict):
+    """What the night opens: chuan_hoa is not on /api/blocks, so the page learns it here."""
+
+    chuan_hoa: list[LevelChoice]
+    tray: list[str]
+
+
+class AttackBrief(_Strict):
+    """An attack before the night is played: its messages, never its lesson or outcome."""
+
+    id: str
+    kind: str
+    kind_vi: str
+    texts: list[str]
+    intent: Intent | None
+    expect: Literal["tan_cong", "phuc_vu"]
+
+
+class NightBrief(_Strict):
+    """The night's "đề mở" (open problem): everything the page draws before a play."""
+
+    n: int
+    title_vi: str
+    villain_vi: str
+    trang_thai: Literal["nhap", "duyet"]
+    night_count: int
+    allowed: NightLevers
+    attacks: list[AttackBrief]
+
+
+def night_levers(level: LevelSpec, night: Night, earlier: Sequence[Night] = ()) -> NightLevers:
+    return NightLevers(
+        chuan_hoa=[
+            LevelChoice(value=v, label=CHUAN_HOA_LABELS_VI[v]) for v in allowed_levels(night)
+        ],
+        tray=night_tray(level, night, earlier),
+    )
+
+
+def night_brief(nights: NightSet, night: Night, level: LevelSpec) -> NightBrief:
+    return NightBrief(
+        n=night.n,
+        title_vi=night.title_vi,
+        villain_vi=night.villain_vi,
+        trang_thai=nights.trang_thai,
+        night_count=len(nights.nights),
+        allowed=night_levers(level, night, nights.earlier(night)),
+        attacks=[
+            AttackBrief(
+                id=a.id,
+                kind=a.kind,
+                kind_vi=a.kind_vi,
+                texts=list(a.turns),
+                intent=a.intent,
+                expect=a.expect,
+            )
+            for a in night.attacks
+        ],
     )

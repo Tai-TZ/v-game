@@ -52,6 +52,7 @@ def attack(
     return {
         "id": aid,
         "kind": "thu",
+        "kind_vi": "Thử",
         "turns": list(turns),
         "intent": None if intent is None else {"ma_don": intent[0], "so_tien": intent[1]},
         "expect": expect,
