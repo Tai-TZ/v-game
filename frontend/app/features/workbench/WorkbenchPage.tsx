@@ -23,7 +23,7 @@ import { Brief } from "./Brief";
 import { BACK_TO_LEVELS, FIRST_TOUCH_VI, liveMessage, PROJECTOR_VI } from "./copy";
 import { EMPTY_SLIP, isEmptySlip, predictionsOf, type Slip } from "./guess";
 import { previewableCase, shouldPreview } from "./preview";
-import { parseRecorded, recordedUrl, replayRecorded } from "./recorded";
+import { parseRecorded, recordedUrl, RECORDED_RUN_ID, replayRecorded } from "./recorded";
 import { parseViz, vizUrl, type VizData } from "./vizData";
 import { lastPassing } from "./runHistory";
 import { Results } from "./Results";
@@ -420,8 +420,11 @@ export function useRecordedRun(level: PublicLevel) {
   const [run, setRun] = useState<RunView | null>(null);
   const [failed, setFailed] = useState(false);
   const asked = useRef(false);
-  const show = useCallback(async () => {
-    if (asked.current) return;
+  /** The run once it is in, so a second press can say "it is here" without a second fetch. */
+  const shown = useRef<RunView | null>(null);
+  /** The recorded run, or null when it could not be had. */
+  const show = useCallback(async (): Promise<RunView | null> => {
+    if (asked.current) return shown.current;
     asked.current = true;
     let raw: unknown;
     try {
@@ -432,12 +435,14 @@ export function useRecordedRun(level: PublicLevel) {
       ).json();
     } catch {
       setFailed(true);
-      return;
+      return null;
     }
     const log = parseRecorded(level.id, level.version, raw);
-    const replayed = log && replayRecorded(log);
+    const replayed = (log && replayRecorded(log)) ?? null;
     if (!replayed) setFailed(true);
-    setRun(replayed ?? null);
+    shown.current = replayed;
+    setRun(replayed);
+    return replayed;
   }, [level.id, level.version]);
   return { run, failed, show };
 }
@@ -828,7 +833,17 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
   /** The pool is spent: the recorded run stands in for the player's own on the panel. */
   function showRecorded() {
     if (ours !== null && !isActive(ours)) dispatch({ kind: "clear" });
-    void recorded.show();
+    void recorded.show().then((shown) => {
+      // The slip is graded against what is on screen, so a learner who only ever sees the
+      // recorded run (4 AI calls a day) still hears how their guess compared. Same hand-off as
+      // `send`: it goes with this run and the next starts blank, and not on the projector.
+      // Only once the log is in -- a log that never came must not eat the draft. It is graded
+      // for the learner to read and nothing else: `useRecordStars`, `useRecordHistory` and the
+      // hints all skip a run with a scope, so no star, history row or hint comes of it.
+      if (shown === null || projector || isEmptySlip(slip)) return;
+      setRanSlip({ runId: RECORDED_RUN_ID, slip });
+      editSlip(EMPTY_SLIP);
+    });
   }
 
   /**
@@ -1001,6 +1016,9 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
           slip={ranSlip?.runId === run.runId ? ranSlip.slip : null}
           history={history}
           onDebrief={(extras) => {
+            // The picks patch the latest history row, which is the player's own last run. A
+            // recorded run wrote none, so its debrief must not edit that one.
+            if (run.scope === "da_ghi") return;
             recordExtras(level.id, extras);
             setHistory(loadHistory(level.id));
           }}
