@@ -314,18 +314,65 @@ describe("loadLevelPage for a level the zone lists as coming", () => {
     expect(page.zoneId).toBe("watchtower");
     expect(page.level).toMatchObject({ id: "poisoned-documents", title: "Tài liệu độc" });
     expect(page.level.brief).toContain("lệnh ẩn");
-    // The level API 404s for it, and a 404 in the player's network log is the bug being fixed.
-    expect(requested.filter((path) => path.startsWith("/api/levels"))).toEqual([]);
   });
 
   it("still answers a level id nobody lists, or one of another zone, as not found", async () => {
     stubServer();
     expect((await loadLevelPage("watchtower", "khong-co")).kind).toBe("not-found");
     expect((await loadLevelPage("library", "poisoned-documents")).kind).toBe("not-found");
-    // The zone already says nobody lists it, so the level API is not asked to 404.
-    expect(requested.filter((path) => path.startsWith("/api/levels"))).toEqual([]);
     // A zone that does not exist cannot say, and the level API's 404 decides.
     expect((await loadLevelPage("khong-co", "poisoned-documents")).kind).toBe("not-found");
+  });
+
+  it("asks for the zone, the level and the blocks together, not one after another", async () => {
+    // The API sleeps on a free instance: a serial zone-then-level fetch doubles a cold start.
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", (url: string) => {
+      asked.push(new URL(url, "http://api.test").pathname);
+      return new Promise<Response>(() => undefined); // nothing answers
+    });
+    void loadLevelPage("watchtower", "direct-injection");
+    await Promise.resolve();
+    expect(asked.sort()).toEqual([
+      "/api/blocks",
+      "/api/levels/direct-injection",
+      "/api/zones/watchtower",
+    ]);
+  });
+
+  it("falls back to the level API alone when the zone cannot be read", async () => {
+    vi.stubGlobal("fetch", (url: string) => {
+      const path = new URL(url, "http://api.test").pathname;
+      const down = path.startsWith("/api/zones");
+      const json = path.startsWith("/api/blocks") ? blocksJson() : { detail: "Không tìm thấy." };
+      return Promise.resolve(new Response(JSON.stringify(json), { status: down ? 503 : 404 }));
+    });
+    expect((await loadLevelPage("watchtower", "poisoned-documents")).kind).toBe("not-found");
+  });
+
+  it("reads a failed level request by its status, whatever the zone says of the level", async () => {
+    const levelDown = (status: number) => {
+      vi.stubGlobal("fetch", (url: string) => {
+        const path = new URL(url, "http://api.test").pathname;
+        const json = path.startsWith("/api/zones")
+          ? zones.find((zone) => path.endsWith(`/${zone.id}`))
+          : path.startsWith("/api/blocks")
+            ? blocksJson()
+            : { detail: "Không tìm thấy." };
+        return Promise.resolve(
+          new Response(JSON.stringify(json), {
+            status: path.startsWith("/api/levels") ? status : 200,
+          }),
+        );
+      });
+    };
+    // An open level that 404s is not "coming": the zone lists it, but as open.
+    levelDown(404);
+    expect((await loadLevelPage("watchtower", "direct-injection")).kind).toBe("not-found");
+    // A sleeping API is an error to retry, not a level that is coming, nor one that is missing.
+    levelDown(503);
+    expect((await loadLevelPage("watchtower", "direct-injection")).kind).toBe("error");
+    expect((await loadLevelPage("watchtower", "poisoned-documents")).kind).toBe("error");
   });
 
   it("still opens an open level of the same zone", async () => {

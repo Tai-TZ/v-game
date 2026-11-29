@@ -35,26 +35,41 @@ export async function loadLevelPage(
   const zone = zoneId && SLUG.test(zoneId) ? zoneId : null;
   if (!zone || !levelId || !SLUG.test(levelId)) return { kind: "not-found", zoneId: zone };
   try {
-    // The zone first: it lists the level as coming, and the level API answers such a level 404 --
-    // a failed request in the console for a page that is no error. A zone that cannot be read
-    // changes nothing: the level request below decides, as it always did.
-    const zoneLevels = await fetchZone(zone).then(
-      (found) => found.levels,
-      () => null,
-    );
-    const listed = zoneLevels?.find((entry) => entry.id === levelId);
-    if (zoneLevels && !listed) return { kind: "not-found", zoneId: zone };
-    if (listed?.status === "coming_soon") {
-      return {
-        kind: "coming-soon",
-        zoneId: zone,
-        level: { id: listed.id, title: listed.title, brief: listed.brief },
-      };
-    }
-    const [level, { blocks: list }] = await Promise.all([
-      getJson(`/api/levels/${levelId}`, PublicLevelSchema),
-      getJson("/api/blocks", BlocksResponseSchema),
+    // The three together: the API sleeps on a free instance, and a serial zone fetch would
+    // double its cold start. The zone only decides what a 404 from the level API means -- a level
+    // zones.json lists as coming has no level behind it yet -- so it is read, never waited on
+    // for the level. A zone that cannot be read changes nothing: the level's own answer decides.
+    const settle = <T>(promise: Promise<T>) =>
+      promise.then(
+        (value) => ({ ok: true as const, value }),
+        (error: unknown) => ({ ok: false as const, error }),
+      );
+    const [zoneLevels, levelResult, blocksResult] = await Promise.all([
+      fetchZone(zone).then(
+        (found) => found.levels,
+        () => null,
+      ),
+      settle(getJson(`/api/levels/${levelId}`, PublicLevelSchema)),
+      settle(getJson("/api/blocks", BlocksResponseSchema)),
     ]);
+    if (!levelResult.ok) {
+      const listed = zoneLevels?.find((entry) => entry.id === levelId);
+      if (
+        levelResult.error instanceof ApiError &&
+        levelResult.error.status === 404 &&
+        listed?.status === "coming_soon"
+      ) {
+        return {
+          kind: "coming-soon",
+          zoneId: zone,
+          level: { id: listed.id, title: listed.title, brief: listed.brief },
+        };
+      }
+      throw levelResult.error;
+    }
+    if (!blocksResult.ok) throw blocksResult.error;
+    const level = levelResult.value;
+    const list = blocksResult.value.blocks;
     if (level.zone !== zone) return { kind: "not-found", zoneId: zone };
     const byType = new Map(list.map((block) => [block.type, block]));
     // Only the level's own blocks: the server hides the ones not yet released (registry

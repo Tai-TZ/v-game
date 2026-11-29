@@ -110,8 +110,6 @@ test.describe("watchtower W1", () => {
     consoleErrors,
   }) => {
     await mockWorkbenchApi(page, { events: () => stream("starter") });
-    const asked: string[] = [];
-    page.on("request", (request) => asked.push(new URL(request.url()).pathname));
     await page.goto("/play/watchtower/poisoned-documents");
     await expect(page.getByRole("heading", { level: 1, name: "Tài liệu độc" })).toBeVisible();
     await expect(page.getByText("Sắp mở")).toBeVisible();
@@ -120,7 +118,6 @@ test.describe("watchtower W1", () => {
     ).toBeVisible();
     await page.getByRole("link", { name: "Về danh sách màn" }).first().click();
     await expect(page).toHaveURL("/play/watchtower");
-    expect(asked.filter((path) => path.startsWith("/api/levels"))).toEqual([]);
     expect(consoleErrors).toEqual([]);
 
     await page.goto("/play/watchtower/khong-co");
