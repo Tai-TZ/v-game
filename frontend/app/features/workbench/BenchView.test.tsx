@@ -226,6 +226,54 @@ describe("the star dome in the search slot", () => {
     expect(screen.getByText(/Điều 47.*hạng 1.*0,910/)).toBeDefined();
   });
 
+  it("names the sample question the preview dome was drawn for", () => {
+    // L3's dome pulls Điều 53 for a question about Điều 47 -- the lesson. With no word of which
+    // question it answers, a learner reads Điều 53 as the dome ignoring the sample on screen.
+    const start = starterBench(l3);
+    if (!start) throw new Error("L3 starter is not drawable");
+    const preview = {
+      vs: {
+        kind: "retrieved" as const,
+        items: [
+          {
+            chunk_id: "bbbb2222",
+            rank: 1,
+            score: 0.8,
+            doc_id: "qcdt-2024",
+            dieu: 53,
+            khoan: [],
+            hieu_luc: true,
+          },
+        ],
+      },
+    };
+    const note = (vizCase: string | null) => {
+      const { container } = render(
+        <Bench
+          highlight="vector_search"
+          bench={start}
+          benchRun="none"
+          preview={preview}
+          vizCase={vizCase}
+        />,
+      );
+      const found = container.querySelector("[data-preview-case]");
+      cleanup();
+      return found === null ? null : [found.getAttribute("data-preview-case"), found.textContent];
+    };
+    expect(note("lib-l3-v01")).toEqual([
+      "lib-l3-v01",
+      "Xem trước cho câu mẫu #1: Điều 47 khoản 2 quy định gì?",
+    ]);
+    expect(note("lib-l3-v02")).toEqual([
+      "lib-l3-v02",
+      "Xem trước cho câu mẫu #2: Khoản 2 Điều 41 quy định gì ạ?",
+    ]);
+    // A case the level does not show as a sample cannot be named, so nothing is claimed.
+    expect(note(null)).toBeNull();
+    expect(note("lib-l3-h01")).toBeNull();
+  });
+
   it("marks the blade when the followed case had its answer sentence cut", () => {
     // The committed L2 run at co_dinh-128-0 raises ret.boundary_split on v02; that flag is the
     // whole lesson of L2, and it has to reach the blade rather than stop at the diagnosis.
