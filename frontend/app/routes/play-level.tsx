@@ -9,11 +9,16 @@ export function clientLoader({ params }: Route.ClientLoaderArgs) {
   return loadLevelPage(params.zoneId, params.levelId);
 }
 
+/** The level's own name where the page has one, ready or still coming; else the generic one. */
+const levelTitle = (data: Route.ComponentProps["loaderData"]) =>
+  data.kind === "ready"
+    ? data.env.level.title
+    : data.kind === "coming-soon"
+      ? data.level.title
+      : "Màn chơi";
+
 export const meta: Route.MetaFunction = ({ loaderData }) => [
-  {
-    title:
-      loaderData.kind === "ready" ? `${loaderData.env.level.title} · V-Game` : "Màn chơi · V-Game",
-  },
+  { title: `${levelTitle(loaderData)} · V-Game` },
 ];
 
 export function HydrateFallback() {
