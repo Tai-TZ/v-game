@@ -93,6 +93,21 @@ describe("the brief's glossary words", () => {
     ]);
   });
 
+  it("opens a goal's card under the list of goals, not inside the goal", () => {
+    show("grounded-citation");
+    const goals = document.querySelector("ol");
+    const word = goals?.querySelector<HTMLElement>('[data-term="token"]');
+    if (!goals || !word) throw new Error("No word of the goals.");
+    fireEvent.click(word);
+    const card = document.querySelector('[data-term-card="token"]');
+    expect(card).not.toBeNull();
+    // Not in the <li> (it would split the goal), nor in the <ol> (a list holds items only).
+    expect(card?.closest("li")).toBeNull();
+    expect(goals.contains(card)).toBe(false);
+    expect(card?.parentElement?.previousElementSibling).toBe(goals);
+    cleanup();
+  });
+
   it("opens the tally's card under the sentence, not inside it", () => {
     show("grounded-citation");
     const word = document.querySelector<HTMLElement>('[data-term="cau-bay"]');

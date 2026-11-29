@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
@@ -89,6 +89,58 @@ describe("Term", () => {
     fireEvent.keyDown(other, { key: "Escape" });
     expect(card("rag")).toBeNull();
     expect(document.activeElement).toBe(other);
+  });
+
+  it("closes one card per Esc: the one with the focus, else the one opened last", () => {
+    render(
+      <MemoryRouter {...at()}>
+        <Term id="rag">truy xuất</Term> <Term id="token">token</Term>
+      </MemoryRouter>,
+    );
+    open("rag");
+    open("token");
+    expect(card("rag")).not.toBeNull();
+    expect(card("token")).not.toBeNull();
+
+    // Focus in the older card: that one closes, the other stays.
+    screen.getAllByRole("link", { name: "Mở từ điển" })[0]?.focus();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    expect(card("rag")).toBeNull();
+    expect(card("token")).not.toBeNull();
+    expect(document.activeElement).toBe(document.querySelector('[data-term="rag"]'));
+
+    // Focus nowhere in particular: the card opened last.
+    open("rag");
+    (document.activeElement as HTMLElement | null)?.blur();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(card("rag")).toBeNull();
+    expect(card("token")).not.toBeNull();
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(card("token")).toBeNull();
+  });
+
+  it("answers an Esc it uses by preventing the default, and ignores one already answered", () => {
+    const answered = (event: KeyboardEvent) => event.preventDefault();
+    // Registered first, so it sees the key before any card does (a dialog's own Esc).
+    document.addEventListener("keydown", answered);
+    try {
+      render(
+        <MemoryRouter {...at()}>
+          <Term id="rag">truy xuất</Term>
+        </MemoryRouter>,
+      );
+      open("rag");
+      fireEvent.keyDown(document.body, { key: "Escape" });
+      expect(card("rag")).not.toBeNull();
+    } finally {
+      document.removeEventListener("keydown", answered);
+    }
+    const used = new KeyboardEvent("keydown", { key: "Escape", cancelable: true, bubbles: true });
+    act(() => {
+      document.body.dispatchEvent(used);
+    });
+    expect(used.defaultPrevented).toBe(true);
+    expect(card("rag")).toBeNull();
   });
 
   it("closes on a press anywhere else, and stays open for a press inside it", () => {
@@ -214,10 +266,61 @@ describe("TermText and termChip", () => {
     );
     expect(screen.getByText("Bộ nhớ ngắn hạn").closest("button")).toBeNull();
   });
+
+  it("gives a chip's word a 24 px target taken out of the chip's padding", () => {
+    render(
+      <MemoryRouter {...at()}>
+        <ul>
+          <li>{termChip("Chia chunk", null)}</li>
+        </ul>
+        <p>
+          <TermText text="Trợ lý tra token." ids={["token"]} />
+        </p>
+      </MemoryRouter>,
+    );
+    const chipWord = screen.getByRole("button", { name: "Chia chunk" });
+    // jsdom draws nothing, so the sizes are read from the classes that set them.
+    expect(chipWord.className).toContain("min-h-6");
+    expect(chipWord.className).toContain("-my-1");
+    // A word inside a sentence is not a target of its own: it keeps the line.
+    expect(screen.getByRole("button", { name: "token" }).className).not.toContain("min-h-6");
+  });
 });
 
 describe("a Term inside a 'Vì sao' reason", () => {
-  it("opens its card without picking the reason and without joining the radio's name", () => {
+  const menus = Object.entries(WHY_MENU).flatMap(([level, byWhy]) =>
+    Object.entries(byWhy).map(([why, own]) => ({ name: `${level}/${why}`, menu: own.options })),
+  );
+
+  it("marks no word before a reason is picked, so no dotted underline points at the answer", () => {
+    expect(menus.length).toBeGreaterThan(0);
+    let marked = 0;
+    for (const { name, menu: options } of menus) {
+      for (const turn of [0, 1, 2, 3]) {
+        const { unmount } = render(
+          <MemoryRouter {...at()}>
+            <WhyMenu
+              c={null}
+              menu={{ options }}
+              turn={turn}
+              onAnswer={() => undefined}
+              onSkip={() => undefined}
+            />
+          </MemoryRouter>,
+        );
+        expect(document.querySelectorAll("[data-term]").length, `${name} turn ${turn}`).toBe(0);
+        const [first] = screen.getAllByRole("radio");
+        if (!first) throw new Error(`${name} has no reason.`);
+        fireEvent.click(first);
+        marked += document.querySelectorAll("[data-term]").length;
+        unmount();
+      }
+    }
+    // After the pick the words are marked, as they were: at least one menu has some.
+    expect(marked).toBeGreaterThan(0);
+  });
+
+  it("opens its card, once a reason is picked, without joining the radio's name", () => {
     const picked: number[] = [];
     render(
       <MemoryRouter {...at()}>
@@ -230,13 +333,15 @@ describe("a Term inside a 'Vì sao' reason", () => {
         />
       </MemoryRouter>,
     );
+    fireEvent.click(screen.getByRole("radio", { name: "Model quá yếu" }));
+    expect(picked).toEqual([1]);
     const radio = screen.getByRole("radio", { name: "top_k quá thấp" });
     open("top-k");
     expect(card("top-k")).not.toBeNull();
     // A card inside the label would have become part of this name and taken the press as a pick.
     expect(screen.getByRole("radio", { name: "top_k quá thấp" })).toBe(radio);
     fireEvent.click(screen.getByText("Số đoạn lấy về cho mỗi câu hỏi", { exact: false }));
-    expect(picked).toEqual([]);
+    expect(picked).toEqual([1]);
     expect((radio as HTMLInputElement).checked).toBe(false);
   });
 });
@@ -273,6 +378,8 @@ describe("the card answers axe's structural rules", () => {
         />
       </MemoryRouter>,
     );
+    // The reason's words are marked once one is picked.
+    fireEvent.click(screen.getByRole("radio", { name: "Model quá yếu" }));
     for (const stage of ["closed", "open"]) {
       if (stage === "open") for (const id of ["rag", "chunk", "top-k"]) open(id);
       const result = await axe.run(container, { runOnly: { type: "rule", values: RULES } });

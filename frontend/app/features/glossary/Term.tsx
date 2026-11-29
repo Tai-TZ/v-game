@@ -17,6 +17,12 @@ export function useCardHost(): [HTMLElement | null, (element: HTMLElement | null
   return useState<HTMLElement | null>(null);
 }
 
+/**
+ * The cards open now, oldest first. Esc closes one of them: the one that holds the focus, else the
+ * one opened last. Each Term listens on its own, so they have to agree on who answers.
+ */
+const openCards: { inside: (node: Node | null) => boolean }[] = [];
+
 const LINK =
   "inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4";
 
@@ -75,9 +81,15 @@ export function Term({
   id,
   children,
   host = null,
+  chip = false,
 }: {
   id: string;
   children?: ReactNode;
+  /**
+   * The word is a topic chip's whole text, a line of 16 px: the button takes a 24 px target out
+   * of the chip's own padding (same size of chip), as a target of a pointer should.
+   */
+  chip?: boolean;
   /** Where the card goes instead of right after the word (see `useCardHost`). */
   host?: HTMLElement | null | undefined;
 }) {
@@ -96,8 +108,15 @@ export function Term({
     const away = (event: PointerEvent) => {
       if (!inside(event.target as Node)) setOpen(false);
     };
+    const me = { inside };
+    openCards.push(me);
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
+      // Esc another part of the page already answered (a dialog, another card) is not ours.
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      const owner =
+        openCards.find((card) => card.inside(document.activeElement)) ?? openCards.at(-1);
+      if (owner !== me) return;
+      event.preventDefault();
       setOpen(false);
       // Focus goes back only if it was in the card (or lost with it): never steal it from
       // another control the player moved on to.
@@ -108,6 +127,7 @@ export function Term({
     document.addEventListener("pointerdown", away);
     document.addEventListener("keydown", escape);
     return () => {
+      openCards.splice(openCards.indexOf(me), 1);
       document.removeEventListener("pointerdown", away);
       document.removeEventListener("keydown", escape);
     };
@@ -125,7 +145,9 @@ export function Term({
         aria-expanded={open}
         aria-controls={open ? cardId : undefined}
         onClick={() => setOpen(!open)}
-        className="cursor-pointer rounded-sm underline decoration-dotted decoration-2 underline-offset-4 hover:bg-brand-tint aria-expanded:bg-brand-tint"
+        className={`cursor-pointer rounded-sm underline decoration-dotted decoration-2 underline-offset-4 hover:bg-brand-tint aria-expanded:bg-brand-tint ${
+          chip ? "-my-1 inline-flex min-h-6 items-center" : ""
+        }`}
       >
         {children ?? term.term}
       </button>
@@ -174,7 +196,7 @@ export function TermText({
 export function termChip(concept: string, host: HTMLElement | null): ReactNode {
   const term = termForConcept(concept);
   return term ? (
-    <Term id={term.id} host={host}>
+    <Term id={term.id} host={host} chip>
       {concept}
     </Term>
   ) : (

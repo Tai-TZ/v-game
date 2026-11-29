@@ -368,9 +368,10 @@ export function WhyMenu({
   }, [choice]);
   const size = menu.options.length;
   const order = menu.options.map((_, i) => (i + turn) % size);
-  // Marked on the menu as a whole, in the options' own order: a word is marked once, and the
-  // turning of the order does not move it.
-  const reasons = splitTerms(menu.options, WHY_TERMS);
+  // No word is marked before the pick: a word is marked once, at its first mention in the options'
+  // own order, and `options[0]` is the answer, so a dotted underline would point at it. After the
+  // pick the answer is shown anyway, and the words are marked on the menu as a whole.
+  const reasons = choice === null ? null : splitTerms(menu.options, WHY_TERMS);
   return (
     <fieldset className="mt-3 max-w-prose rounded-md border border-line p-4">
       <legend className="px-1 font-semibold">
@@ -383,7 +384,7 @@ export function WhyMenu({
         {order.map((i) => (
           <Reason
             key={i}
-            parts={reasons[i] ?? [menu.options[i] ?? ""]}
+            parts={reasons?.[i] ?? [menu.options[i] ?? ""]}
             name={id}
             checked={choice === i}
             disabled={choice !== null}

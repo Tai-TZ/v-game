@@ -26,6 +26,7 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
   );
   // Under their paragraph, not inside it: a card in mid-sentence would cut the sentence in two.
   const [briefHost, setBriefHost] = useCardHost();
+  const [goalsHost, setGoalsHost] = useCardHost();
   const [tallyHost, setTallyHost] = useCardHost();
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-x-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -52,11 +53,13 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
             <li key={goal} className="grid grid-cols-[3.5rem_1fr] gap-2">
               <span className="font-semibold">Sao {index + 1}</span>
               <span>
-                <TermParts parts={goalParts[index] ?? [goal]} />
+                <TermParts parts={goalParts[index] ?? [goal]} host={goalsHost} />
               </span>
             </li>
           ))}
         </ol>
+        {/* Under the list, not inside a goal: a card there would cut the goal in two. */}
+        <div ref={setGoalsHost} />
         <p className="mt-4 text-sm text-fg-muted">
           Tối nay: {stars} câu tính sao ({visible}{" "}
           <Term id={TALLY_TERMS.sample} host={tallyHost}>
