@@ -20,6 +20,7 @@ import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type LevelPage
 import { benchFromGraph, graphFromBench, type Bench, type Env } from "./bench";
 import { BenchSection, slotTargets } from "./BenchView";
 import { Brief } from "./Brief";
+import { ComingSoon } from "./ComingSoon";
 import { BACK_TO_LEVELS, FIRST_TOUCH_VI, liveMessage, PROJECTOR_VI } from "./copy";
 import { EMPTY_SLIP, isEmptySlip, predictionsOf, type Slip } from "./guess";
 import { hasIndex, previewableCase, shouldPreview } from "./preview";
@@ -82,6 +83,8 @@ export function LevelPage({ data, onRetry }: { data: LevelPageData; onRetry: () 
           />
         </PageFrame>
       );
+    case "coming-soon":
+      return <ComingSoon back={back} level={data.level} />;
     case "not-found":
       return (
         <PageFrame back={back} backLabel={BACK_TO_LEVELS}>

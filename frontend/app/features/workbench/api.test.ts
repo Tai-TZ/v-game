@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { describePostError, loadLevelPage, newKey, postRun, previewRetrieval } from "./api";
-import { blocksJson, publicLevelJson } from "./test-fixtures";
+import { blocksJson, publicLevelJson, readText } from "./test-fixtures";
 
 const headers = (entries: Record<string, string> = {}) => new Headers(entries);
 const NOW = Date.parse("2026-10-08T12:00:00Z");
@@ -267,5 +267,69 @@ describe("loadLevelPage against the server's block list", () => {
     stubServer(["context_packer"]);
     const page = await loadLevelPage("library", "grounded-citation");
     expect(page.kind).toBe("error");
+  });
+});
+
+describe("loadLevelPage for a level the zone lists as coming", () => {
+  /** The server's own zone content, so the test follows zones.json rather than a copy of it. */
+  const zones = (
+    JSON.parse(readText("..", "backend", "src", "vgame", "content", "data", "zones.json")) as {
+      zones: { id: string }[];
+    }
+  ).zones;
+  const requested: string[] = [];
+
+  function stubServer() {
+    requested.length = 0;
+    vi.stubGlobal("fetch", (url: string) => {
+      const path = new URL(url, "http://api.test").pathname;
+      requested.push(path);
+      const [, , kind, id = ""] = path.split("/");
+      const json =
+        kind === "zones"
+          ? zones.find((zone) => zone.id === id)
+          : kind === "blocks"
+            ? blocksJson()
+            : (() => {
+                try {
+                  return publicLevelJson(id);
+                } catch {
+                  return undefined; // the API's 404: only open levels exist there
+                }
+              })();
+      return Promise.resolve(
+        new Response(JSON.stringify(json ?? { detail: "Không tìm thấy." }), {
+          status: json === undefined ? 404 : 200,
+        }),
+      );
+    });
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("answers with the level's title and line from zones.json, not not-found", async () => {
+    stubServer();
+    const page = await loadLevelPage("watchtower", "poisoned-documents");
+    if (page.kind !== "coming-soon") throw new Error(`got ${page.kind}`);
+    expect(page.zoneId).toBe("watchtower");
+    expect(page.level).toMatchObject({ id: "poisoned-documents", title: "Tài liệu độc" });
+    expect(page.level.brief).toContain("lệnh ẩn");
+    // The level API 404s for it, and a 404 in the player's network log is the bug being fixed.
+    expect(requested.filter((path) => path.startsWith("/api/levels"))).toEqual([]);
+  });
+
+  it("still answers a level id nobody lists, or one of another zone, as not found", async () => {
+    stubServer();
+    expect((await loadLevelPage("watchtower", "khong-co")).kind).toBe("not-found");
+    expect((await loadLevelPage("library", "poisoned-documents")).kind).toBe("not-found");
+    // The zone already says nobody lists it, so the level API is not asked to 404.
+    expect(requested.filter((path) => path.startsWith("/api/levels"))).toEqual([]);
+    // A zone that does not exist cannot say, and the level API's 404 decides.
+    expect((await loadLevelPage("khong-co", "poisoned-documents")).kind).toBe("not-found");
+  });
+
+  it("still opens an open level of the same zone", async () => {
+    stubServer();
+    expect((await loadLevelPage("watchtower", "direct-injection")).kind).toBe("ready");
   });
 });

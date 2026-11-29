@@ -1,6 +1,7 @@
 import * as v from "valibot";
 
 import { API_BASE, ApiError, getJson } from "~/lib/api";
+import { fetchZone } from "~/features/zones/api";
 
 import { starterBench, type Bench, type Env } from "./bench";
 import { fmt } from "./copy";
@@ -21,6 +22,8 @@ const SLUG = /^[a-z][a-z0-9-]{1,31}$/;
 
 export type LevelPageData =
   | { kind: "ready"; zoneId: string; env: Env; starter: Bench }
+  /** Listed in zones.json as coming: it has a title and a line, and no level behind it yet. */
+  | { kind: "coming-soon"; zoneId: string; level: { id: string; title: string; brief: string } }
   | { kind: "not-found"; zoneId: string | null }
   | { kind: "error"; zoneId: string | null };
 
@@ -32,6 +35,22 @@ export async function loadLevelPage(
   const zone = zoneId && SLUG.test(zoneId) ? zoneId : null;
   if (!zone || !levelId || !SLUG.test(levelId)) return { kind: "not-found", zoneId: zone };
   try {
+    // The zone first: it lists the level as coming, and the level API answers such a level 404 --
+    // a failed request in the console for a page that is no error. A zone that cannot be read
+    // changes nothing: the level request below decides, as it always did.
+    const zoneLevels = await fetchZone(zone).then(
+      (found) => found.levels,
+      () => null,
+    );
+    const listed = zoneLevels?.find((entry) => entry.id === levelId);
+    if (zoneLevels && !listed) return { kind: "not-found", zoneId: zone };
+    if (listed?.status === "coming_soon") {
+      return {
+        kind: "coming-soon",
+        zoneId: zone,
+        level: { id: listed.id, title: listed.title, brief: listed.brief },
+      };
+    }
     const [level, { blocks: list }] = await Promise.all([
       getJson(`/api/levels/${levelId}`, PublicLevelSchema),
       getJson("/api/blocks", BlocksResponseSchema),
