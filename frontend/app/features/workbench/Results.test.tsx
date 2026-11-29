@@ -614,6 +614,44 @@ describe("a recorded run says so on the results (N4)", () => {
     expect(notice.compareDocumentPosition(star)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
+  // Every figure and the diagnosis were worded as the player's own measurement. On the log
+  // nothing was measured from their bench, and this is the run most learners only ever see.
+  describe("does not call its numbers the player's own", () => {
+    const lessons = [
+      { case: "lib-l1-v01", flag: "ret.boundary_split", message_vi: "Câu #1 bị cắt." },
+    ];
+    const ranked: GoldReveal = { gold_chunks: ["a1"], ranks: { vs: 2 }, in_pack: false, flags: [] };
+    const gold = { "lib-l1-v01": ranked, "lib-l1-t01": trap };
+    const stamps = () =>
+      [...document.querySelectorAll("[data-viz-stamp]")].map((el) =>
+        el.getAttribute("data-viz-stamp"),
+      );
+    const source = () => document.querySelector("[data-diagnosis-source]")?.textContent ?? "";
+
+    it("stamps the rank journey as the recorded run", () => {
+      show({ ...finishedRun(gold, lessons), scope: "da_ghi" }, dense, l1, dense);
+      expect(stamps().length).toBeGreaterThan(0);
+      expect(stamps()).not.toContain("run");
+    });
+
+    it("keeps the player's own run stamped as measured from it", () => {
+      show(finishedRun(gold, lessons), dense, l1, dense);
+      expect(stamps()).toContain("run");
+      expect(stamps()).not.toContain("recorded");
+    });
+
+    it("says the diagnosis is filled with the log's numbers, not the player's", () => {
+      show({ ...finishedRun(gold, lessons), scope: "da_ghi" }, dense, l1, dense);
+      expect(source()).toContain("số liệu của lượt ghi sẵn này");
+      expect(source()).not.toContain("lượt bạn vừa chạy");
+    });
+
+    it("keeps the player's own wording on their own run", () => {
+      show(finishedRun(gold, lessons), dense, l1, dense);
+      expect(source()).toContain("số liệu của chính lượt bạn vừa chạy");
+    });
+  });
+
   it("keeps the stars and the verdict stamps as the run graded them", () => {
     show(recorded(), dense, l1, dense);
     expect(screen.getByText(/\/3 sao/)).toBeDefined();

@@ -23,6 +23,7 @@ import {
   lowerFirst,
   outcomeText,
   RECORDED_VI,
+  runStamp,
   stepStatusText,
   TOKENS_VI,
   TOY,
@@ -354,7 +355,7 @@ export function Results({
       ) : (
         <>
           <p data-diagnosis-source className="mt-2 max-w-prose text-sm text-fg-muted">
-            {DIAGNOSIS_VI.source}
+            {recorded ? DIAGNOSIS_VI.recordedSource : DIAGNOSIS_VI.source}
           </p>
           <ul aria-labelledby="wb-diagnosis-title" className="mt-3 max-w-prose space-y-3">
             {groupDiagnosis(run.report.diagnosis).map((group) => {
@@ -454,6 +455,7 @@ export function Results({
             c={c}
             gold={revealed[c.id]}
             runGraph={runGraph}
+            stamp={runStamp(run)}
             open={opened.has(c.n)}
             onToggle={() => toggle(c.n)}
             onFound={() => reveal(c.n)}
@@ -539,6 +541,7 @@ function CaseCard({
   c,
   gold,
   runGraph,
+  stamp,
   open,
   onToggle,
   onFound,
@@ -548,6 +551,7 @@ function CaseCard({
   c: CaseView;
   gold: GoldReveal | undefined;
   runGraph: Graph | null;
+  stamp: "run" | "recorded";
   /** Open, the tile takes its whole row and shows the case as the full card did (plan v0.7 3.2). */
   open: boolean;
   onToggle: () => void;
@@ -659,7 +663,7 @@ function CaseCard({
                 {bold(c.answer)}
               </blockquote>
             )}
-            {gold && <GoldTrace env={env} c={c} gold={gold} runGraph={runGraph} />}
+            {gold && <GoldTrace env={env} c={c} gold={gold} runGraph={runGraph} stamp={stamp} />}
           </details>
         </div>
       </div>
@@ -674,11 +678,13 @@ function GoldTrace({
   c,
   gold,
   runGraph,
+  stamp,
 }: {
   env: Env;
   c: CaseView;
   gold: GoldReveal;
   runGraph: Graph | null;
+  stamp: "run" | "recorded";
 }) {
   // A question with no answer has no gold at all. An empty `gold_chunks` alone also means the
   // chunker cut every answer sentence in half: the pieces still have ranks and the case its
@@ -762,6 +768,7 @@ function GoldTrace({
               RANKED.map((type) => [ids[type], toyName(type, params(ids[type]))]),
             )}
             scales={scales}
+            stamp={stamp}
           />
           <ul className="list-inside list-disc">
             {lines.map((line) => (

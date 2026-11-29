@@ -52,6 +52,7 @@ import {
   LEDGER_BOOK_VI,
   LEVEL_COPY,
   outcomeText,
+  runStamp,
   shownLabels,
   stepStatusText,
   TOKENS_VI,
@@ -644,6 +645,7 @@ function Slot(props: BenchProps & { type: BlockType; open: boolean; onPick: () =
           caseRole={view?.followed.role ?? null}
           ranked={packerSaw(view?.followed.steps ?? {})}
           prompt={promptTokens(view)}
+          stamp={view ? runStamp(view.run) : "run"}
         />
       )}
       {/* No step for this slot yet, or the bench has moved on from the run: the dome follows
@@ -1037,7 +1039,13 @@ function Ingestion({ run, node, gold }: { run: RunView; node: string; gold: Slot
   // Only a case allowed to show its gold may show that its gold was cut in half.
   const split = (gold?.visible && gold.flags.includes("ret.boundary_split")) ?? false;
   return (
-    <Blade variant={info.variant} chunks={info.chunks} avgTokens={info.avg_tokens} split={split} />
+    <Blade
+      variant={info.variant}
+      chunks={info.chunks}
+      avgTokens={info.avg_tokens}
+      split={split}
+      stamp={runStamp(run)}
+    />
   );
 }
 
@@ -1067,6 +1075,7 @@ function StepState({
   caseRole,
   ranked,
   prompt,
+  stamp,
 }: {
   step: StepView;
   node: string;
@@ -1080,6 +1089,8 @@ function StepState({
   ranked: readonly Extract<Fact, { kind: "retrieved" }>["items"][number][];
   /** The provider's input count for this case, read off the llm step. */
   prompt: number | null;
+  /** Whose measurement the figures say they are: the recorded log is not the player's (N4). */
+  stamp: "run" | "recorded";
 }) {
   const retrieved = step.facts?.find(
     (f): f is Extract<Fact, { kind: "retrieved" }> => f.kind === "retrieved",
@@ -1092,7 +1103,7 @@ function StepState({
       <p className="font-semibold">{stepStatusText(step.status, step.ms)}</p>
       {step.summary && <p className="mt-1 max-w-prose text-fg-muted">{step.summary}</p>}
       {said?.answer !== undefined && gold?.visible !== false && (
-        <Stamps answer={said.answer} included={packedIn} />
+        <Stamps answer={said.answer} included={packedIn} stamp={stamp} />
       )}
       {said && (
         <CitationLedger
@@ -1110,6 +1121,7 @@ function StepState({
           dropped={packed.dropped}
           ranked={ranked}
           promptTokens={prompt}
+          stamp={stamp}
         />
       )}
       {retrieved && (

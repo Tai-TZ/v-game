@@ -283,6 +283,14 @@ export const VIZ_STAMP = {
 } as const;
 export type VizStamp = keyof typeof VIZ_STAMP;
 
+/**
+ * The stamp of a figure drawn from a run's own trace: "Đo từ lượt của bạn", unless the run is
+ * the recorded log, which nothing was measured from the player's bench for (N4).
+ */
+export function runStamp(run: Pick<RunView, "scope">): Extract<VizStamp, "run" | "recorded"> {
+  return run.scope === "da_ghi" ? "recorded" : "run";
+}
+
 export const VIZ_VI = {
   toTable: "Xem dạng bảng",
   toPicture: "Xem dạng hình",
@@ -338,6 +346,10 @@ export const DIAGNOSIS_VI = {
   source:
     "Chẩn đoán này dựng từ vết chạy của lượt. Trợ lý không được hỏi vì sao nó sai: " +
     "mọi câu dưới đây là mẫu câu điền bằng số liệu của chính lượt bạn vừa chạy.",
+  // The recorded log is not the player's run: its numbers are the log's, whoever reads them.
+  recordedSource:
+    "Chẩn đoán này dựng từ vết chạy của lượt ghi sẵn. Trợ lý không được hỏi vì sao nó sai: " +
+    "mọi câu dưới đây là mẫu câu điền bằng số liệu của lượt ghi sẵn này.",
 } as const;
 
 /**

@@ -2,7 +2,7 @@ import type { ReactElement } from "react";
 
 import { bladeCuts } from "./bladeCuts";
 import { Viz } from "./Viz";
-import { BLADE_VI, fmt, variantVi } from "./copy";
+import { BLADE_VI, fmt, variantVi, type VizStamp } from "./copy";
 
 /**
  * Lược dao: the corpus as one strip with the blade's cuts across it, instead of a sentence
@@ -14,12 +14,15 @@ export function Blade({
   chunks,
   avgTokens,
   split,
+  stamp = "run",
 }: {
   variant: string;
   chunks: number;
   avgTokens: number;
   /** ret.boundary_split: this run's answer sentence fell across two pieces. */
   split: boolean;
+  /** Whose measurement this is: "recorded" on the replayed log (N4). */
+  stamp?: Extract<VizStamp, "run" | "recorded">;
 }): ReactElement {
   const cuts = bladeCuts(avgTokens);
   const label =
@@ -29,7 +32,7 @@ export function Blade({
   return (
     <Viz
       caption={BLADE_VI.caption}
-      stamp="run"
+      stamp={stamp}
       table={
         <table className="text-sm">
           <tbody>

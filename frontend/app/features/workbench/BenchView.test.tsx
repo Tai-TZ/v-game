@@ -365,6 +365,42 @@ describe("the star dome in the search slot", () => {
   });
 });
 
+describe("whose measurement each figure on the bench says it is", () => {
+  const start = () => {
+    const bench = starterBench(l3);
+    if (!bench) throw new Error("L3 starter is not drawable");
+    return bench;
+  };
+  const stamps = (container: HTMLElement) =>
+    [...container.querySelectorAll("[data-viz-stamp]")].map((el) =>
+      el.getAttribute("data-viz-stamp"),
+    );
+
+  it("stamps the bin and the blade of the player's own run as measured from it", () => {
+    const view = recordedView(null);
+    const { container } = render(
+      <Bench highlight="context_packer" bench={start()} benchRun="done" view={view} />,
+    );
+    expect(stamps(container)).toContain("run");
+    expect(stamps(container)).not.toContain("recorded");
+  });
+
+  it("stamps them as the recorded run when that is what the bench shows (N4)", () => {
+    const own = recordedView(null);
+    const view = { ...own, run: { ...own.run, scope: "da_ghi" as const } };
+    for (const highlight of ["context_packer", "chunker", "llm"] as const) {
+      const { container, unmount } = render(
+        <Bench highlight={highlight} bench={start()} benchRun="done" view={view} />,
+      );
+      const found = stamps(container);
+      expect(found.length, highlight).toBeGreaterThan(0);
+      expect(found, highlight).not.toContain("run");
+      expect(found, highlight).toContain("recorded");
+      unmount();
+    }
+  });
+});
+
 describe("the answer on the bench's llm panel", () => {
   it("draws **bold** as bold, with no literal markers left", () => {
     const start = starterBench(l3);
