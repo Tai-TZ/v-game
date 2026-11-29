@@ -11,7 +11,7 @@ import { AUTHOR } from "~/lib/site";
 import { useDelayedFlag } from "~/lib/useSettled";
 
 import { BACK_SPOT, BACK_Z, NPCS, SPAWN, type Speaker } from "../layout";
-import { hubStore } from "../store";
+import { hubStore, useHub } from "../store";
 import { WeatherChip } from "./WeatherChip";
 
 const PANEL_ID = "hub-zone-list";
@@ -30,8 +30,11 @@ interface HubTopBarProps {
  */
 export function HubTopBar({ zones, onTalk, onRetry }: HubTopBarProps) {
   const [open, setOpen] = useState(false);
-  /** Where the player stood when the list opened: behind the main building or in front. */
-  const [inBack, setInBack] = useState(false);
+  /**
+   * Whether the player stands behind the main building now, not when the list opened: a talk
+   * from the open list moves them, and a stale row sent them a few steps instead of across.
+   */
+  const inBack = useHub((state) => state.motion.position.z < BACK_Z);
   const toggleRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -84,10 +87,7 @@ export function HubTopBar({ zones, onTalk, onRetry }: HubTopBarProps) {
           type="button"
           aria-expanded={open}
           aria-controls={PANEL_ID}
-          onClick={() => {
-            setInBack(hubStore.getState().motion.position.z < BACK_Z);
-            setOpen((value) => !value);
-          }}
+          onClick={() => setOpen((value) => !value)}
           className={buttonClass("secondary")}
         >
           Các khu

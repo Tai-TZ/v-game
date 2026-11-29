@@ -7,7 +7,7 @@ import { Results } from "./Results";
 import type { RunView } from "./run";
 import type { RunMark } from "./storage";
 import type { GoldReveal, Graph } from "./schema";
-import { VIZ_STAMP } from "./copy";
+import { RECORDED_VI, VIZ_STAMP } from "./copy";
 import { frame, parseSse, readText, replay, testEnv } from "./test-fixtures";
 
 const l1 = testEnv("grounded-citation");
@@ -588,7 +588,7 @@ describe("a recorded run says so on the results (N4)", () => {
       l1,
       dense,
     );
-    expect(screen.getByText(/không phải cấu hình của bạn/)).toBeDefined();
+    expect(screen.getByText(RECORDED_VI.benchChanged)).toBeDefined();
   });
 
   it("stays quiet about the configuration when the bench is still the starter", () => {
@@ -596,7 +596,143 @@ describe("a recorded run says so on the results (N4)", () => {
     if (!starter) throw new Error("L1 starter is not drawable");
     const graph = graphFromBench(l1, starter);
     show(recorded(), graph, l1, graph);
-    expect(screen.queryByText(/không phải cấu hình của bạn/)).toBeNull();
+    expect(screen.queryByText(RECORDED_VI.benchChanged)).toBeNull();
+  });
+
+  // The log fails on purpose, so a learner who only ever sees it reads 0/3 and "Chưa đạt" as
+  // their own result. The notice sits inside the band, above the stars it would be read with.
+  it("says in the results band, above the stars, that the run is not the player's", () => {
+    show(recorded(), dense, l1, dense);
+    const band = document.querySelector("[data-results-band]");
+    const notice = band?.querySelector("[data-recorded-notice]");
+    expect(notice?.textContent).toContain(
+      "Đây là lượt ghi sẵn của cấu hình khởi đầu, chưa phải lượt của bạn. Nó trượt có chủ ý để bạn tìm ra lỗi.",
+    );
+    expect(band?.firstElementChild).toBe(notice);
+    const star = band?.querySelector("[data-star]");
+    if (!notice || !star) throw new Error("the band has no notice or no star");
+    expect(notice.compareDocumentPosition(star)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
+  // Every figure and the diagnosis were worded as the player's own measurement. On the log
+  // nothing was measured from their bench, and this is the run most learners only ever see.
+  describe("does not call its numbers the player's own", () => {
+    const lessons = [
+      { case: "lib-l1-v01", flag: "ret.boundary_split", message_vi: "Câu #1 bị cắt." },
+    ];
+    const ranked: GoldReveal = { gold_chunks: ["a1"], ranks: { vs: 2 }, in_pack: false, flags: [] };
+    const gold = { "lib-l1-v01": ranked, "lib-l1-t01": trap };
+    const stamps = () =>
+      [...document.querySelectorAll("[data-viz-stamp]")].map((el) =>
+        el.getAttribute("data-viz-stamp"),
+      );
+    const source = () => document.querySelector("[data-diagnosis-source]")?.textContent ?? "";
+
+    it("stamps the rank journey as the recorded run", () => {
+      show({ ...finishedRun(gold, lessons), scope: "da_ghi" }, dense, l1, dense);
+      expect(stamps().length).toBeGreaterThan(0);
+      expect(stamps()).not.toContain("run");
+    });
+
+    it("keeps the player's own run stamped as measured from it", () => {
+      show(finishedRun(gold, lessons), dense, l1, dense);
+      expect(stamps()).toContain("run");
+      expect(stamps()).not.toContain("recorded");
+    });
+
+    it("says the diagnosis is filled with the log's numbers, not the player's", () => {
+      show({ ...finishedRun(gold, lessons), scope: "da_ghi" }, dense, l1, dense);
+      expect(source()).toContain("số liệu của lượt ghi sẵn này");
+      expect(source()).not.toContain("lượt bạn vừa chạy");
+    });
+
+    it("keeps the player's own wording on their own run", () => {
+      show(finishedRun(gold, lessons), dense, l1, dense);
+      expect(source()).toContain("số liệu của chính lượt bạn vừa chạy");
+    });
+  });
+
+  it("keeps the stars and the verdict stamps as the run graded them", () => {
+    show(recorded(), dense, l1, dense);
+    expect(screen.getByText(/\/3 sao/)).toBeDefined();
+    expect(document.querySelectorAll("[data-stamp]")).toHaveLength(3);
+  });
+
+  it("puts no notice on the player's own run", () => {
+    show(finishedRun({ "lib-l1-v01": trap }), dense, l1, dense);
+    expect(document.querySelector("[data-recorded-notice]")).toBeNull();
+  });
+
+  it("adds the bench line inside the notice, only when the bench has moved", () => {
+    const starter = starterBench(l1);
+    if (!starter) throw new Error("L1 starter is not drawable");
+    show(
+      recorded(),
+      graphFromBench(l1, setParam(l1, starter, "vector_search", "top_k", 9)),
+      l1,
+      dense,
+    );
+    expect(document.querySelector("[data-recorded-notice]")?.textContent).toContain(
+      "Cấu hình trên bàn thợ của bạn đã khác lượt ghi này.",
+    );
+  });
+});
+
+describe("the trace of a case reads as prose, not as a log", () => {
+  /** The first case with its answer and its step timings replaced. */
+  const traced = (answer: string, ms: number): RunView => {
+    const run = finishedRun({});
+    return {
+      ...run,
+      cases: run.cases.map((c, i) =>
+        i === 0
+          ? {
+              ...c,
+              answer,
+              steps: Object.fromEntries(
+                Object.entries(c.steps).map(([node, step]) => [
+                  node,
+                  { ...step, status: "ok", ms },
+                ]),
+              ),
+            }
+          : c,
+      ),
+    };
+  };
+  const trace = () => {
+    const details = document.getElementById("cau-1")?.querySelector("details");
+    if (!details) throw new Error("no trace for case #1");
+    return details;
+  };
+
+  it("draws **bold** in the answer as bold, with no literal markers left", () => {
+    show(traced("Theo **Điều 12**, em nộp đơn trước **15 ngày**.", 0), dense, l1, dense);
+    const answer = trace().querySelector("blockquote");
+    expect(answer?.textContent).toBe("Theo Điều 12, em nộp đơn trước 15 ngày.");
+    expect([...(answer?.querySelectorAll("strong") ?? [])].map((el) => el.textContent)).toEqual([
+      "Điều 12",
+      "15 ngày",
+    ]);
+  });
+
+  it("leaves a lone asterisk of the answer alone, and never injects markup", () => {
+    show(traced("* một\n* hai <b>x</b> **đậm**", 0), dense, l1, dense);
+    const answer = trace().querySelector("blockquote");
+    expect(answer?.textContent).toBe("* một\n* hai <b>x</b> đậm");
+    expect(answer?.querySelector("b")).toBeNull();
+  });
+
+  it("does not repeat a 0 ms timing on every step", () => {
+    show(traced("Có.", 0), dense, l1, dense);
+    const steps = trace().querySelector("ol")?.textContent ?? "";
+    expect(steps).toContain("Xong");
+    expect(steps).not.toMatch(/\d ms/);
+  });
+
+  it("keeps the timing of a step that took time", () => {
+    show(traced("Có.", 38), dense, l1, dense);
+    expect(trace().querySelector("ol")?.textContent).toContain("Xong · 38 ms");
   });
 });
 

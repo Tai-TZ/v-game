@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { graphFromBench, setAttached, starterBench, type Bench, type Env } from "./bench";
-import { diagnosisTarget, groupDiagnosis, liveMessage, lowerFirst, sameGraphNote } from "./copy";
+import {
+  diagnosisTarget,
+  groupDiagnosis,
+  liveMessage,
+  lowerFirst,
+  sameGraphNote,
+  stepStatusText,
+} from "./copy";
 import type { Graph } from "./schema";
 import { parseSse, readText, replay, testEnv } from "./test-fixtures";
 
@@ -161,8 +168,26 @@ describe("diagnosis copy", () => {
     expect(liveMessage(run ?? null, "lib-l1-t01")).toBe(`Câu ${t01?.n}: Đạt.`);
   });
 
+  it("does not announce the recorded log's stars as the player's own result", () => {
+    const frames = parseSse(readText("e2e", "data", "run-l1-short.sse"));
+    const run = replay(frames);
+    if (!run?.score) throw new Error("the short run has no score");
+    expect(liveMessage(run, null)).toBe(`Kết quả ca tối nay: ${run.score.stars}/3 sao.`);
+    expect(liveMessage({ ...run, scope: "da_ghi" }, null)).toBe(
+      `Lượt ghi sẵn của cấu hình khởi đầu: ${run.score.stars}/3 sao, chưa phải lượt của bạn.`,
+    );
+  });
+
   it("lowers the first letter, but not an acronym", () => {
     expect(lowerFirst("Không trích nguồn")).toBe("không trích nguồn");
     expect(lowerFirst("AI từ chối trả lời")).toBe("AI từ chối trả lời");
+  });
+});
+
+describe("stepStatusText", () => {
+  it("drops the timing a replayed step never measured, keeps one that did", () => {
+    expect(stepStatusText("ok", 0)).toBe("Xong");
+    expect(stepStatusText("ok", undefined)).toBe("Xong");
+    expect(stepStatusText("ok", 1980)).toBe("Xong · 1.980 ms");
   });
 });

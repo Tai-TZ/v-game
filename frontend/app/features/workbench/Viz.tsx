@@ -75,7 +75,7 @@ export function Viz(props: VizProps): ReactElement {
         children
       )}
       <figcaption className="mt-1 max-w-prose text-sm">{caption}</figcaption>
-      <p className="mt-1 text-xs text-fg-muted">
+      <p data-viz-stamp={stamp} className="mt-1 text-xs text-fg-muted">
         {VIZ_STAMP[stamp]}
         {note !== undefined && ` · ${note}`}
       </p>

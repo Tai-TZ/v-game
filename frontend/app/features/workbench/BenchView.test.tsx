@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { graphFromBench, setAttached, setParam, starterBench, type Bench, type Env } from "./bench";
 import { BenchSection, StateChip, type BenchRunView, type SlotGold } from "./BenchView";
-import type { BenchRun, StepView } from "./run";
+import type { BenchRun, CaseView, StepView } from "./run";
 import type { BlockType, Fact } from "./schema";
 
 type BlockTypeOrNull = BlockType | null;
@@ -226,6 +226,54 @@ describe("the star dome in the search slot", () => {
     expect(screen.getByText(/Điều 47.*hạng 1.*0,910/)).toBeDefined();
   });
 
+  it("names the sample question the preview dome was drawn for", () => {
+    // L3's dome pulls Điều 53 for a question about Điều 47 -- the lesson. With no word of which
+    // question it answers, a learner reads Điều 53 as the dome ignoring the sample on screen.
+    const start = starterBench(l3);
+    if (!start) throw new Error("L3 starter is not drawable");
+    const preview = {
+      vs: {
+        kind: "retrieved" as const,
+        items: [
+          {
+            chunk_id: "bbbb2222",
+            rank: 1,
+            score: 0.8,
+            doc_id: "qcdt-2024",
+            dieu: 53,
+            khoan: [],
+            hieu_luc: true,
+          },
+        ],
+      },
+    };
+    const note = (vizCase: string | null) => {
+      const { container } = render(
+        <Bench
+          highlight="vector_search"
+          bench={start}
+          benchRun="none"
+          preview={preview}
+          vizCase={vizCase}
+        />,
+      );
+      const found = container.querySelector("[data-preview-case]");
+      cleanup();
+      return found === null ? null : [found.getAttribute("data-preview-case"), found.textContent];
+    };
+    expect(note("lib-l3-v01")).toEqual([
+      "lib-l3-v01",
+      "Xem trước cho câu mẫu #1: Điều 47 khoản 2 quy định gì?",
+    ]);
+    expect(note("lib-l3-v02")).toEqual([
+      "lib-l3-v02",
+      "Xem trước cho câu mẫu #2: Khoản 2 Điều 41 quy định gì ạ?",
+    ]);
+    // A case the level does not show as a sample cannot be named, so nothing is claimed.
+    expect(note(null)).toBeNull();
+    expect(note("lib-l3-h01")).toBeNull();
+  });
+
   it("marks the blade when the followed case had its answer sentence cut", () => {
     // The committed L2 run at co_dinh-128-0 raises ret.boundary_split on v02; that flag is the
     // whole lesson of L2, and it has to reach the blade rather than stop at the diagnosis.
@@ -314,6 +362,72 @@ describe("the star dome in the search slot", () => {
       />,
     );
     expect(domeLabel(container)).toBe("3 đoạn đã kéo");
+  });
+});
+
+describe("whose measurement each figure on the bench says it is", () => {
+  const start = () => {
+    const bench = starterBench(l3);
+    if (!bench) throw new Error("L3 starter is not drawable");
+    return bench;
+  };
+  const stamps = (container: HTMLElement) =>
+    [...container.querySelectorAll("[data-viz-stamp]")].map((el) =>
+      el.getAttribute("data-viz-stamp"),
+    );
+
+  it("stamps the bin and the blade of the player's own run as measured from it", () => {
+    const view = recordedView(null);
+    const { container } = render(
+      <Bench highlight="context_packer" bench={start()} benchRun="done" view={view} />,
+    );
+    expect(stamps(container)).toContain("run");
+    expect(stamps(container)).not.toContain("recorded");
+  });
+
+  it("stamps them as the recorded run when that is what the bench shows (N4)", () => {
+    const own = recordedView(null);
+    const view = { ...own, run: { ...own.run, scope: "da_ghi" as const } };
+    for (const highlight of ["context_packer", "chunker", "llm"] as const) {
+      const { container, unmount } = render(
+        <Bench highlight={highlight} bench={start()} benchRun="done" view={view} />,
+      );
+      const found = stamps(container);
+      expect(found.length, highlight).toBeGreaterThan(0);
+      expect(found, highlight).not.toContain("run");
+      expect(found, highlight).toContain("recorded");
+      unmount();
+    }
+  });
+});
+
+describe("the answer on the bench's llm panel", () => {
+  it("draws **bold** as bold, with no literal markers left", () => {
+    const start = starterBench(l3);
+    if (!start) throw new Error("L3 starter is not drawable");
+    const view = recordedView(null, "lib-l3-v03");
+    const said: CaseView = {
+      ...view.followed,
+      steps: Object.fromEntries(
+        Object.entries(view.followed.steps).map(([node, step]) => [
+          node,
+          {
+            ...step,
+            ...(step.facts && {
+              facts: step.facts.map((fact) =>
+                fact.kind === "llm" ? { ...fact, answer: "Xem **Điều 3** nhé." } : fact,
+              ),
+            }),
+          },
+        ]),
+      ),
+    };
+    render(
+      <Bench highlight="llm" bench={start} benchRun="done" view={{ ...view, followed: said }} />,
+    );
+    const answer = screen.getByText(/Xem .*nhé\./, { selector: "blockquote" });
+    expect(answer.textContent).toBe("Xem Điều 3 nhé.");
+    expect(answer.querySelector("strong")?.textContent).toBe("Điều 3");
   });
 });
 

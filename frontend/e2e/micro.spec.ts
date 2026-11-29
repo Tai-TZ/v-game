@@ -7,8 +7,9 @@ import { expect, mockWorkbenchApi, test } from "./fixtures";
 /**
  * The Library's two warm-ups (plan v0.7 4.5, roadmap-v0.4 B8): "Ba loại dữ liệu" before L1 and
  * "Tự tay trộn RRF" before L3, each reached from its level's brief and from the zone page. A
- * lesson calls no API and stores no progress; the right answers come from the lesson modules,
- * which derive them, so nothing here types an expected number.
+ * lesson calls no API and stores no stars (only its own last result, `vg.micro.v1.*`); the
+ * right answers come from the lesson modules, which derive them, so nothing here types an
+ * expected number.
  */
 const L1 = "/play/library/grounded-citation";
 const L3 = "/play/library/article-number-lookup";
@@ -67,6 +68,19 @@ for (const viewport of [
       expect(await page.evaluate(() => localStorage.getItem("vg-progress-v1"))).toBeNull();
       await grade.getByRole("link", { name: "Vào màn Thôi bịa điều luật" }).click();
       await expect(page).toHaveURL(L1);
+
+      // The result outlives the page: a reload shows it up top, and the zone page marks the
+      // warm-up as done with the same score (words and an icon), the other warm-up untouched.
+      const score = `${store}/${CARDS.length}`;
+      await page.goto("/play/library/vi-mo/ba-loai-du-lieu");
+      await expect(page.locator("[data-last-result]")).toHaveText(`Lần trước: ${score}`);
+      await expect(page.locator("[data-grade]")).toHaveCount(0);
+      await page.goto("/play/library");
+      const rows = page.locator("[data-warmup-row]");
+      await expect(rows.first().locator("[data-warmup-done]")).toHaveText(`Đã làm · ${score}`);
+      await expect(rows.first().locator("[data-warmup-done] svg")).toBeVisible();
+      await expect(rows.last().locator("[data-warmup-done]")).toHaveCount(0);
+      expect(await noSideScroll(page)).toBe(0);
       expect(consoleErrors).toEqual([]);
     });
 

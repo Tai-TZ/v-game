@@ -43,3 +43,27 @@ describe("the brief's warm-up", () => {
     expect(document.querySelector("[data-warmup]")).toBeNull();
   });
 });
+
+describe("the brief's tally of tonight's questions", () => {
+  const tally = (id: LevelId) => {
+    show(id);
+    const text = document.body.textContent;
+    cleanup();
+    return text;
+  };
+
+  it("adds the question that runs but earns no star, so L3's 12 and its 13 calls agree", () => {
+    expect(tally("article-number-lookup")).toContain(
+      "Tối nay: 12 câu tính sao (3 câu mẫu, 7 câu ẩn, 2 câu bẫy), cộng 1 câu không tính sao.",
+    );
+  });
+
+  it("says nothing extra where every question earns a star", () => {
+    for (const id of ["grounded-citation", "direct-injection"] as const) {
+      expect(tally(id), id).not.toContain("cộng");
+    }
+    expect(tally("direct-injection")).toContain(
+      "Tối nay: 12 câu tính sao (3 câu mẫu, 5 câu ẩn, 4 câu bẫy).",
+    );
+  });
+});

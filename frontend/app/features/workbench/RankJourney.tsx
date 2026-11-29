@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { JOURNEY_VI } from "./copy";
+import { JOURNEY_VI, type VizStamp } from "./copy";
 import { Viz } from "./Viz";
 import { rankJourney, type Move, type Scale } from "./journey";
 
@@ -38,6 +38,7 @@ export function RankJourney({
   order,
   toys,
   scales,
+  stamp = "run",
 }: {
   ranks: Readonly<Record<string, number | null>>;
   order: readonly string[];
@@ -45,6 +46,8 @@ export function RankJourney({
   toys: Readonly<Record<string, string>>;
   /** Node id -> the population that block ranked over. Without it no hop is called a move. */
   scales?: Readonly<Record<string, Scale>>;
+  /** Whose measurement this is: "recorded" on the replayed log (N4). */
+  stamp?: Extract<VizStamp, "run" | "recorded">;
 }): ReactElement | null {
   const steps = rankJourney(ranks, order, scales);
   if (steps.length === 0) return null;
@@ -65,7 +68,7 @@ export function RankJourney({
   return (
     <Viz
       caption={JOURNEY_VI.caption}
-      stamp="run"
+      stamp={stamp}
       table={
         <table className="text-sm">
           <tbody>

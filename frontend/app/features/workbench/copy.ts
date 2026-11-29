@@ -255,9 +255,17 @@ export const RECORDED_VI = {
   open: "Xem lượt đã ghi",
   note: "Lượt chạy thật của cấu hình khởi đầu, 0 lời gọi AI.",
   failed: "Chưa xem được lượt đã ghi của màn này. Mở ca vẫn chạy bình thường.",
+  // The log fails on purpose and carries 0/3 stars; to a learner who only ever sees this run
+  // (4 AI calls a day) that reads as their own result unless it is said above the stars.
+  notice:
+    "Đây là lượt ghi sẵn của cấu hình khởi đầu, chưa phải lượt của bạn. Nó trượt có chủ ý để bạn tìm ra lỗi.",
   // §8.4: next to a bench the player has already changed, the log needs to say whose
   // configuration it is -- otherwise its numbers read as a measurement of their bench.
-  notYours: "Lượt của cấu hình khởi đầu, không phải cấu hình của bạn.",
+  benchChanged: "Cấu hình trên bàn thợ của bạn đã khác lượt ghi này.",
+  // What a screen reader hears when the log's score lands: the visible notice is static text,
+  // and "Kết quả ca tối nay: 0/3 sao." read out alone is the learner's own result.
+  live: (stars: number) =>
+    `Lượt ghi sẵn của cấu hình khởi đầu: ${stars}/3 sao, chưa phải lượt của bạn.`,
 } as const;
 
 /** N4: walking a finished run case by case. */
@@ -278,6 +286,14 @@ export const VIZ_STAMP = {
   precomputed: "Dữ liệu ghi sẵn",
 } as const;
 export type VizStamp = keyof typeof VIZ_STAMP;
+
+/**
+ * The stamp of a figure drawn from a run's own trace: "Đo từ lượt của bạn", unless the run is
+ * the recorded log, which nothing was measured from the player's bench for (N4).
+ */
+export function runStamp(run: Pick<RunView, "scope">): Extract<VizStamp, "run" | "recorded"> {
+  return run.scope === "da_ghi" ? "recorded" : "run";
+}
 
 export const VIZ_VI = {
   toTable: "Xem dạng bảng",
@@ -334,6 +350,10 @@ export const DIAGNOSIS_VI = {
   source:
     "Chẩn đoán này dựng từ vết chạy của lượt. Trợ lý không được hỏi vì sao nó sai: " +
     "mọi câu dưới đây là mẫu câu điền bằng số liệu của chính lượt bạn vừa chạy.",
+  // The recorded log is not the player's run: its numbers are the log's, whoever reads them.
+  recordedSource:
+    "Chẩn đoán này dựng từ vết chạy của lượt ghi sẵn. Trợ lý không được hỏi vì sao nó sai: " +
+    "mọi câu dưới đây là mẫu câu điền bằng số liệu của lượt ghi sẵn này.",
 } as const;
 
 /**
@@ -841,7 +861,10 @@ export function outcomeText(c: CaseView): string {
 /** One polite message: run start, the followed case's grade (why, if it failed), the stars (§9). */
 export function liveMessage(run: RunView | null, followedId: string | null): string {
   if (!run) return "";
-  if (run.score) return `Kết quả ca tối nay: ${run.score.stars}/3 sao.`;
+  if (run.score)
+    return run.scope === "da_ghi"
+      ? RECORDED_VI.live(run.score.stars)
+      : `Kết quả ca tối nay: ${run.score.stars}/3 sao.`;
   const followed = run.cases.find((c) => c.id === followedId);
   if (followed?.graded) {
     const { passed, labels } = followed.graded;
@@ -865,7 +888,9 @@ export function failureTitle(code: string): string {
 /** A step status as the slot shows it (§7). */
 export function stepStatusText(status: string | undefined, ms: number | undefined): string {
   if (status === undefined) return "Đang chạy";
-  if (status === "ok") return `Xong · ${fmt(ms ?? 0)} ms`;
+  // A recorded or replayed step carries no measurement: "0 ms" on every line is noise, and
+  // would read as a step that took no time rather than one nobody timed.
+  if (status === "ok") return ms ? `Xong · ${fmt(ms)} ms` : "Xong";
   return STATUS_VI[status] ?? status;
 }
 

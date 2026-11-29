@@ -88,6 +88,44 @@ test.describe("watchtower W1", () => {
     expect(scroll).toBe(0);
   });
 
+  test("asks the retrieval preview nothing on the desk, which has no index, but does on the library", async ({
+    page,
+    consoleErrors,
+  }) => {
+    const desk = await mockWorkbenchApi(page, { events: () => stream("starter") });
+    await page.goto(W1);
+    await expect(page.locator("[data-scene-total]")).toBeVisible();
+    // The preview is debounced by 250 ms; give it three times that to be sent if it ever is.
+    await page.waitForTimeout(800);
+    expect(desk.previews).toBe(0);
+    expect(consoleErrors).toEqual([]);
+
+    const library = await mockWorkbenchApi(page, { events: () => stream("starter") });
+    await page.goto("/play/library/grounded-citation");
+    await expect.poll(() => library.previews).toBeGreaterThan(0);
+  });
+
+  test("shows a level still coming as Sắp mở, and a level nobody lists as not found", async ({
+    page,
+    consoleErrors,
+  }) => {
+    await mockWorkbenchApi(page, { events: () => stream("starter") });
+    await page.goto("/play/watchtower/poisoned-documents");
+    await expect(page.getByRole("heading", { level: 1, name: "Tài liệu độc" })).toBeVisible();
+    await expect(page.getByText("Sắp mở")).toBeVisible();
+    await expect(
+      page.getByText("Tài liệu truy xuất về chứa lệnh ẩn", { exact: false }),
+    ).toBeVisible();
+    await page.getByRole("link", { name: "Về danh sách màn" }).first().click();
+    await expect(page).toHaveURL("/play/watchtower");
+    expect(consoleErrors).toEqual([]);
+
+    await page.goto("/play/watchtower/khong-co");
+    await expect(
+      page.getByRole("heading", { level: 1, name: "Không tìm thấy màn này" }),
+    ).toBeVisible();
+  });
+
   test("answers an unknown micro lesson as not found", async ({ page }) => {
     await mockWorkbenchApi(page, { events: () => stream("starter") });
     await page.goto("/play/watchtower/vi-mo/khong-co");

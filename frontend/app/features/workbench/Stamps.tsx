@@ -1,6 +1,6 @@
 import type { ReactElement } from "react";
 
-import { STAMP_VI } from "./copy";
+import { STAMP_VI, type VizStamp } from "./copy";
 import { stampAnswer, type StampKind } from "./stamp";
 import { Viz } from "./Viz";
 
@@ -19,9 +19,12 @@ const LOOK: Readonly<Record<StampKind, string>> = {
 export function Stamps({
   answer,
   included,
+  stamp = "run",
 }: {
   answer: string;
   included: readonly string[];
+  /** Whose measurement this is: "recorded" on the replayed log (N4). */
+  stamp?: Extract<VizStamp, "run" | "recorded">;
 }): ReactElement | null {
   const parts = stampAnswer(answer, included);
   if (parts.length === 0) return null;
@@ -37,7 +40,7 @@ export function Stamps({
   return (
     <Viz
       caption={STAMP_VI.caption}
-      stamp="run"
+      stamp={stamp}
       table={
         <table className="text-sm">
           <tbody>

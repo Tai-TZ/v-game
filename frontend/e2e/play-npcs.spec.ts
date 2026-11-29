@@ -80,6 +80,23 @@ test.describe("hub NPCs", () => {
     expect(consoleErrors).toEqual([]);
   });
 
+  test("names the way back once a talk from the open list moved the player behind the main building", async ({
+    page,
+    consoleErrors,
+  }) => {
+    await page.goto("/play");
+    const names = await npcNames(page);
+    const list = page.locator("#hub-zone-list");
+    await openZoneList(page);
+    await expect(list.getByRole("button", { name: "Đi tới khuôn viên phía sau" })).toBeVisible();
+    // The examiner stands at the back: talking to them from the open list puts the player there.
+    await list.getByRole("button", { name: `Nói chuyện với ${names.examiner.name}` }).click();
+    await page.keyboard.press("Escape");
+    await expect(list.getByRole("button", { name: "Về mặt trước", exact: true })).toBeVisible();
+    await expect(list.getByRole("button", { name: "Đi tới khuôn viên phía sau" })).toHaveCount(0);
+    expect(consoleErrors).toEqual([]);
+  });
+
   test("shows the NPCs' badges once the librarian is met, and a badge walks there to talk", async ({
     page,
     consoleErrors,

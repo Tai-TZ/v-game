@@ -1,4 +1,6 @@
+import { isAllowed } from "./bench";
 import type { BenchRun } from "./run";
+import type { PublicLevel } from "./schema";
 
 /**
  * Whether the dome should show a preview of the bench as it stands, rather than the facts of
@@ -10,6 +12,14 @@ import type { BenchRun } from "./run";
  * picture is the one that misleads.
  */
 export const shouldPreview = (bench: BenchRun): boolean => bench === "none" || bench === "stale";
+
+/**
+ * Whether the level has an index for the preview to read. A Watchtower desk retrieves nothing
+ * (watchtower.md §3), so `POST /api/preview/retrieval` answers it 404 -- a failed request in
+ * the player's network log and console for a picture that was never going to exist. The desk is
+ * the level that allows the `action_llm` block, as everywhere else on the bench.
+ */
+export const hasIndex = (level: PublicLevel): boolean => !isAllowed(level, "action_llm");
 
 /**
  * The case the dome should preview: the sample the player follows, or the level's first sample.

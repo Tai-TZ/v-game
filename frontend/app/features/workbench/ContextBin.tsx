@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { AlertIcon } from "~/components/ui/icons";
 
 import { binFill, droppedRanks } from "./bin";
-import { BIN_VI, DROPPED_VI, fmt, TOKENS_VI } from "./copy";
+import { BIN_VI, DROPPED_VI, fmt, TOKENS_VI, type VizStamp } from "./copy";
 import { Viz } from "./Viz";
 
 /**
@@ -19,6 +19,7 @@ export function ContextBin({
   dropped,
   ranked,
   promptTokens,
+  stamp = "run",
 }: {
   tokens: { docs: number; query: number; total: number; budget: number };
   included: readonly string[];
@@ -27,6 +28,8 @@ export function ContextBin({
   ranked?: readonly { chunk_id: string; rank: number }[];
   /** What the provider charged for this case's whole prompt; null until its step finishes. */
   promptTokens: number | null;
+  /** Whose measurement this is: "recorded" on the replayed log (N4). */
+  stamp?: Extract<VizStamp, "run" | "recorded">;
 }): ReactElement {
   const fill = binFill(tokens);
   const lost = droppedRanks(dropped, ranked ?? []);
@@ -38,7 +41,7 @@ export function ContextBin({
   return (
     <Viz
       caption={label}
-      stamp="run"
+      stamp={stamp}
       table={
         <table className="text-sm tabular-nums">
           <tbody>

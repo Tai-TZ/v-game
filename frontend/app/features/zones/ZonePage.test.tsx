@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { saveMicro } from "~/features/micro/lastResult";
 import { ThemeProvider } from "~/features/theme/context";
 import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
 
@@ -36,11 +37,12 @@ const zone = (id: string): Zone => {
   return found;
 };
 
-function renderPage(data: ZonePageData, onRetry = vi.fn()) {
+function renderPage(data: ZonePageData, onRetry = vi.fn(), entry = "/") {
   // A data router: the page frame reads the navigation and revalidation state.
-  const router = createMemoryRouter([
-    { path: "*", element: <ZonePage data={data} onRetry={onRetry} /> },
-  ]);
+  const router = createMemoryRouter(
+    [{ path: "*", element: <ZonePage data={data} onRetry={onRetry} /> }],
+    { initialEntries: [entry] },
+  );
   render(
     <ThemeProvider catalog={catalog}>
       <RouterProvider router={router} />
@@ -49,7 +51,10 @@ function renderPage(data: ZonePageData, onRetry = vi.fn()) {
   return onRetry;
 }
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
 
 describe("ZonePage", () => {
   it("lists the warm-up micro lesson just before the level it prepares", () => {
@@ -99,6 +104,34 @@ describe("ZonePage", () => {
         screen.getByRole("link", { name: `Làm bài khởi động ${title}` }).getAttribute("href"),
       ),
     ).toEqual(["/play/library/vi-mo/ba-loai-du-lieu", "/play/library/vi-mo/tu-tay-tron-rrf"]);
+  });
+
+  it("marks a warm-up as done with its last score, in words and an icon, on its own row only", () => {
+    saveMicro("ba-loai-du-lieu", 8, 9);
+    renderPage({ kind: "open", zone: zone("library") });
+    const rows = [...document.querySelectorAll<HTMLElement>("[data-warmup-row]")];
+    expect(rows).toHaveLength(2);
+    const [kinds, rrf] = rows;
+    const mark = kinds?.querySelector("[data-warmup-done]");
+    expect(mark?.textContent).toBe("Đã làm · 8/9");
+    expect(mark?.querySelector("svg")).not.toBeNull();
+    expect(rrf?.querySelector("[data-warmup-done]")).toBeNull();
+    // Still a way to do it again.
+    expect(screen.getByRole("link", { name: "Làm bài khởi động Ba loại dữ liệu" })).toBeDefined();
+  });
+
+  // The projected page is the room's, not the teacher's: what this browser remembers of a
+  // warm-up is the teacher's own result and would be shown to the class.
+  it("marks no warm-up as done on the projector, whatever this browser kept", () => {
+    saveMicro("ba-loai-du-lieu", 8, 9);
+    renderPage({ kind: "open", zone: zone("library") }, vi.fn(), "/play/library?chieu=1");
+    expect(document.querySelectorAll("[data-warmup-row]")).toHaveLength(2);
+    expect(document.querySelector("[data-warmup-done]")).toBeNull();
+  });
+
+  it("marks no warm-up before one was checked", () => {
+    renderPage({ kind: "open", zone: zone("library") });
+    expect(document.querySelector("[data-warmup-done]")).toBeNull();
   });
 
   it("lists no warm-up in a zone without one", () => {

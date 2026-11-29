@@ -322,6 +322,18 @@ describe("the beats on a recorded run", () => {
     expect(beatLine("llm", l3, starter(l3), marked)).toMatch(/«Điều 47 khoản 2»$/);
   });
 
+  // The cut falls inside a bold pair: clipping first would leave "**Điề…" in the bubble.
+  it("drops the bold marks before it cuts a long answer, so a pair is never left half open", () => {
+    const view = recorded("lib-l3-v01");
+    const long = {
+      ...view,
+      followed: { ...view.followed, answer: `${"a ".repeat(66)}**Điều 47** nữa` },
+    };
+    const line = beatLine("llm", l3, starter(l3), long);
+    expect(line).not.toContain("*");
+    expect(line).toMatch(/…»$/);
+  });
+
   it("never reads out a hidden case's question or answer", () => {
     const view = recorded("lib-l3-v01");
     const hidden = view.run.cases.find((c) => c.role !== "visible");

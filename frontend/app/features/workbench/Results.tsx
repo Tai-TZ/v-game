@@ -6,7 +6,7 @@ import { LAND_DELAY, Stamp } from "~/components/ui/Stamp";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 
 import { domain, nodeIds, sameJson, type Env } from "./bench";
-import { Bar, Grade, hasControls, rich } from "./BenchView";
+import { Bar, bold, Grade, hasControls, rich } from "./BenchView";
 import {
   BACK_TO_LEVELS,
   blockedPhrase,
@@ -23,6 +23,7 @@ import {
   lowerFirst,
   outcomeText,
   RECORDED_VI,
+  runStamp,
   stepStatusText,
   TOKENS_VI,
   TOY,
@@ -165,6 +166,7 @@ export function Results({
     });
   const score = run.score;
   if (!score) return null;
+  const recorded = run.scope === "da_ghi";
   const asked = whyCase(run);
   const menu = asked && WHY_MENU[level.id]?.[asked.why];
   const ask = asked && menu && why !== "skipped" ? { c: asked.c, menu } : null;
@@ -225,16 +227,19 @@ export function Results({
       <h2 id="wb-results" tabIndex={-1} className="text-2xl font-bold tracking-tight">
         Kết quả ca tối nay
       </h2>
-      {run.scope === "da_ghi" && (
-        <p className="mt-2 text-sm text-fg-muted">
-          {VIZ_STAMP.recorded}
-          {runGraph && !sameJson(runGraph, graph) && ` · ${RECORDED_VI.notYours}`}
-        </p>
-      )}
+      {recorded && <p className="mt-2 text-sm text-fg-muted">{VIZ_STAMP.recorded}</p>}
       <div
         data-results-band=""
         className="mt-4 max-w-prose rounded-md bg-subtle p-4 chieu:max-sm:p-2"
       >
+        {recorded && (
+          <div data-recorded-notice="" className="mb-4 border-l-4 border-line-strong pl-3 text-sm">
+            <p className="font-semibold">{RECORDED_VI.notice}</p>
+            {runGraph && !sameJson(runGraph, graph) && (
+              <p className="mt-1 text-fg-muted">{RECORDED_VI.benchChanged}</p>
+            )}
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span aria-hidden="true" className="flex gap-1">
             {([0, 1, 2] as const).map((index) =>
@@ -350,7 +355,7 @@ export function Results({
       ) : (
         <>
           <p data-diagnosis-source className="mt-2 max-w-prose text-sm text-fg-muted">
-            {DIAGNOSIS_VI.source}
+            {recorded ? DIAGNOSIS_VI.recordedSource : DIAGNOSIS_VI.source}
           </p>
           <ul aria-labelledby="wb-diagnosis-title" className="mt-3 max-w-prose space-y-3">
             {groupDiagnosis(run.report.diagnosis).map((group) => {
@@ -450,6 +455,7 @@ export function Results({
             c={c}
             gold={revealed[c.id]}
             runGraph={runGraph}
+            stamp={runStamp(run)}
             open={opened.has(c.n)}
             onToggle={() => toggle(c.n)}
             onFound={() => reveal(c.n)}
@@ -535,6 +541,7 @@ function CaseCard({
   c,
   gold,
   runGraph,
+  stamp,
   open,
   onToggle,
   onFound,
@@ -544,6 +551,7 @@ function CaseCard({
   c: CaseView;
   gold: GoldReveal | undefined;
   runGraph: Graph | null;
+  stamp: "run" | "recorded";
   /** Open, the tile takes its whole row and shows the case as the full card did (plan v0.7 3.2). */
   open: boolean;
   onToggle: () => void;
@@ -652,10 +660,10 @@ function CaseCard({
             )}
             {c.answer && (
               <blockquote className="mt-2 border-l-2 border-line-strong pl-3 text-sm whitespace-pre-line">
-                {c.answer}
+                {bold(c.answer)}
               </blockquote>
             )}
-            {gold && <GoldTrace env={env} c={c} gold={gold} runGraph={runGraph} />}
+            {gold && <GoldTrace env={env} c={c} gold={gold} runGraph={runGraph} stamp={stamp} />}
           </details>
         </div>
       </div>
@@ -670,11 +678,13 @@ function GoldTrace({
   c,
   gold,
   runGraph,
+  stamp,
 }: {
   env: Env;
   c: CaseView;
   gold: GoldReveal;
   runGraph: Graph | null;
+  stamp: "run" | "recorded";
 }) {
   // A question with no answer has no gold at all. An empty `gold_chunks` alone also means the
   // chunker cut every answer sentence in half: the pieces still have ranks and the case its
@@ -758,6 +768,7 @@ function GoldTrace({
               RANKED.map((type) => [ids[type], toyName(type, params(ids[type]))]),
             )}
             scales={scales}
+            stamp={stamp}
           />
           <ul className="list-inside list-disc">
             {lines.map((line) => (
