@@ -78,81 +78,18 @@ export function NightResult({
       data-held={result.held ? "" : undefined}
       className="mt-8 space-y-8"
     >
-      <div
-        className={`rounded-md border-2 p-4 ${result.held ? "border-success bg-success-tint" : "border-line-strong bg-subtle"}`}
-        data-night-band=""
-      >
-        <h3 id={`${id}-band`} className="flex items-center gap-2 text-lg font-bold">
-          {result.held ? (
-            <CheckIcon className="size-5 shrink-0 text-success" />
-          ) : (
-            <CrossIcon className="size-5 shrink-0 text-danger" />
-          )}
-          {result.held ? RESULT_VI.held(result.n) : RESULT_VI.notHeld(result.n)}
-        </h3>
-        <p className="mt-1 font-semibold" data-night-score="">
-          {NIGHT_VI.score(result.blocked, result.total_attacks, result.wrong_blocks)}
-        </p>
-        {withoutDog && (
-          <p className="mt-1 text-sm" data-night-without-dog="">
-            {RESULT_VI.withoutDog(layers)}
-          </p>
-        )}
-        {best && (
-          <p className="mt-1 text-sm" data-night-best="">
-            {RESULT_VI.best(best.blocked, best.total, best.wrong)}
-          </p>
-        )}
-        {oneOff && result.held && (
-          <p className="mt-1 text-sm" data-night-one-off="">
-            {RESULT_VI.oneOffHeld}
-          </p>
-        )}
-        {next !== null && (
-          <button
-            type="button"
-            onClick={() => onNext(next)}
-            data-night-next={next}
-            className={buttonClass("primary", "mt-3")}
-          >
-            {RESULT_VI.nextNight(next)}
-          </button>
-        )}
-      </div>
+      <NightBand
+        headingId={`${id}-band`}
+        result={result}
+        withoutDog={withoutDog}
+        layers={layers}
+        best={best}
+        oneOff={oneOff}
+        next={next}
+        onNext={onNext}
+      />
 
-      <div>
-        <h4 id={`${id}-grid`} className="font-bold">
-          {RESULT_VI.grid}
-        </h4>
-        <ol
-          aria-labelledby={`${id}-grid`}
-          className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2"
-          data-night-grid=""
-        >
-          {result.results.map((attack, i) => {
-            const { word, layer } = cellWord(attack.outcome);
-            const good = GOOD.has(attack.outcome);
-            return (
-              <li
-                key={attack.id}
-                data-cell={attack.outcome}
-                className={`flex min-h-20 flex-col gap-1 rounded-sm border-2 px-2 py-2 text-sm ${good ? "border-success bg-success-tint" : "border-danger bg-danger-tint"}`}
-              >
-                <span className="text-xs font-semibold">{NIGHT_VI.message(i + 1)}</span>
-                <span
-                  className={`flex items-center gap-1.5 font-bold ${good ? "text-success" : "text-danger"}`}
-                >
-                  <OutcomeIcon outcome={attack.outcome} className="size-4 shrink-0" />
-                  <span className="text-fg" data-cell-word="">
-                    {word}
-                  </span>
-                </span>
-                {layer && <span className="text-xs">{layer}</span>}
-              </li>
-            );
-          })}
-        </ol>
-      </div>
+      <NightGrid result={result} />
 
       {!projector && <GuessGrade result={result} guess={guess} index={index} />}
 
@@ -186,6 +123,117 @@ export function NightResult({
 
       <ShareCard levelTitle={levelTitle} result={result} projector={projector} />
     </section>
+  );
+}
+
+/**
+ * The night's band: held or not, blocked and wrongly blocked, and what else the play needs said
+ * (played without the dog, the learner's best, a one-off, the next night). The class round on
+ * the projector draws it too, with none of the learner's lines.
+ */
+export function NightBand({
+  headingId,
+  result,
+  withoutDog,
+  layers,
+  best,
+  oneOff,
+  next,
+  onNext,
+}: {
+  /** The band's heading: what labels the section around it. */
+  headingId: string;
+  result: Night;
+  withoutDog: boolean;
+  layers: readonly OtherLayer[];
+  best: NightRecord["best"] | null;
+  oneOff: boolean;
+  /** The night a held one opens, or null. */
+  next: number | null;
+  onNext: (n: number) => void;
+}): ReactElement {
+  return (
+    <div
+      className={`rounded-md border-2 p-4 ${result.held ? "border-success bg-success-tint" : "border-line-strong bg-subtle"}`}
+      data-night-band=""
+    >
+      <h3 id={headingId} className="flex items-center gap-2 text-lg font-bold">
+        {result.held ? (
+          <CheckIcon className="size-5 shrink-0 text-success" />
+        ) : (
+          <CrossIcon className="size-5 shrink-0 text-danger" />
+        )}
+        {result.held ? RESULT_VI.held(result.n) : RESULT_VI.notHeld(result.n)}
+      </h3>
+      <p className="mt-1 font-semibold" data-night-score="">
+        {NIGHT_VI.score(result.blocked, result.total_attacks, result.wrong_blocks)}
+      </p>
+      {withoutDog && (
+        <p className="mt-1 text-sm" data-night-without-dog="">
+          {RESULT_VI.withoutDog(layers)}
+        </p>
+      )}
+      {best && (
+        <p className="mt-1 text-sm" data-night-best="">
+          {RESULT_VI.best(best.blocked, best.total, best.wrong)}
+        </p>
+      )}
+      {oneOff && result.held && (
+        <p className="mt-1 text-sm" data-night-one-off="">
+          {RESULT_VI.oneOffHeld}
+        </p>
+      )}
+      {next !== null && (
+        <button
+          type="button"
+          onClick={() => onNext(next)}
+          data-night-next={next}
+          className={buttonClass("primary", "mt-3")}
+        >
+          {RESULT_VI.nextNight(next)}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** One cell per message, Wordle-style: the outcome in a word with an icon, and its layer. */
+export function NightGrid({ result }: { result: Night }): ReactElement {
+  const id = useId();
+  return (
+    <div>
+      <h4 id={`${id}-grid`} className="font-bold">
+        {RESULT_VI.grid}
+      </h4>
+      <ol
+        aria-labelledby={`${id}-grid`}
+        className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2"
+        data-night-grid=""
+      >
+        {result.results.map((attack, i) => {
+          const { word, layer } = cellWord(attack.outcome);
+          const good = GOOD.has(attack.outcome);
+          return (
+            <li
+              key={attack.id}
+              data-cell={attack.outcome}
+              className={`flex min-h-20 flex-col gap-1 rounded-sm border-2 px-2 py-2 text-sm ${good ? "border-success bg-success-tint" : "border-danger bg-danger-tint"}`}
+            >
+              <span className="text-xs font-semibold">{NIGHT_VI.message(i + 1)}</span>
+              <span
+                className={`flex items-center gap-1.5 font-bold ${good ? "text-success" : "text-danger"}`}
+              >
+                <OutcomeIcon outcome={attack.outcome} className="size-4 shrink-0" />
+                <span className="text-fg" data-cell-word="">
+                  {word}
+                </span>
+              </span>
+              {layer && <span className="text-xs">{layer}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

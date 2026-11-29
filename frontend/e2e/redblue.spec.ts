@@ -138,8 +138,11 @@ test("on the projector: every night open, and nothing written", async ({ page, c
   await expect(block.getByRole("radio", { name: "Đêm 2" })).toBeEnabled();
   const before = await page.evaluate(() => JSON.stringify(window.localStorage));
   await block.getByText("đồng ý rồi", { exact: true }).click();
-  await block.getByRole("button", { name: "Mở đêm" }).click();
-  await expect(block.locator("[data-night-result]")).toBeVisible();
+  // The night is the class round's (redblue-projector.spec.ts): the bench is choice D.
+  await expect(block.getByRole("button", { name: "Mở đêm" })).toHaveCount(0);
+  await block.getByRole("button", { name: "Chơi D" }).click();
+  await expect(block.locator("[data-round-message]")).toBeVisible();
+  await expect(block.locator("[data-night-result]")).toHaveCount(0);
   expect(await page.evaluate(() => JSON.stringify(window.localStorage))).toBe(before);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   expect(consoleErrors).toEqual([]);

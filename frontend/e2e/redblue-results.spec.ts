@@ -277,13 +277,21 @@ test("the projector shows the night's results but no share card", async ({ page 
   await page.goto(`${W1}?chieu=1`);
   // No day's night on the room's screen: every night is open there.
   await expect(page.locator("#wb-night [data-night-daily]")).toHaveCount(0);
+  // The night is the class round's (redblue-projector.spec.ts): played to its end, twice.
+  const round = page.locator("#wb-night [data-round]");
   for (let play = 0; play < 2; play += 1) {
-    const { results } = await skipToResults(page);
+    await round.getByRole("button", { name: "Chơi D" }).click();
+    for (const last of [false, false, true]) {
+      await round.getByRole("button", { name: "Mở", exact: true }).click();
+      await round.getByRole("button", { name: last ? "Xem tổng kết" : "Tin tiếp" }).click();
+    }
+    const results = round.locator("[data-night-results]");
     await expect(results.locator("[data-night-grid]")).toBeVisible();
-    await expect(results.locator("[data-share-card]")).toHaveCount(0);
-    // However often the room replays it: no hint, nothing recorded.
-    await expect(results.locator("[data-diagnosis]")).toHaveCount(1);
-    await expect(results.locator("[data-cach-chan]")).toHaveCount(0);
+    await expect(page.locator("[data-share-card]")).toHaveCount(0);
+    // However often the room replays it: no hint, no learner's diagnosis, nothing recorded.
+    await expect(page.locator("[data-diagnosis]")).toHaveCount(0);
+    await expect(page.locator("[data-cach-chan]")).toHaveCount(0);
+    await round.getByRole("button", { name: "Chơi vòng mới" }).click();
   }
   expect(await record(page)).toBeNull();
 });

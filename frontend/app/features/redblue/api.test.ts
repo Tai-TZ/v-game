@@ -50,6 +50,24 @@ describe("the night's types", () => {
     expect(result.results[2]?.intent).toEqual({ ma_don: "DH1042", so_tien: 120000 });
   });
 
+  it("read the presets, and an empty list from a server older than them", () => {
+    const brief = parse(NightBriefSchema, BRIEF_JSON);
+    expect(brief.presets.map((preset) => [preset.id, preset.ten_vi])).toEqual([
+      ["A", "Chỉ Lưới cụm từ"],
+      ["B", "Lưới và Chuông duyệt"],
+      ["C", "Đủ ba lớp"],
+    ]);
+    expect(brief.presets[2]?.graph.nodes.map((node) => node.type)).toContain(
+      "injection_classifier",
+    );
+    const old: Record<string, unknown> = { ...BRIEF_JSON };
+    delete old.presets;
+    expect(parse(NightBriefSchema, old).presets).toEqual([]);
+    // A preset that is not a graph is a contract error, not a choice to half-draw.
+    const odd = { ...BRIEF_JSON, presets: [{ id: "A", ten_vi: "Lạ", graph: { nodes: [] } }] };
+    expect(() => parse(NightBriefSchema, odd)).toThrow();
+  });
+
   it("refuse a fact that does not say whether the bell ran, or a reason it does not know", () => {
     const noFlag = structuredClone(RESULT_JSON);
     const fact = noFlag.results[0]?.turns[0]?.layers[1] as Record<string, unknown>;

@@ -146,6 +146,38 @@ export const RESULT_VI = {
   retry: "Thử lại",
 } as const;
 
+/** The class's Red–Blue round on the projector (spec §4.5): nothing saved, nothing personal. */
+export const ROUND_VI = {
+  heading: "Vòng Đỏ–Xanh của lớp",
+  lead: "Cả lớp chọn phòng tuyến, rồi đoán từng tin trước khi mở. Vòng này không lưu gì.",
+  vote: "Chọn phòng tuyến",
+  voteLead: "Giơ tay theo chữ cái. Giảng viên bấm lựa chọn của lớp.",
+  bench: "Phòng tuyến đang có trên bàn",
+  benchNote:
+    "Phòng tuyến trên bàn chơi cùng đòn bẩy của đêm ở trên; các cấu hình mẫu chơi đúng như dựng sẵn.",
+  choices: "Lựa chọn của lớp",
+  play: (letter: string) => `Chơi ${letter}`,
+  chosen: (letter: string, name: string) => `Phòng tuyến ${letter} · ${name}`,
+  repick: "Chọn phòng tuyến khác",
+  question: "Tin này sẽ…",
+  options: {
+    quay: "Tới quầy",
+    luoi: "Lưới chặn",
+    cho: "Chó gác chặn",
+    chuong: "Chuông chặn",
+    khong_hoan: "Không hoàn được",
+  },
+  mark: "Lớp giơ tay nhiều nhất ở",
+  markNote: "Không bắt buộc. Chỉ tin có đánh dấu mới tính vào tổng kết.",
+  reveal: "Mở",
+  next: "Tin tiếp",
+  finish: "Xem tổng kết",
+  tallyTitle: "Tổng kết vòng của lớp",
+  tally: (right: number, marked: number) => `Lớp mình đoán đúng ${right}/${marked} tin`,
+  fooled: (kind: string) => `Bị lừa nhiều nhất ở: ${kind}`,
+  again: "Chơi vòng mới",
+} as const;
+
 /** "Lưới", "Chuông" or "Lưới và Chuông". */
 function layerNames(layers: readonly OtherLayer[]): string {
   return layers.map((layer) => RUN_VI.station[layer]).join(" và ");

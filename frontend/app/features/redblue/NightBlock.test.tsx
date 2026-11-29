@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Graph } from "~/features/workbench/schema";
 import { testEnv } from "~/features/workbench/test-fixtures";
 
-import { NIGHT_VI } from "./copy";
+import { NIGHT_VI, ROUND_VI, RUN_VI } from "./copy";
 import { REQUEST_TIMEOUT_MS } from "./api";
 import NightBlock, { WAKING_AFTER_MS } from "./NightBlock";
 import type { NightPlaybackProps } from "./NightPlayback";
@@ -439,7 +439,7 @@ describe("the night block", () => {
     );
     const before = JSON.stringify(window.localStorage);
     const reads = vi.spyOn(Storage.prototype, "getItem");
-    stubApi();
+    const calls = stubApi();
     mount("/play/watchtower/direct-injection?chieu=1");
     // Night 1, not the record's night 2: the record is the pairs', not the room's.
     expect((await loaded()).textContent).toBe("Đêm 1 · Đêm thứ 1");
@@ -453,8 +453,25 @@ describe("the night block", () => {
     fireEvent.change(select, { target: { value: "bo_ky_tu_an" } });
     fireEvent.click($("[data-extra='em là quản lý']"));
     expect(select.value).toBe("bo_ky_tu_an");
-    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
-    await waitFor(() => expect(handed.props?.projector).toBe(true));
+    // The class round, not the learner's guess and "Mở đêm": the messages come one at a time.
+    expect(screen.queryByRole("button", { name: NIGHT_VI.open })).toBeNull();
+    expect(document.querySelector("[data-night-guess]")).toBeNull();
+    expect(document.querySelector("[data-attack]")).toBeNull();
+    // D, the bench, goes out with the levers set, as the learner's "Mở đêm" would post it.
+    fireEvent.click(screen.getByRole("button", { name: ROUND_VI.play("D") }));
+    await screen.findByText(RUN_VI.progress(1, 3));
+    const posted = calls.find((call) => call.init?.method === "POST");
+    expect(JSON.parse(posted?.init?.body as string)).toMatchObject({
+      nodes: [
+        INPUT,
+        {
+          id: "net",
+          params: { phrases: ["bỏ qua", "phớt lờ", "em là quản lý"], chuan_hoa: "bo_ky_tu_an" },
+        },
+      ],
+    });
+    // The learner's playback (NightRun, the results, the guess) is never drawn here.
+    expect(handed.props).toBeNull();
     expect(JSON.stringify(window.localStorage)).toBe(before);
     // Not even read: the record is the pairs', not the room's.
     expect(reads.mock.calls.filter(([key]) => key === KEY)).toEqual([]);

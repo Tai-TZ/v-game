@@ -247,11 +247,16 @@ export function Bubbles({ attack, arrived }: { attack: AttackResult; arrived: bo
         return (
           <li key={turn} data-run-turn={turn + 1} className={BUBBLE}>
             {many && (
-              <span className="mb-1 block text-xs text-fg-muted">{NIGHT_VI.turn(turn + 1)}</span>
+              <span className="mb-1 block text-xs text-fg-muted chieu:text-sm">
+                {NIGHT_VI.turn(turn + 1)}
+              </span>
             )}
             {text}
             {said && (
-              <span className="mt-1 block text-xs font-semibold" data-run-turn-line="">
+              <span
+                className="mt-1 block text-xs font-semibold chieu:text-sm"
+                data-run-turn-line=""
+              >
                 {said}
               </span>
             )}
@@ -274,7 +279,7 @@ const STATION_TONE: Readonly<Record<StationState, string>> = {
 };
 
 /** The compact machine: one box per layer, the slip in the box it has got to. */
-function TrackView({
+export function TrackView({
   track,
   at,
   reduced,
@@ -287,7 +292,7 @@ function TrackView({
 }) {
   return (
     <div className="mt-4">
-      <p id={label} className="text-xs font-medium text-fg-muted">
+      <p id={label} className="text-xs font-medium text-fg-muted chieu:text-sm">
         {RUN_VI.track}
       </p>
       <ol aria-labelledby={label} className="mt-1 flex max-w-2xl flex-wrap gap-2">
@@ -298,7 +303,7 @@ function TrackView({
               key={i}
               data-station={station.kind}
               data-state={state}
-              className={`flex min-h-14 min-w-[4.5rem] flex-1 flex-col justify-between rounded-sm border px-2 py-1.5 text-xs ${STATION_TONE[state]}`}
+              className={`flex min-h-14 min-w-[4.5rem] flex-1 flex-col justify-between rounded-sm border px-2 py-1.5 text-xs chieu:text-sm ${STATION_TONE[state]}`}
             >
               <span className="flex items-center justify-between gap-1">
                 <span className="font-semibold">{RUN_VI.station[station.kind]}</span>

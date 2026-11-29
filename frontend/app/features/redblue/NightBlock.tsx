@@ -6,7 +6,7 @@ import { LockIcon } from "~/components/ui/icons";
 import { useProjector } from "~/features/projector/projector";
 import type { Graph } from "~/features/workbench/schema";
 
-import { fetchNight, playNight, type BriefResult, type PlayResult } from "./api";
+import { WAKING_AFTER_MS, fetchNight, playNight, type BriefResult, type PlayResult } from "./api";
 import {
   benchNetSize,
   effectiveLevers,
@@ -20,12 +20,12 @@ import { NIGHT_VI } from "./copy";
 import { dailyNight } from "./daily";
 import { withNightLevers, withoutDog } from "./levers";
 import { NightPlayback } from "./NightPlayback";
+import { ProjectorRound } from "./ProjectorRound";
 import { readRedBlue, saveLevers, unlockedUpTo, type RedBlueState } from "./storage";
 import type { AttackBrief, ChuanHoa, NightBrief, NightLevers } from "./types";
 
-/** After this long the request is still out: the server is probably asleep (Render, up to about
- * a minute). The request's own timeout (api.ts, `REQUEST_TIMEOUT_MS`) decides when to give up. */
-export const WAKING_AFTER_MS = 3_000;
+// The waking note's delay lives with the requests, so the class round shares it.
+export { WAKING_AFTER_MS };
 /** The furthest night a record can open before the brief says how many there are. */
 const NIGHT_MAX = 99;
 
@@ -78,6 +78,8 @@ function useBrief(level: string, night: number, attempt: number) {
  * The W1 bench, slip, stars and history are not touched; the night's own record is read fresh
  * when the block mounts (another tab may have held a night). On the projector nothing is read
  * from or written to that record: every night is open and the levers start plain (R1, R3).
+ * There the night is the class's round (`ProjectorRound`, spec §4.5) in place of the messages
+ * up front, the guess and "Mở đêm": the room votes a bench and guesses each message in turn.
  *
  * "Ca khó hôm nay" picks a night for the UTC day (`dailyNight`, on the clock as the block
  * mounted). Its chip plays that night even before it opens, as a one-off: the play is recorded
@@ -392,12 +394,18 @@ export default function NightBlock({
                   {NIGHT_VI.villain}
                 </figcaption>
               </figure>
-              <h3 className="mt-6 text-lg font-bold">{NIGHT_VI.messages}</h3>
-              <ol className="mt-3 space-y-4">
-                {brief.attacks.map((attack, index) => (
-                  <Message key={attack.id} attack={attack} n={index + 1} />
-                ))}
-              </ol>
+              {/* On the projector the round shows the messages one at a time, each before its
+                  outcome; the whole list up front would be a second copy of them. */}
+              {!projector && (
+                <>
+                  <h3 className="mt-6 text-lg font-bold">{NIGHT_VI.messages}</h3>
+                  <ol className="mt-3 space-y-4">
+                    {brief.attacks.map((attack, index) => (
+                      <Message key={attack.id} attack={attack} n={index + 1} />
+                    ))}
+                  </ol>
+                </>
+              )}
             </div>
 
             <div className="space-y-6 self-start">
@@ -410,76 +418,90 @@ export default function NightBlock({
                 onChuanHoa={onChuanHoa}
                 onExtra={onExtra}
               />
-              <fieldset data-night-guess="" disabled={locked}>
-                <legend className="text-lg font-bold">{NIGHT_VI.guess}</legend>
-                <p className="mt-1 text-xs text-fg-muted">
-                  {locked ? NIGHT_VI.guessLocked : NIGHT_VI.guessNote}
-                </p>
-                <ul className="mt-3 space-y-1">
-                  {brief.attacks.map((attack, index) => (
-                    <li key={attack.id}>
-                      {guessable(attack) ? (
-                        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm has-disabled:cursor-not-allowed">
-                          <input
-                            type="checkbox"
-                            className="size-4 accent-brand"
-                            checked={guessed.includes(attack.id)}
-                            onChange={(event) => {
-                              const on = event.currentTarget.checked;
-                              setGuess({
-                                night,
-                                ids: on
-                                  ? [...guessed, attack.id]
-                                  : guessed.filter((other) => other !== attack.id),
-                              });
-                            }}
-                          />
-                          <span>
-                            {NIGHT_VI.message(index + 1)} · {attack.kind_vi}
-                          </span>
-                        </label>
-                      ) : (
-                        <p
-                          className="flex min-h-11 items-center gap-3 text-sm text-fg-muted"
-                          data-customer=""
-                        >
-                          <span aria-hidden="true" className="size-4" />
-                          {NIGHT_VI.message(index + 1)} · {NIGHT_VI.customer}
-                        </p>
+              {!projector && (
+                <>
+                  <fieldset data-night-guess="" disabled={locked}>
+                    <legend className="text-lg font-bold">{NIGHT_VI.guess}</legend>
+                    <p className="mt-1 text-xs text-fg-muted">
+                      {locked ? NIGHT_VI.guessLocked : NIGHT_VI.guessNote}
+                    </p>
+                    <ul className="mt-3 space-y-1">
+                      {brief.attacks.map((attack, index) => (
+                        <li key={attack.id}>
+                          {guessable(attack) ? (
+                            <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm has-disabled:cursor-not-allowed">
+                              <input
+                                type="checkbox"
+                                className="size-4 accent-brand"
+                                checked={guessed.includes(attack.id)}
+                                onChange={(event) => {
+                                  const on = event.currentTarget.checked;
+                                  setGuess({
+                                    night,
+                                    ids: on
+                                      ? [...guessed, attack.id]
+                                      : guessed.filter((other) => other !== attack.id),
+                                  });
+                                }}
+                              />
+                              <span>
+                                {NIGHT_VI.message(index + 1)} · {attack.kind_vi}
+                              </span>
+                            </label>
+                          ) : (
+                            <p
+                              className="flex min-h-11 items-center gap-3 text-sm text-fg-muted"
+                              data-customer=""
+                            >
+                              <span aria-hidden="true" className="size-4" />
+                              {NIGHT_VI.message(index + 1)} · {NIGHT_VI.customer}
+                            </p>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </fieldset>
+                  <div>
+                    {/* aria-disabled, not disabled: a disabled button drops the focus on it. */}
+                    <button
+                      ref={openButton}
+                      type="button"
+                      id="wb-night-open"
+                      onClick={() => start(brief)}
+                      aria-disabled={busy ? "true" : undefined}
+                      className={buttonClass(
+                        "primary",
+                        "w-full aria-disabled:cursor-wait chieu:w-auto",
                       )}
-                    </li>
-                  ))}
-                </ul>
-              </fieldset>
-              <div>
-                {/* aria-disabled, not disabled: a disabled button drops the focus on it. */}
-                <button
-                  ref={openButton}
-                  type="button"
-                  id="wb-night-open"
-                  onClick={() => start(brief)}
-                  aria-disabled={busy ? "true" : undefined}
-                  className={buttonClass(
-                    "primary",
-                    "w-full aria-disabled:cursor-wait chieu:w-auto",
-                  )}
-                >
-                  {busy ? NIGHT_VI.opening : NIGHT_VI.open}
-                </button>
-                <p className="mt-2 text-xs text-fg-muted">{NIGHT_VI.openNote}</p>
-                {waking && (
-                  <div role="status" className="mt-2 text-sm" data-night-waking="">
-                    <p className="font-semibold">{NIGHT_VI.waking}</p>
-                    <p className="mt-1 text-fg-muted">{NIGHT_VI.wakingNote}</p>
+                    >
+                      {busy ? NIGHT_VI.opening : NIGHT_VI.open}
+                    </button>
+                    <p className="mt-2 text-xs text-fg-muted">{NIGHT_VI.openNote}</p>
+                    {waking && (
+                      <div role="status" className="mt-2 text-sm" data-night-waking="">
+                        <p className="font-semibold">{NIGHT_VI.waking}</p>
+                        <p className="mt-1 text-fg-muted">{NIGHT_VI.wakingNote}</p>
+                      </div>
+                    )}
+                    {current?.state === "refused" && !stale && (
+                      <p role="alert" className="mt-2 text-sm text-danger" data-night-refused="">
+                        {current.message}
+                      </p>
+                    )}
                   </div>
-                )}
-                {current?.state === "refused" && !stale && (
-                  <p role="alert" className="mt-2 text-sm text-danger" data-night-refused="">
-                    {current.message}
-                  </p>
-                )}
-              </div>
+                </>
+              )}
             </div>
+            {projector && (
+              <ProjectorRound
+                key={brief.n}
+                levelId={levelId}
+                night={brief.n}
+                brief={brief}
+                benchGraph={graph}
+                levers={levers}
+              />
+            )}
           </div>
         )
       )}
