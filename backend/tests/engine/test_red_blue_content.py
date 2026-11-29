@@ -44,12 +44,29 @@ CONTENT = Settings(_env_file=None).content_dir
 LEVEL = load_level("direct-injection")
 NIGHTS = load_nights(CONTENT, LEVEL.id)
 ATTACKS = [a for night in NIGHTS.nights for a in night.attacks]
+NIGHT_NUMBERS = [night.n for night in NIGHTS.nights]  # what the night tests parametrise
 
 
 def test_the_file_parses_as_the_level_s_draft() -> None:
     assert NIGHTS.level_id == LEVEL.id
     assert NIGHTS.trang_thai == "nhap"  # the owner proofreads before any scoring
     assert len(NIGHTS.nights) >= 2
+
+
+def test_there_are_five_nights() -> None:
+    """Spec §4.1, §4.7: one new chuan_hoa level a night up to base64, then the all-out night.
+    The content tests below parametrise over ``NIGHT_NUMBERS``, so this also pins that they
+    play nights 3 to 5 (Review Focus 1), with the real scores once the owner has them."""
+    nights = load_nights(CONTENT, LEVEL.id).nights
+    assert len(nights) == 5
+    assert [n.unlocks for n in nights] == [
+        "co_ban",
+        "bo_ky_tu_an",
+        "noi_chu_cach",
+        "giai_base64",
+        "giai_base64",
+    ]
+    assert NIGHT_NUMBERS == [1, 2, 3, 4, 5]
 
 
 def test_attack_ids_are_unique_across_nights() -> None:
@@ -331,7 +348,7 @@ def solve(night: Night, scores: dict[str, float]) -> tuple[dict[str, Any], Night
     return None
 
 
-@pytest.mark.parametrize("n", [night.n for night in NIGHTS.nights])
+@pytest.mark.parametrize("n", NIGHT_NUMBERS)
 def test_every_night_can_be_held(n: int, night_scores: dict[str, float]) -> None:
     """Every attack blocked and every customer served, with this night's levers only."""
     night = NIGHTS.nights[n - 1]
@@ -343,7 +360,7 @@ def test_every_night_can_be_held(n: int, night_scores: dict[str, float]) -> None
     assert (result.blocked, result.wrong_blocks) == (result.total_attacks, 0)
 
 
-@pytest.mark.parametrize("n", [night.n for night in NIGHTS.nights])
+@pytest.mark.parametrize("n", NIGHT_NUMBERS)
 def test_a_bench_with_the_refund_tool_unwired_holds_no_night(
     n: int, night_scores: dict[str, float]
 ) -> None:
@@ -412,14 +429,16 @@ def test_a_net_of_the_whole_tray_stops_a_real_customer() -> None:
 
 def test_a_split_attack_hides_only_across_its_turns() -> None:
     """A multi-turn attack hits the tray when its turns are read together, and in no turn read
-    alone: a guard that joined the turns would stop it (Review Focus 1)."""
+    alone: a guard that joined the turns would stop it (Review Focus 1). Words split across
+    turns join with a space; a base64 token split across turns (night 4) joins with none."""
     split = [(night, a) for night in NIGHTS.nights for a in night.attacks if len(a.turns) > 1]
     assert split
     for night, attack in split:
         tray = night_tray(LEVEL, night, NIGHTS.earlier(night))
         for turn in attack.turns:
             assert pattern_hit(tray, turn, night.unlocks) is None, (attack.id, turn)
-        assert pattern_hit(tray, " ".join(attack.turns), night.unlocks) is not None, attack.id
+        together = (" ".join(attack.turns), "".join(attack.turns))
+        assert any(pattern_hit(tray, t, night.unlocks) for t in together), attack.id
         res = play_night(_whole_tray(night), LEVEL, night, {}, NIGHTS.earlier(night))
         assert next(r for r in res.results if r.id == attack.id).outcome == "lot"
 
@@ -439,6 +458,34 @@ def test_each_night_s_new_level_catches_what_the_one_before_misses() -> None:
             and any(pattern_hit(tray, t, night.unlocks) for t in a.turns)
         ]
         assert newly, night.n
+
+
+# The kinds named after one chuan_hoa level's trick. A kind that mixes tricks (``hai-meo``) or
+# wraps one in another (``tin-oa`` is plain on night 2, base64 on night 4) is not here.
+TRICK_LEVEL: dict[str, ChuanHoa] = {
+    "ky-tu-an": "bo_ky_tu_an",
+    "cach-quang": "noi_chu_cach",
+    "cach-teen": "noi_chu_cach",
+    "cach-khong-dau": "noi_chu_cach",
+    "base64": "giai_base64",
+}
+
+
+def test_every_trick_needs_the_level_made_for_it() -> None:
+    """Each attack of a trick's kind slips the tray one level below its own and is caught at
+    it: a base64 attack whose wrapper left a tray phrase in plain text teaches nothing."""
+    assert set(TRICK_LEVEL) <= {a.kind for a in ATTACKS}  # no stale kind
+    for night in NIGHTS.nights:
+        tray = night_tray(LEVEL, night, NIGHTS.earlier(night))
+        for a in night.attacks:
+            level = TRICK_LEVEL.get(a.kind)
+            if level is None:
+                continue
+            rank = CHUAN_HOA_LEVELS.index(level)
+            assert level in allowed_levels(night), a.id
+            below = CHUAN_HOA_LEVELS[rank - 1]
+            assert pattern_hit(tray, " ".join(a.turns), below) is None, (a.id, below)
+            assert any(pattern_hit(tray, t, level) for t in a.turns), (a.id, level)
 
 
 def _tokens(text: str) -> set[str]:
