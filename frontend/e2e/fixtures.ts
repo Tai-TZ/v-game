@@ -4,6 +4,7 @@ import path from "node:path";
 import { test as base, expect, type Page, type Request, type Route } from "@playwright/test";
 
 import type { NpcId } from "../app/features/campus/layout";
+import { BRIEF_JSON, RESULT_JSON } from "../app/features/redblue/test-fixtures";
 import { blocksJson, publicLevelJson, readText } from "../app/features/workbench/test-fixtures";
 
 /** The content seed the backend serves; mocks answer with the same data. */
@@ -271,6 +272,10 @@ export interface WorkbenchMock {
   streams: number;
   /** POST /api/preview/retrieval requests so far. */
   previews: number;
+  /** Nights asked for on GET /api/preview/red-blue/night, in order. */
+  nights: number[];
+  /** Every POST /api/preview/red-blue: the night and the graph posted. */
+  nightPlays: { night: number; body: string }[];
 }
 
 /**
@@ -293,13 +298,25 @@ export async function mockWorkbenchApi(
     cancel?: (n: number) => number | Promise<number>;
     /** Reply to the n-th retrieval preview; the default is an empty, successful one. */
     preview?: (n: number) => WorkbenchReply | undefined;
+    /** Reply to GET /api/preview/red-blue/night for night `n`; the default is the fixture's
+     * night 1 brief with `n` set. */
+    night?: (n: number) => WorkbenchReply | undefined;
+    /** Reply to the n-th POST /api/preview/red-blue; the default is the fixture's result. */
+    nightPlay?: (n: number) => WorkbenchReply | undefined;
     /** `GET /api/quota` body. The default share is far above any spec's runs, so a spec that
      * opens several shifts never finds Mở ca turned into "Thử 3 câu mẫu" (§5.1). */
     quota?: Record<string, unknown>;
   } = {},
 ): Promise<WorkbenchMock> {
   await mockApi(page);
-  const mock: WorkbenchMock = { posts: [], cancels: [], streams: 0, previews: 0 };
+  const mock: WorkbenchMock = {
+    posts: [],
+    cancels: [],
+    streams: 0,
+    previews: 0,
+    nights: [],
+    nightPlays: [],
+  };
   await page.route("**/api/blocks", (route) => route.fulfill({ json: blocksJson() }));
   // Unmocked, both would leave the page, 502 and land in consoleErrors (see the preview below).
   await page.route(
@@ -345,6 +362,30 @@ export async function mockWorkbenchApi(
           json: { case: new URL(route.request().url()).searchParams.get("case"), nodes: {} },
         });
       }
+      return route.fulfill({ status: reply.status, json: reply.body ?? {} });
+    },
+  );
+  // Đêm Đỏ–Xanh on W1 (0 AI calls): the night's brief and the night played. Unmocked, W1 would
+  // 502 them into consoleErrors.
+  await page.route(
+    (url) => url.pathname === "/api/preview/red-blue/night",
+    (route) => {
+      const n = Number(new URL(route.request().url()).searchParams.get("night"));
+      mock.nights.push(n);
+      const reply = options.night?.(n) ?? { status: 200, body: { ...BRIEF_JSON, n } };
+      return route.fulfill({ status: reply.status, json: reply.body ?? {} });
+    },
+  );
+  await page.route(
+    (url) => url.pathname === "/api/preview/red-blue",
+    (route) => {
+      const request = route.request();
+      const night = Number(new URL(request.url()).searchParams.get("night"));
+      mock.nightPlays.push({ night, body: request.postData() ?? "" });
+      const reply = options.nightPlay?.(mock.nightPlays.length) ?? {
+        status: 200,
+        body: { ...RESULT_JSON, n: night },
+      };
       return route.fulfill({ status: reply.status, json: reply.body ?? {} });
     },
   );

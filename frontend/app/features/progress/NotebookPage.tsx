@@ -5,11 +5,13 @@ import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
 import { glossaryHref, termById } from "~/features/glossary/terms";
 import { useProjector } from "~/features/projector/projector";
+import { NOTEBOOK_VI } from "~/features/redblue/copy";
 import type { Zone } from "~/features/zones/schema";
 
 import {
   buildNotebook,
   formatDay,
+  nightsLine,
   readNotebookInput,
   summaryText,
   type NotebookLevel,
@@ -71,6 +73,12 @@ function LevelCard({ zoneId, level }: { zoneId: string; level: NotebookLevel }) 
                 ))}
               </ul>
             </dd>
+          </div>
+        )}
+        {level.nights && (
+          <div data-notebook-nights="" className="flex flex-wrap gap-x-2">
+            <dt className="text-fg-muted">{NOTEBOOK_VI.label}</dt>
+            <dd>{nightsLine(level.nights)}</dd>
           </div>
         )}
         {terms.length > 0 && (

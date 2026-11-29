@@ -5,6 +5,7 @@ import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { saveMicro } from "~/features/micro/lastResult";
+import { saveNight } from "~/features/redblue/storage";
 import { PRINCIPLE_VI } from "~/features/workbench/copy";
 import { saveHints, type HintBook } from "~/features/workbench/hints";
 import { recordRun, type RunMark } from "~/features/workbench/storage";
@@ -176,6 +177,45 @@ describe("buildNotebook", () => {
   });
 });
 
+describe("Đêm Đỏ–Xanh in the notebook", () => {
+  const night = (n: number, held: boolean, blocked: number, total: number, date: number) =>
+    saveNight(
+      "direct-injection",
+      n,
+      { held, blocked, total_attacks: total, wrong_blocks: 0 },
+      { now: new Date(day(11, date)) },
+    );
+  const cổngThành = () => build()[0]?.levels.find((level) => level.id === "direct-injection");
+
+  it("lists a level whose nights were played, with the highest held night's best", () => {
+    night(1, true, 4, 4, 20);
+    night(2, false, 3, 6, 26);
+    expect(build().map((zone) => zone.id)).toEqual(["watchtower"]);
+    expect(cổngThành()).toMatchObject({
+      nights: { held: 1, night: 1, blocked: 4, total: 4 },
+      lastAt: day(11, 26),
+    });
+  });
+
+  it("shows the highest night played when none was held", () => {
+    night(1, false, 1, 4, 20);
+    night(2, false, 3, 6, 21);
+    expect(cổngThành()?.nights).toEqual({ held: null, night: 2, blocked: 3, total: 6 });
+  });
+
+  it("has no night row for a level with no night stored", () => {
+    recordStars("watchtower", "direct-injection", 2);
+    window.localStorage.setItem(
+      "vg.redblue.v1.direct-injection",
+      JSON.stringify({ levers: { chuan_hoa: "co_ban", extra: [] }, nights: {} }),
+    );
+    expect(cổngThành()).not.toHaveProperty("nights");
+    window.localStorage.clear();
+    window.localStorage.setItem("vg.redblue.v1.direct-injection", JSON.stringify({ nights: {} }));
+    expect(build()).toEqual([]);
+  });
+});
+
 describe("summaryText", () => {
   it("writes one fact a line, in plain text", () => {
     recordStars("library", "grounded-citation", 2);
@@ -204,5 +244,26 @@ describe("summaryText", () => {
         `- Cổng thành: 0/3 sao, lần cuối ${formatDay(day(11, 28))}`,
       ].join("\n"),
     );
+  });
+
+  it("adds the Đêm Đỏ–Xanh line under the level, held or not", () => {
+    const save = (n: number, held: boolean, blocked: number, total: number) =>
+      saveNight(
+        "direct-injection",
+        n,
+        { held, blocked, total_attacks: total, wrong_blocks: 1 },
+        { now: new Date(day(11, 28)) },
+      );
+    save(1, false, 2, 4);
+    const lines = () => summaryText(build(), day(11, 29)).split("\n").slice(2);
+    expect(lines()).toEqual([
+      "Tháp canh",
+      `- Cổng thành: 0/3 sao, lần cuối ${formatDay(day(11, 28))}`,
+      "  Từ khóa: Lăng kính, Hàng rào bảo vệ (guardrail), Prompt injection, Chuông duyệt",
+      "  Đêm Đỏ–Xanh: chưa giữ vững đêm nào, tốt nhất chặn 2/4 ở đêm 1",
+    ]);
+    save(1, true, 4, 4);
+    save(2, false, 5, 6);
+    expect(lines().at(-1)).toBe("  Đêm Đỏ–Xanh: đêm cao nhất giữ vững 1, tốt nhất chặn 4/4");
   });
 });

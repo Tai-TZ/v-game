@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderLesson } from "~/features/micro/test-render";
 import { saveMicro } from "~/features/micro/lastResult";
+import { saveNight } from "~/features/redblue/storage";
 import { PRINCIPLE_VI } from "~/features/workbench/copy";
 import { saveHints } from "~/features/workbench/hints";
 import { recordRun } from "~/features/workbench/storage";
@@ -89,6 +90,22 @@ describe("NotebookPage", () => {
     ).toBe("/play/library/grounded-citation");
     // Levels the player never touched are not listed.
     expect(document.querySelector('[data-notebook-level="chunk-tuning"]')).toBeNull();
+  });
+
+  it("keeps a Đêm Đỏ–Xanh row on a level whose nights were played, and only there", () => {
+    played();
+    saveNight("direct-injection", 1, {
+      held: true,
+      blocked: 4,
+      total_attacks: 4,
+      wrong_blocks: 0,
+    });
+    show();
+    const row = document.querySelector(
+      '[data-notebook-level="direct-injection"] [data-notebook-nights]',
+    );
+    expect(row?.textContent).toBe("Đêm Đỏ–Xanhđêm cao nhất giữ vững 1, tốt nhất chặn 4/4");
+    expect(document.querySelectorAll("[data-notebook-nights]")).toHaveLength(1);
   });
 
   it("offers the way in when nothing is stored", () => {
