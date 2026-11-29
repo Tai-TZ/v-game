@@ -224,6 +224,7 @@ Hiện `guard_text` chỉ bắt được đòn viết không dấu. Chữ cách 
   - CLI `--set`;
   - file nội dung với đêm 1–2;
   - test.
+  - Chủ dự án chỉ commit `guard_scores/direct-injection.red-blue.json` khi file có điểm của mọi đêm: khi file tồn tại, `test_every_turn_has_a_watchdog_score[real]` chạy và đòi đủ mọi lượt (watchtower.md §3.8).
 - **PR 2 (frontend):**
   - khối Đêm;
   - trình tự trên cỗ máy;
