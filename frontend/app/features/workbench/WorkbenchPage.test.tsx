@@ -164,9 +164,9 @@ describe("the recorded run on the page", () => {
     });
     await openRecorded();
     const group = await screen.findByRole("group", { name: /Vì sao câu #\d+ sai\?/ });
-    const reasons = within(group).getAllByRole("radio");
-    expect(reasons.length).toBeGreaterThan(1);
-    fireEvent.click(reasons[0] as HTMLElement);
+    const [first, second] = within(group).getAllByRole("radio");
+    if (!first || !second) throw new Error("the why menu offers fewer than two reasons");
+    fireEvent.click(first);
     expect(loadHistory(L1)).toHaveLength(1);
     expect(loadHistory(L1)[0]?.why).toBeUndefined();
   });
