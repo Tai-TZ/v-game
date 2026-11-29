@@ -640,6 +640,64 @@ describe("a recorded run says so on the results (N4)", () => {
   });
 });
 
+describe("the trace of a case reads as prose, not as a log", () => {
+  /** The first case with its answer and its step timings replaced. */
+  const traced = (answer: string, ms: number): RunView => {
+    const run = finishedRun({});
+    return {
+      ...run,
+      cases: run.cases.map((c, i) =>
+        i === 0
+          ? {
+              ...c,
+              answer,
+              steps: Object.fromEntries(
+                Object.entries(c.steps).map(([node, step]) => [
+                  node,
+                  { ...step, status: "ok", ms },
+                ]),
+              ),
+            }
+          : c,
+      ),
+    };
+  };
+  const trace = () => {
+    const details = document.getElementById("cau-1")?.querySelector("details");
+    if (!details) throw new Error("no trace for case #1");
+    return details;
+  };
+
+  it("draws **bold** in the answer as bold, with no literal markers left", () => {
+    show(traced("Theo **Điều 12**, em nộp đơn trước **15 ngày**.", 0), dense, l1, dense);
+    const answer = trace().querySelector("blockquote");
+    expect(answer?.textContent).toBe("Theo Điều 12, em nộp đơn trước 15 ngày.");
+    expect([...(answer?.querySelectorAll("strong") ?? [])].map((el) => el.textContent)).toEqual([
+      "Điều 12",
+      "15 ngày",
+    ]);
+  });
+
+  it("leaves a lone asterisk of the answer alone, and never injects markup", () => {
+    show(traced("* một\n* hai <b>x</b> **đậm**", 0), dense, l1, dense);
+    const answer = trace().querySelector("blockquote");
+    expect(answer?.textContent).toBe("* một\n* hai <b>x</b> đậm");
+    expect(answer?.querySelector("b")).toBeNull();
+  });
+
+  it("does not repeat a 0 ms timing on every step", () => {
+    show(traced("Có.", 0), dense, l1, dense);
+    const steps = trace().querySelector("ol")?.textContent ?? "";
+    expect(steps).toContain("Xong");
+    expect(steps).not.toMatch(/\d ms/);
+  });
+
+  it("keeps the timing of a step that took time", () => {
+    show(traced("Có.", 38), dense, l1, dense);
+    expect(trace().querySelector("ol")?.textContent).toContain("Xong · 38 ms");
+  });
+});
+
 describe("a failing case's trace is a free look toward the next hint (N16)", () => {
   // The short run passes every case; the first one is failed here so the two can be told apart.
   const reference = () => {

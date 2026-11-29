@@ -869,7 +869,9 @@ export function failureTitle(code: string): string {
 /** A step status as the slot shows it (§7). */
 export function stepStatusText(status: string | undefined, ms: number | undefined): string {
   if (status === undefined) return "Đang chạy";
-  if (status === "ok") return `Xong · ${fmt(ms ?? 0)} ms`;
+  // A recorded or replayed step carries no measurement: "0 ms" on every line is noise, and
+  // would read as a step that took no time rather than one nobody timed.
+  if (status === "ok") return ms ? `Xong · ${fmt(ms)} ms` : "Xong";
   return STATUS_VI[status] ?? status;
 }
 

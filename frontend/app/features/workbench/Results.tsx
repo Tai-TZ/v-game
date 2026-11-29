@@ -6,7 +6,7 @@ import { LAND_DELAY, Stamp } from "~/components/ui/Stamp";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 
 import { domain, nodeIds, sameJson, type Env } from "./bench";
-import { Bar, Grade, hasControls, rich } from "./BenchView";
+import { Bar, bold, Grade, hasControls, rich } from "./BenchView";
 import {
   BACK_TO_LEVELS,
   blockedPhrase,
@@ -656,7 +656,7 @@ function CaseCard({
             )}
             {c.answer && (
               <blockquote className="mt-2 border-l-2 border-line-strong pl-3 text-sm whitespace-pre-line">
-                {c.answer}
+                {bold(c.answer)}
               </blockquote>
             )}
             {gold && <GoldTrace env={env} c={c} gold={gold} runGraph={runGraph} />}

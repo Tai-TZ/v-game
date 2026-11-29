@@ -317,6 +317,34 @@ describe("the star dome in the search slot", () => {
   });
 });
 
+describe("the answer on the bench's llm panel", () => {
+  it("draws **bold** as bold, with no literal markers left", () => {
+    const start = starterBench(l3);
+    if (!start) throw new Error("L3 starter is not drawable");
+    const view = recordedView(null, "lib-l3-v03");
+    const said = {
+      ...view.followed,
+      steps: Object.fromEntries(
+        Object.entries(view.followed.steps).map(([node, step]) => [
+          node,
+          {
+            ...step,
+            facts: step.facts?.map((fact) =>
+              fact.kind === "llm" ? { ...fact, answer: "Xem **Điều 3** nhé." } : fact,
+            ),
+          },
+        ]),
+      ),
+    };
+    render(
+      <Bench highlight="llm" bench={start} benchRun="done" view={{ ...view, followed: said }} />,
+    );
+    const answer = screen.getByText(/Xem .*nhé\./, { selector: "blockquote" });
+    expect(answer.textContent).toBe("Xem Điều 3 nhé.");
+    expect(answer.querySelector("strong")?.textContent).toBe("Điều 3");
+  });
+});
+
 describe("the citation ledger on the bench", () => {
   it("lines the codes up for a sample case", () => {
     const start = starterBench(l3);
