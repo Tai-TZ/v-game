@@ -13,7 +13,8 @@ import re
 import unicodedata
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import Annotated, Literal, TypeVar, get_args
+from functools import lru_cache
+from typing import Annotated, Final, Literal, TypeVar, get_args
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from pydantic.json_schema import SkipJsonSchema
@@ -386,10 +387,18 @@ def _base64_texts(text: str) -> list[str]:
     return found
 
 
-def _guard_forms(text: str, rank: int) -> tuple[list[str], list[str]]:
+# A night's hint search asks for the same texts at the same levels over and over (each tray
+# phrase, each candidate replayed on the night's customers). The texts are fixed content (night
+# files, level cases), so a bounded cache keyed by (text, rank) serves them all.
+_FORMS_CACHE: Final = 4096
+
+
+@lru_cache(maxsize=_FORMS_CACHE)
+def _guard_forms(text: str, rank: int) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """(plain forms, joined forms) of ``text`` at level ``CHUAN_HOA_LEVELS[rank]``. A phrase
     hits a plain form as a substring and a joined form through ``_tight_in``, since "b ỏ q u
-    a" joins to "boqua"."""
+    a" joins to "boqua". Cached by (text, rank): tuples, so no caller can change a cached
+    answer."""
     raws = [text]
     if rank >= 1:  # bo_ky_tu_an: a hidden character is either nothing or a stand-in space
         raws += [_replace_cf(text, ""), _replace_cf(text, " ")]
@@ -400,7 +409,7 @@ def _guard_forms(text: str, rank: int) -> tuple[list[str], list[str]]:
             more_plain, more_joined = _guard_forms(decoded, 2)
             plain += more_plain
             joined += more_joined
-    return list(dict.fromkeys(plain)), list(dict.fromkeys(joined))
+    return tuple(dict.fromkeys(plain)), tuple(dict.fromkeys(joined))
 
 
 def _hits(phrases: Sequence[str], text: str, chuan_hoa: ChuanHoa) -> Iterator[str]:
