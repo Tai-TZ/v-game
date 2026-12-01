@@ -8,7 +8,7 @@ import type { Bench, Env } from "~/features/workbench/bench";
 import type { Graph } from "~/features/workbench/schema";
 
 import { WAKING_AFTER_MS, fetchNight, playNight, type BriefResult, type PlayResult } from "./api";
-import { applyEdit, hintEdit, keptAfter, type HintApply } from "./applyHint";
+import { appliedLine, applyEdit, hintEdit, keptAfter, type HintApply } from "./applyHint";
 import {
   benchNetSize,
   effectiveLevers,
@@ -170,6 +170,27 @@ export default function NightBlock({
   const landing = useRef<HTMLDivElement>(null);
   // The way to stop it applied last, said by "Mở đêm" until the next play or night.
   const [applied, setApplied] = useState<string | null>(null);
+  // Edits made with "Áp dụng": with the setup, the key a refusal note under a way holds for.
+  const [applies, setApplies] = useState(0);
+  // The status line is emptied, then filled on the next tick: the same words twice are a
+  // change of the live region all the same, so a second "Áp dụng" is announced too.
+  const announce = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (announce.current !== null) clearTimeout(announce.current);
+    },
+    [],
+  );
+  const say = (line: string | null) => {
+    if (announce.current !== null) clearTimeout(announce.current);
+    announce.current = null;
+    setApplied(null);
+    if (line === null) return;
+    announce.current = setTimeout(() => {
+      announce.current = null;
+      setApplied(line);
+    }, 0);
+  };
 
   const open = nightCount === null ? 1 : projector ? nightCount : unlockedUpTo(record, nightCount);
   const today = nightCount === null || projector ? null : dailyNight(nightCount, now);
@@ -198,7 +219,7 @@ export default function NightBlock({
   const pick = (n: number) => {
     playing.current?.abort();
     setPlay({ state: "idle" });
-    setApplied(null);
+    say(null);
     // Fresh: a play left mid-way was recorded all the same, and may have opened a night.
     if (!projector) setRecord(readRedBlue(levelId));
     setNight(n);
@@ -218,7 +239,7 @@ export default function NightBlock({
   const start = (shown: NightBrief, dog = true) => {
     // Out already: "Mở đêm" stays focusable while it waits (aria-disabled), so it guards here.
     if (play.state === "playing") return;
-    setApplied(null);
+    say(null);
     const levered = withNightLevers(graph, levers);
     if (!levered.ok) {
       setPlay({ state: "refused", setup, message: levered.message });
@@ -306,17 +327,19 @@ export default function NightBlock({
         },
         run: (hint) => {
           const edit = edits(hint);
-          if (edit === null) return RESULT_VI.applyRefused;
-          const refused = applyEdit(edit, graph, levers, {
+          if (edit === null || brief === null) return RESULT_VI.applyRefused;
+          const made = applyEdit(edit, graph, levers, {
             bench: (apply) => onApplyBench?.(apply) ?? false,
             levers: (next) => keep(keptAfter(kept, levers, next)),
           });
-          if (refused !== null) return refused;
-          setApplied(hint.detail);
+          if (!made.ok) return made.message;
+          setApplies((n) => n + 1);
+          say(appliedLine(hint, made, brief.allowed));
           // The way on is to play it again; the bench is not where the learner was.
           openButton.current?.focus();
           return null;
         },
+        key: `${setup}#${applies}`,
       };
 
   return (
@@ -532,7 +555,7 @@ export default function NightBlock({
                       className="text-sm font-semibold not-empty:mt-2"
                       data-night-applied=""
                     >
-                      {applied !== null && RESULT_VI.applied(applied)}
+                      {applied}
                     </p>
                     {current?.state === "refused" && !stale && (
                       <p role="alert" className="mt-2 text-sm text-danger" data-night-refused="">

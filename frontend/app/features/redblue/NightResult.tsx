@@ -325,11 +325,15 @@ function Diagnosis({
 }) {
   const id = useId();
   const many = attack.turns.length > 1;
-  // The way whose "Áp dụng" was refused last, and why: said under it, where the focus still is.
-  const [refused, setRefused] = useState<{ at: number; message: string } | null>(null);
+  // The way whose "Áp dụng" was refused last, and why: said under it, where the focus still is,
+  // for as long as the setup it was refused on holds and no other way was applied since.
+  const [refusal, setRefusal] = useState<{ at: number; message: string; key: string } | null>(null);
+  const refused = refusal !== null && refusal.key === apply?.key ? refusal : null;
   const onApply = (way: CachChan, at: number) => {
-    const message = apply?.run(way) ?? null;
-    setRefused(message === null ? null : { at, message });
+    if (!apply) return;
+    const { key } = apply;
+    const message = apply.run(way);
+    setRefusal(message === null ? null : { at, message, key });
   };
   return (
     <li data-diagnosis={attack.id} className="rounded-md border border-line bg-subtle p-4">

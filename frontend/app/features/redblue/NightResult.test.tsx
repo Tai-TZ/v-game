@@ -581,9 +581,10 @@ describe("Cách chặn, after two plays that did not hold", () => {
   });
 
   /** "Áp dụng" for the luoi way only, as the block offers it; `run` answers `answer`. */
-  const offer = (answer: string | null = null) => ({
+  const offer = (answer: string | null = null, key = "setup#0") => ({
     can: vi.fn((way: CachChan) => way.layer === "luoi"),
     run: vi.fn((way: CachChan) => (way.layer === "luoi" ? answer : "not offered")),
+    key,
   });
 
   it("offers Áp dụng on each way the block can make, and makes that one", () => {
@@ -617,6 +618,39 @@ describe("Cách chặn, after two plays that did not hold", () => {
     expect(refused.textContent).toBe(RESULT_VI.applyRefused);
     // The focus stays on the button the learner pressed.
     expect(document.activeElement).toBe(button);
+  });
+
+  it("drops a refusal once the setup moves on or a way is applied", () => {
+    saveNight(LEVEL, 1, slipped);
+    const apply = offer(RESULT_VI.applyRefused);
+    const { view } = playOnce({ apply });
+    fireEvent.click($("[data-cach-apply]"));
+    expect(document.querySelector("[data-cach-refused]")).not.toBeNull();
+    const again = (key: string) =>
+      view.rerender(
+        <NightPlayback
+          levelId={LEVEL}
+          levelTitle="Cổng thành"
+          result={{ ok: true, result: slipped }}
+          guess={[]}
+          projector={false}
+          stale={false}
+          withoutDog={false}
+          layers={["luoi", "chuong"]}
+          oneOff={false}
+          onRecorded={vi.fn()}
+          onRetry={vi.fn()}
+          onPlayWithoutDog={vi.fn()}
+          onNext={vi.fn()}
+          apply={{ ...apply, key }}
+        />,
+      );
+    // The same setup, drawn again: the note holds.
+    again("setup#0");
+    expect(document.querySelector("[data-cach-refused]")).not.toBeNull();
+    // The bench changed, or another way was applied: the note no longer holds.
+    again("setup#1");
+    expect(document.querySelector("[data-cach-refused]")).toBeNull();
   });
 
   it("draws no Áp dụng without a way to make it", () => {

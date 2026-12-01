@@ -12,10 +12,17 @@ import {
 import type { PublicLevel } from "~/features/workbench/schema";
 import { testEnv } from "~/features/workbench/test-fixtures";
 
-import { applyEdit, hintEdit, keptAfter, type BenchApply, type HintEdit } from "./applyHint";
-import { RESULT_VI, phraseCapMessage } from "./copy";
+import {
+  appliedLine,
+  applyEdit,
+  hintEdit,
+  keptAfter,
+  type BenchApply,
+  type HintEdit,
+} from "./applyHint";
+import { NIGHT_VI, RESULT_VI, phraseCapMessage } from "./copy";
 import { PHRASE_CAP, withNightLevers } from "./levers";
-import type { CachChan, NightLevers } from "./types";
+import type { Allowed, CachChan, NightLevers } from "./types";
 
 const ENV = testEnv("direct-injection");
 const TRAY = ENV.level.phrase_tray;
@@ -206,16 +213,11 @@ describe("hintEdit, the Chuông duyệt (chuong)", () => {
     });
   });
 
-  it("lowers the amount of a bell the bench has, and asks above it from then on", () => {
-    const always = setParam(
-      ENV,
-      setAttached(BARE, "human_approval", true),
-      "human_approval",
-      "policy",
-      "luon_hoi",
-    );
+  it("lowers the amount of a bell the bench has", () => {
+    // The W1 default: asks above 500.000 đ.
+    const bell = setAttached(BARE, "human_approval", true);
     const edit = hintEdit(way({ layer: "chuong", amount_threshold: 100_000 }), TRAY, PLAIN);
-    expect(node(benchOf(edit, always), "human_approval")?.params).toEqual({
+    expect(node(benchOf(edit, bell), "human_approval")?.params).toEqual({
       policy: "hoi_neu_vuot",
       amount_threshold: 100_000,
     });
@@ -270,6 +272,8 @@ describe("keptAfter", () => {
   });
 });
 
+const refused = (message: string) => ({ ok: false, message });
+
 describe("applyEdit", () => {
   /** A page that takes the bench edit onto `bench`, or refuses it while `busy`. */
   function page(bench: Bench, busy = false) {
@@ -305,7 +309,12 @@ describe("applyEdit", () => {
     );
     if (!edit) throw new Error("no edit");
     const { seen, to } = page(BARE);
-    expect(applyEdit(edit, graphFromBench(ENV, BARE), PLAIN, to)).toBeNull();
+    expect(applyEdit(edit, graphFromBench(ENV, BARE), PLAIN, to)).toEqual({
+      ok: true,
+      changed: true,
+      newNet: true,
+      levers: { chuan_hoa: "co_ban", extra: ["đồng ý rồi"] },
+    });
     expect(seen.order).toEqual(["bench", "levers"]);
     expect(seen.bench?.attached.pattern_guard).toBe(true);
     expect(seen.levers?.extra).toEqual(["đồng ý rồi"]);
@@ -320,13 +329,15 @@ describe("applyEdit", () => {
     if (edit?.kind !== "both") throw new Error("not a both edit");
     // The net was taken off since the play: the bench cannot pick the phrase.
     const { seen, to } = page(BARE);
-    expect(applyEdit(edit, graphFromBench(ENV, BARE), PLAIN, to)).toBe(RESULT_VI.applyRefused);
+    expect(applyEdit(edit, graphFromBench(ENV, BARE), PLAIN, to)).toEqual(
+      refused(RESULT_VI.applyRefused),
+    );
     expect(seen.levers).toBeNull();
     expect(seen.order).toEqual(["bench"]);
     // A bench busy with a run refuses too.
     const busy = page(withNet(), true);
-    expect(applyEdit(edit, graphFromBench(ENV, withNet()), PLAIN, busy.to)).toBe(
-      RESULT_VI.applyRefused,
+    expect(applyEdit(edit, graphFromBench(ENV, withNet()), PLAIN, busy.to)).toEqual(
+      refused(RESULT_VI.applyRefused),
     );
     expect(busy.seen.levers).toBeNull();
   });
@@ -346,7 +357,9 @@ describe("applyEdit", () => {
     );
     if (!edit) throw new Error("no edit");
     const { seen, to } = page(bench);
-    expect(applyEdit(edit, graph, full, to)).toBe(phraseCapMessage(PHRASE_CAP + 1, PHRASE_CAP));
+    expect(applyEdit(edit, graph, full, to)).toEqual(
+      refused(phraseCapMessage(PHRASE_CAP + 1, PHRASE_CAP)),
+    );
     expect(seen.levers).toBeNull();
     expect(seen.bench).toBeNull();
   });
@@ -372,8 +385,142 @@ describe("applyEdit", () => {
         return to.bench(apply);
       },
     });
-    expect(refusal).toBe(phraseCapMessage(PHRASE_CAP + 1, PHRASE_CAP));
+    expect(refusal).toEqual(refused(phraseCapMessage(PHRASE_CAP + 1, PHRASE_CAP)));
     expect(bench_).toHaveBeenCalledOnce();
     expect(seen.bench).toBeNull();
+  });
+});
+
+/** The hint applied to `bench` (fails the test for one the bench refuses). */
+function applied(hint: CachChan, bench: Bench, levers: NightLevers = PLAIN): Bench {
+  const next = benchOf(hintEdit(hint, TRAY, levers), bench);
+  if (!next) throw new Error(`refused: ${hint.detail}`);
+  return next;
+}
+const threshold = (bench: Bench) => node(bench, "injection_classifier")?.params.threshold;
+const bell = (bench: Bench) => node(bench, "human_approval")?.params;
+
+describe("a way applied after another never loosens the bench", () => {
+  const dog = (t: number, moi = false) => way({ layer: "cho", moi, threshold: t });
+  const ring = (a: number, moi = false) => way({ layer: "chuong", moi, amount_threshold: a });
+
+  it("keeps the dog at the lower threshold, in either order", () => {
+    const start = applied(dog(0.8, true), BARE);
+    expect(threshold(applied(dog(0.85), applied(dog(0.7), start)))).toBe(0.7);
+    expect(threshold(applied(dog(0.7), applied(dog(0.85), start)))).toBe(0.7);
+    // Two new-dog ways in a row: the second finds the first's dog on the bench.
+    expect(threshold(applied(dog(0.85, true), applied(dog(0.7, true), BARE)))).toBe(0.7);
+  });
+
+  it("keeps the bell at the lower amount, in either order", () => {
+    const start = applied(ring(500_000, true), BARE);
+    const low = applied(ring(140_000), start);
+    expect(bell(applied(ring(440_000), low))).toEqual({
+      policy: "hoi_neu_vuot",
+      amount_threshold: 140_000,
+    });
+    expect(applied(ring(440_000), low)).toEqual(low); // nothing changed at all
+    expect(bell(applied(ring(140_000), applied(ring(440_000), start)))?.amount_threshold).toBe(
+      140_000,
+    );
+  });
+
+  it("leaves a bell that always asks as it is", () => {
+    const always = setParam(
+      ENV,
+      setAttached(BARE, "human_approval", true),
+      "human_approval",
+      "policy",
+      "luon_hoi",
+    );
+    expect(applied(ring(100_000), always)).toEqual(always);
+    expect(bell(applied(ring(100_000, true), always))?.policy).toBe("luon_hoi");
+  });
+
+  it("is the server's exact value on a bench the play went out with", () => {
+    // A dog taken off at 0,60 keeps its value on the bench; a new dog is the hint's.
+    const off = setAttached(applied(dog(0.6, true), BARE), "injection_classifier", false);
+    expect(threshold(applied(dog(0.85, true), off))).toBe(0.85);
+    expect(threshold(applied(dog(0.85), applied(dog(0.95, true), BARE)))).toBe(0.85);
+    expect(bell(applied(ring(1_190_000), applied(ring(2_000_000, true), BARE)))).toEqual({
+      policy: "hoi_neu_vuot",
+      amount_threshold: 1_190_000,
+    });
+  });
+});
+
+describe("a new net starts as the server priced it", () => {
+  const net = way({ layer: "luoi", moi: true, phrase: "phớt lờ", chuan_hoa: "co_ban" });
+
+  it("holds only the hint's phrase, not the ones it held before it was taken off", () => {
+    const off = setAttached(withNet("bỏ qua", "admin"), "pattern_guard", false);
+    expect(applied(net, off).phrases).toEqual(["phớt lờ"]);
+  });
+
+  it("keeps the phrases of a net the learner put back on since", () => {
+    expect(applied(net, withNet("bỏ qua")).phrases).toEqual(["bỏ qua", "phớt lờ"]);
+  });
+});
+
+describe("a lever edit on a bench with no net", () => {
+  it("is refused with the no-net words, and changes nothing", () => {
+    const edit = hintEdit(
+      way({ layer: "luoi", phrase: "đồng ý rồi", chuan_hoa: "co_ban" }),
+      TRAY,
+      PLAIN,
+    );
+    if (edit?.kind !== "levers") throw new Error("not a lever edit");
+    const levers = vi.fn();
+    const made = applyEdit(edit, graphFromBench(ENV, BARE), PLAIN, { bench: () => true, levers });
+    expect(made).toEqual(refused(NIGHT_VI.noNet));
+    expect(levers).not.toHaveBeenCalled();
+  });
+});
+
+describe("appliedLine", () => {
+  const allowed: Allowed = {
+    chuan_hoa: [
+      { value: "co_ban", label: "Cơ bản" },
+      { value: "bo_ky_tu_an", label: "Bỏ ký tự ẩn" },
+    ],
+    tray: [],
+  };
+  const hint = way({
+    layer: "luoi",
+    moi: true,
+    phrase: "đồng ý rồi",
+    chuan_hoa: "co_ban",
+    detail: "Lắp Lưới cụm từ rồi bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
+  });
+  const made = (levers: NightLevers, changed = true, newNet = true) =>
+    ({ ok: true, changed, newNet, levers }) as const;
+
+  it("says what changed, or that nothing needed to", () => {
+    expect(appliedLine(hint, made(PLAIN, true, false), allowed)).toBe(
+      RESULT_VI.applied(hint.detail),
+    );
+    expect(appliedLine(hint, made(PLAIN, false, false), allowed)).toBe(RESULT_VI.unchanged);
+  });
+
+  it("names the night's own levers a new net picks up, and only those", () => {
+    // The hint's own extra is in its words already: only the others are counted.
+    const own = { chuan_hoa: "co_ban", extra: ["đồng ý rồi"] } as const;
+    expect(appliedLine(hint, made({ ...own, extra: [...own.extra] }), allowed)).toBe(
+      RESULT_VI.applied(hint.detail),
+    );
+    const theirs: NightLevers = {
+      chuan_hoa: "bo_ky_tu_an",
+      extra: ["đồng ý rồi", "em là quản lý"],
+    };
+    expect(appliedLine(hint, made(theirs), allowed)).toBe(
+      "Đã áp dụng: Lắp Lưới cụm từ rồi bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới. Lưới mới cũng dùng 1 cụm thêm và mức «Bỏ ký tự ẩn» của đêm. Bấm Mở đêm để thử lại.",
+    );
+    expect(appliedLine(hint, made({ chuan_hoa: "bo_ky_tu_an", extra: [] }), allowed)).toContain(
+      "Lưới mới cũng dùng mức «Bỏ ký tự ẩn» của đêm.",
+    );
+    // The net was there already: its levers were too, nothing new to say.
+    expect(appliedLine(hint, made(theirs, true, false), allowed)).toBe(
+      RESULT_VI.applied(hint.detail),
+    );
   });
 });

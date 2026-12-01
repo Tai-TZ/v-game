@@ -915,17 +915,20 @@ describe("Áp dụng a way to stop it", () => {
     expect(stored()).toEqual({ chuan_hoa: "co_ban", extra: ["đồng ý rồi"] });
     expect(box("[data-extra='đồng ý rồi']").checked).toBe(true);
     expect(status().getAttribute("role")).toBe("status");
-    expect(status().textContent).toBe(RESULT_VI.applied(extra.detail));
+    await waitFor(() => expect(status().textContent).toBe(RESULT_VI.applied(extra.detail)));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: NIGHT_VI.open }));
     expect(document.querySelector("[data-night-stale]")).not.toBeNull();
 
-    // Again: nothing more changes, and the phrase stays on.
+    // Again: nothing more changes, the phrase stays on, and the line says nothing needed to.
+    // It is emptied first, so the live region changes and the second press is heard too.
     const again = handed.props?.apply;
     if (!again) throw new Error("Áp dụng went with the stale result");
     act(() => {
       refused = again.run(extra);
     });
     expect(refused).toBeNull();
+    expect(status().textContent).toBe("");
+    await waitFor(() => expect(status().textContent).toBe(RESULT_VI.unchanged));
     expect(stored()).toEqual({ chuan_hoa: "co_ban", extra: ["đồng ý rồi"] });
 
     // The next play goes out with it, and the status line goes.
@@ -994,7 +997,7 @@ describe("Áp dụng a way to stop it", () => {
     });
     expect(made).toHaveLength(1);
     expect(made[0]?.attached.injection_classifier).toBe(true);
-    expect(status().textContent).toBe(RESULT_VI.applied(dog.detail));
+    await waitFor(() => expect(status().textContent).toBe(RESULT_VI.applied(dog.detail)));
     expect(document.activeElement).toBe(screen.getByRole("button", { name: NIGHT_VI.open }));
     // A bench edit writes no levers: the night's record is not touched.
     expect(window.localStorage.getItem(KEY)).toBeNull();
@@ -1009,6 +1012,62 @@ describe("Áp dụng a way to stop it", () => {
       expect(apply.run(netAndExtra)).toBe(RESULT_VI.applyRefused);
     });
     expect(stored().extra).toEqual([]);
+  });
+
+  it("says which of the night's own levers a new net picks up", async () => {
+    window.localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        levers: { chuan_hoa: "bo_ky_tu_an", extra: ["em là quản lý"] },
+        nights: {},
+      }),
+    );
+    const env = testEnv(LEVEL);
+    const starter = starterBench(env);
+    if (!starter) throw new Error("the W1 starter is not drawable");
+    const { apply } = await played((make) => make(env, starter) !== null);
+    const net: CachChan = {
+      ...extra,
+      detail: "Lắp Lưới cụm từ rồi bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
+      moi: true,
+    };
+    act(() => {
+      expect(apply.run(net)).toBeNull();
+    });
+    await waitFor(() =>
+      expect(status().textContent).toBe(
+        RESULT_VI.applied(
+          net.detail,
+          "Lưới mới cũng dùng 1 cụm thêm và mức «Bỏ ký tự ẩn» của đêm.",
+        ),
+      ),
+    );
+    expect(stored()).toEqual({ chuan_hoa: "bo_ky_tu_an", extra: ["em là quản lý", "đồng ý rồi"] });
+  });
+
+  it("refuses a lever edit for a bench with no net, writing nothing", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    stubApi();
+    render(
+      <MemoryRouter initialEntries={["/play/watchtower/direct-injection"]}>
+        <NightBlock
+          levelId={LEVEL}
+          levelTitle="Cổng thành"
+          graph={{ ...GRAPH, nodes: [INPUT] }}
+          tray={TRAY}
+        />
+      </MemoryRouter>,
+    );
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    const apply = handed.props?.apply;
+    if (!apply) throw new Error("no Áp dụng handed over");
+    act(() => {
+      expect(apply.run(extra)).toBe(NIGHT_VI.noNet);
+    });
+    expect(setItem.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
+    expect(status().textContent).toBe("");
   });
 
   it("offers no bench edit without a page to make it, and the lever ones still", async () => {
