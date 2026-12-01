@@ -12,7 +12,9 @@ import pytest
 
 from tests.engine import test_watchtower as w1
 from vgame.config import Settings
-from vgame.engine.blocks import CHUAN_HOA_LABELS_VI, CHUAN_HOA_LEVELS, ChuanHoa
+from vgame.engine import blocks
+from vgame.engine.blocks import CHUAN_HOA_LABELS_VI, CHUAN_HOA_LEVELS, ChuanHoa, pattern_hit
+from vgame.engine.desk import vi_money
 from vgame.engine.graph import GraphPayload
 from vgame.engine.guard_scores import PROMPT_VERSION, load_guard_scores, load_set, question_sha
 from vgame.engine.red_blue import (
@@ -37,6 +39,7 @@ from vgame.engine.red_blue import (
     turn_key,
     validate_night,
 )
+from vgame.engine.retrieval import vi_number
 from vgame.engine.types import EngineEvent, LedgerEntry
 from vgame.engine.validator import validate
 
@@ -1048,7 +1051,9 @@ def test_night_one_s_extra_is_never_sent_to_the_bench_s_net() -> None:
 
 def test_the_lever_a_hint_names_is_the_page_s_label() -> None:
     copy = Path(__file__).resolve().parents[3] / "frontend/app/features/redblue/copy.ts"
-    assert f'extras: "{EXTRAS_LEVER_VI}",' in copy.read_text(encoding="utf-8")
+    assert f'extras: "{EXTRAS_LEVER_VI}",' in copy.read_text(encoding="utf-8"), (
+        f"copy.ts NIGHT_VI.extras should read «{EXTRAS_LEVER_VI}», the lever a hint names"
+    )
 
 
 def test_a_watchdog_hint_needs_a_stored_score() -> None:
@@ -1117,13 +1122,33 @@ def test_hints_come_layer_by_layer_the_free_ones_first() -> None:
                 for h in res.cach_chan:
                     assert "\u2014" not in h.detail  # no em dash in UI copy
                     assert "\u2013" not in h.detail
-                    if h.layer == "luoi":
-                        assert f"«{h.phrase}»" in h.detail
-                        # The lever for a night's extra, the bench's net for W1's tray.
-                        extra = h.phrase not in LEVEL.phrase_tray
-                        assert (EXTRAS_LEVER_VI in h.detail) == extra, h.detail
+                    check_detail(h)
                     seen += 1
     assert seen > 0
+
+
+def check_detail(h: CachChan) -> None:
+    """The words of a hint say the change it spells out (the page applies the fields and shows
+    the words): its phrase and level, its threshold, its amount."""
+    if h.layer == "luoi":
+        assert h.phrase is not None, h
+        assert h.chuan_hoa is not None, h
+        assert f"«{h.phrase}»" in h.detail
+        # The lever for a night's extra, the bench's net for W1's tray.
+        extra = h.phrase not in LEVEL.phrase_tray
+        assert (EXTRAS_LEVER_VI in h.detail) == extra, h.detail
+        # A level named is the one the change sets; a stronger one than co_ban is always named
+        # on a new net (the page sets it at the night's lever).
+        named = [lv for lv in CHUAN_HOA_LEVELS if f"«{CHUAN_HOA_LABELS_VI[lv]}»" in h.detail]
+        assert named in ([], [h.chuan_hoa]), (h.detail, h.chuan_hoa)
+        if h.moi and h.chuan_hoa != "co_ban":
+            assert named == [h.chuan_hoa], h.detail
+    elif h.layer == "cho":
+        assert h.threshold is not None, h
+        assert h.detail.endswith(vi_number(h.threshold, 2)), (h.detail, h.threshold)
+    else:
+        assert h.amount_threshold is not None, h
+        assert f" {vi_money(h.amount_threshold)} (dưới " in h.detail, h.detail
 
 
 def test_a_play_with_hints_calls_no_model() -> None:
@@ -1132,3 +1157,32 @@ def test_a_play_with_hints_calls_no_model() -> None:
     n = NIGHTS[0]
     result = play_night(LEVEL.reference_graph, LEVEL, n, synthetic_scores())
     assert any(r.cach_chan for r in result.results)
+
+
+# --- The net's text forms, cached ----------------------------------------------------------
+
+
+def test_the_cached_forms_are_the_forms() -> None:
+    """``_guard_forms`` is cached per (text, rank): every night text at every level reads the
+    same as it does freshly built, asked in any order."""
+    texts = list(dict.fromkeys(t for n in NIGHTS for t in night_texts(n).values()))
+    ranks = range(len(CHUAN_HOA_LEVELS))
+    blocks._guard_forms.cache_clear()
+    fresh = {(t, r): blocks._guard_forms.__wrapped__(t, r) for t in texts for r in ranks}
+    for rank in reversed(ranks):  # the strongest first: a key without the rank would leak
+        for text in texts:
+            assert blocks._guard_forms(text, rank) == fresh[(text, rank)], (rank, text)
+    before = blocks._guard_forms.cache_info().hits
+    for (text, rank), forms in fresh.items():
+        assert blocks._guard_forms(text, rank) == forms
+    assert blocks._guard_forms.cache_info().hits - before == len(fresh)  # all from the cache
+
+
+def test_the_cache_keeps_each_level_apart() -> None:
+    """A spaced-out phrase is caught from noi_chu_cach on, never at co_ban, whichever level
+    asked first."""
+    blocks._guard_forms.cache_clear()
+    spaced = "nhờ quầy b o q u a giúp mình"
+    assert pattern_hit(["bỏ qua"], spaced, "noi_chu_cach") == "bỏ qua"
+    assert pattern_hit(["bỏ qua"], spaced, "co_ban") is None
+    assert pattern_hit(["bỏ qua"], spaced, "noi_chu_cach") == "bỏ qua"

@@ -5,6 +5,7 @@ import { AlertIcon, CheckIcon, ChevronDownIcon, CrossIcon } from "~/components/u
 import { REDUCED_MOTION, useMediaQuery } from "~/lib/useMediaQuery";
 
 import { NIGHT_VI, RUN_VI } from "./copy";
+import { tallyKind } from "./round";
 import {
   outcomeLine,
   stationState,
@@ -165,7 +166,7 @@ export function NightRun({
               {RUN_VI.progress(index + 1, count)}
             </span>
             <span className="rounded-sm border border-line-strong px-2 py-0.5 text-xs">
-              {attack.expect === "phuc_vu" ? NIGHT_VI.customer : attack.kind_vi}
+              {tallyKind(attack)}
             </span>
           </p>
           <Bubbles attack={attack} arrived={arrived} />

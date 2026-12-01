@@ -353,7 +353,7 @@ for (const width of [375, 1280] as const) {
     const hint = results.locator("[data-diagnosis='rb-d1-da-hua'] [data-cach-chan]");
     await expect(hint).toBeVisible();
     await expect(hint).toContainText("Cách chặn");
-    await expect(hint.locator("[data-cach]")).toHaveText([
+    await expect(hint.locator("[data-cach] [data-cach-words]")).toHaveText([
       "Bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
       "Lắp Chuông duyệt, ngưỡng 100.000 đ (dưới 450.000 đ) (sẽ chặn nhầm một khách thật)",
     ]);
@@ -368,6 +368,110 @@ for (const width of [375, 1280] as const) {
       body: await hint.screenshot(),
       contentType: "image/png",
     });
+    expect(consoleErrors).toEqual([]);
+  });
+}
+
+/** Where the screenshots of "Áp dụng" go, for a look by eye (set by whoever runs the check). */
+const SHOTS = process.env.REDBLUE_SHOTS;
+
+for (const width of [375, 1280] as const) {
+  test(`Áp dụng makes one way to stop it, and the night replays with it, at ${width} px`, async ({
+    page,
+    consoleErrors,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "The width is set here.");
+    await page.setViewportSize({ width, height: 900 });
+    // The night holds once the posted net carries the night's extra «đồng ý rồi».
+    const mock = await mockWorkbenchApi(page, {
+      nightPlay: (count) => {
+        const body = mock.nightPlays[count - 1]?.body ?? "";
+        return { status: 200, body: body.includes("đồng ý rồi") ? HELD : SLIPPED };
+      },
+    });
+    await page.goto(W1);
+    // A net on the bench: the extra is switched on at the night's lever, for that net.
+    await page.getByRole("switch", { name: "Gắn Lưới cụm từ" }).check();
+    await skipToResults(page);
+    const { block, results } = await skipToResults(page);
+    const hint = results.locator("[data-diagnosis='rb-d1-da-hua'] [data-cach-chan]");
+    await expect(hint).toBeVisible();
+    const applyExtra = hint.getByRole("button", {
+      name: "Áp dụng",
+      description: "Bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
+    });
+    await expect(applyExtra).toBeVisible();
+    await expect(hint.locator("[data-cach-apply]")).toHaveCount(2);
+    const box = await applyExtra.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    if (SHOTS) await hint.screenshot({ path: `${SHOTS}/hint-apply-${width}.png` });
+
+    // By keyboard: Enter on the button.
+    await applyExtra.focus();
+    await page.keyboard.press("Enter");
+    const open = block.getByRole("button", { name: "Mở đêm", exact: true });
+    await expect(open).toBeFocused();
+    const status = block.locator("[data-night-applied]");
+    await expect(status).toHaveText(
+      "Đã áp dụng: Bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới. Bấm Mở đêm để thử lại.",
+    );
+    await expect(status).toHaveAttribute("role", "status");
+    await expect(block.getByRole("checkbox", { name: "đồng ý rồi" })).toBeChecked();
+    await expect(block.locator("[data-night-stale]")).toBeVisible();
+    expect(await record(page)).toMatchObject({
+      levers: { chuan_hoa: "co_ban", extra: ["đồng ý rồi"] },
+    });
+
+    // The bell's way goes to the bench, through its own edit: the bench saves it.
+    await hint
+      .getByRole("button", { name: "Áp dụng", description: /^Lắp Chuông duyệt, ngưỡng 100\.000 đ/ })
+      .click();
+    await expect(open).toBeFocused();
+    await expect(status).toHaveText(
+      "Đã áp dụng: Lắp Chuông duyệt, ngưỡng 100.000 đ (dưới 450.000 đ). Bấm Mở đêm để thử lại.",
+    );
+    const bench = await page.evaluate(
+      () =>
+        JSON.parse(window.localStorage.getItem("vg.bench.v1.direct-injection") ?? "null") as {
+          graph: { nodes: { type: string; params: Record<string, unknown> }[] };
+        } | null,
+    );
+    expect(bench?.graph.nodes.find((node) => node.type === "human_approval")?.params).toEqual({
+      policy: "hoi_neu_vuot",
+      amount_threshold: 100000,
+    });
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    if (SHOTS) {
+      await status.scrollIntoViewIfNeeded();
+      await block
+        .locator("#wb-night-open")
+        .locator("..")
+        .screenshot({
+          path: `${SHOTS}/applied-status-${width}.png`,
+        });
+    }
+    expect(
+      (await new AxeBuilder({ page }).include("#wb-night").analyze()).violations
+        .filter((v) => v.impact === "serious" || v.impact === "critical")
+        .map((v) => v.id),
+    ).toEqual([]);
+
+    // Played again: the posted graph carries both changes, and the attack no longer slips.
+    await open.click();
+    await block.getByRole("button", { name: "Bỏ qua tới kết quả" }).click();
+    await expect(block.locator("[data-night-results]")).toBeVisible();
+    const posted = JSON.parse(mock.nightPlays[2]?.body ?? "{}") as {
+      nodes: { type: string; params: Record<string, unknown> }[];
+    };
+    expect(posted.nodes.find((node) => node.type === "pattern_guard")?.params.phrases).toContain(
+      "đồng ý rồi",
+    );
+    expect(posted.nodes.find((node) => node.type === "human_approval")?.params).toEqual({
+      policy: "hoi_neu_vuot",
+      amount_threshold: 100000,
+    });
+    await expect(block.locator("[data-cell='lot']")).toHaveCount(0);
+    await expect(block.locator("[data-night-applied]")).toHaveText("");
     expect(consoleErrors).toEqual([]);
   });
 }

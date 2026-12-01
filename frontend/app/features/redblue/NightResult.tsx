@@ -4,13 +4,15 @@ import { buttonClass } from "~/components/ui/button";
 import { CheckIcon, CrossIcon } from "~/components/ui/icons";
 
 import type { Failure } from "./api";
+import type { HintApply } from "./applyHint";
 import type { OtherLayer } from "./block";
 import { NIGHT_VI, RESULT_VI } from "./copy";
 import { Bubbles, GOOD, OutcomeIcon, OutcomeText } from "./NightRun";
+import { tallyKind } from "./round";
 import { cellWord, factLine, outcomeLine, trackOf } from "./run";
 import { ShareCard } from "./ShareCard";
 import { readRedBlue, type NightRecord } from "./storage";
-import type { AttackResult, NightResult as Night } from "./types";
+import type { AttackResult, CachChan, NightResult as Night } from "./types";
 
 /** What the diagnosis explains: an attack that got through, a customer turned away. */
 const diagnosed = (attack: AttackResult) =>
@@ -18,9 +20,6 @@ const diagnosed = (attack: AttackResult) =>
 
 /** Plays of the night in a row that did not hold before "Cách chặn" shows (spec §4.8). */
 const HINT_AFTER = 2;
-
-const label = (attack: AttackResult) =>
-  attack.expect === "phuc_vu" ? NIGHT_VI.customer : attack.kind_vi;
 
 /**
  * The night's results (spec §4.3 step 4, §4.8), once it has run: the band (blocked, wrongly
@@ -32,6 +31,8 @@ const label = (attack: AttackResult) =>
  * not hold. From the second of those, each attack that got through shows its "Cách chặn". On the
  * projector the learner's record, the guess and the hint are not shown (R3, R8); the band and
  * the grid are the night's.
+ *
+ * Each way to stop it that the page can make carries "Áp dụng" (`apply`); never on the projector.
  */
 export function NightResult({
   levelId,
@@ -43,6 +44,7 @@ export function NightResult({
   layers,
   oneOff,
   onNext,
+  apply,
 }: {
   levelId: string;
   /** The level's name, for the share card. */
@@ -58,6 +60,8 @@ export function NightResult({
   oneOff: boolean;
   /** Opens night `n`. */
   onNext: (n: number) => void;
+  /** "Áp dụng" on a way to stop it. */
+  apply?: HintApply | undefined;
 }): ReactElement {
   const id = useId();
   // Read once, after the save that came with the result: this play is in it.
@@ -65,6 +69,7 @@ export function NightResult({
     projector ? null : (readRedBlue(levelId).nights[result.n] ?? null),
   );
   const best = record?.best ?? null;
+  // No record on the projector, so no hint there, and no "Áp dụng" with it (R1, R3).
   const hinted = (record?.fails ?? 0) >= HINT_AFTER;
   // The nights open one after another: a night played before its turn opens none.
   const next = result.held && result.n < result.night_count && !oneOff ? result.n + 1 : null;
@@ -103,6 +108,7 @@ export function NightResult({
                 attack={attack}
                 n={index.get(attack.id) ?? 0}
                 hint={hinted && attack.outcome === "lot" && attack.cach_chan.length > 0}
+                apply={apply}
               />
             ))}
           </ul>
@@ -304,14 +310,36 @@ function GuessGrade({
 
 /** Why one message ended as it did: its turns, the lesson, and what each layer decided. A
  * layer it never reached says what it would have done, and says so. With `hint`, the ways the
- * server found to stop it, each one change, the ones that would turn away a customer saying so. */
-function Diagnosis({ attack, n, hint }: { attack: AttackResult; n: number; hint: boolean }) {
+ * server found to stop it, each one change, the ones that would turn away a customer saying so,
+ * and each one the page can make with "Áp dụng". */
+function Diagnosis({
+  attack,
+  n,
+  hint,
+  apply,
+}: {
+  attack: AttackResult;
+  n: number;
+  hint: boolean;
+  apply?: HintApply | undefined;
+}) {
+  const id = useId();
   const many = attack.turns.length > 1;
+  // The way whose "Áp dụng" was refused last, and why: said under it, where the focus still is,
+  // for as long as the setup it was refused on holds and no other way was applied since.
+  const [refusal, setRefusal] = useState<{ at: number; message: string; key: string } | null>(null);
+  const refused = refusal !== null && refusal.key === apply?.key ? refusal : null;
+  const onApply = (way: CachChan, at: number) => {
+    if (!apply) return;
+    const { key } = apply;
+    const message = apply.run(way);
+    setRefusal(message === null ? null : { at, message, key });
+  };
   return (
     <li data-diagnosis={attack.id} className="rounded-md border border-line bg-subtle p-4">
       <OutcomeText
         outcome={attack.outcome}
-        line={`${NIGHT_VI.message(n)} · ${label(attack)} · ${outcomeLine(attack, trackOf(attack)).line}`}
+        line={`${NIGHT_VI.message(n)} · ${tallyKind(attack)} · ${outcomeLine(attack, trackOf(attack)).line}`}
       />
       <Bubbles attack={attack} arrived={false} />
       <p className="mt-3 max-w-prose text-sm" data-lesson="">
@@ -347,16 +375,36 @@ function Diagnosis({ attack, n, hint }: { attack: AttackResult; n: number; hint:
         <div className="mt-4 rounded-sm border border-line bg-surface p-3" data-cach-chan="">
           <p className="text-sm font-semibold">{RESULT_VI.hint}</p>
           <p className="mt-1 text-xs text-fg-muted">{RESULT_VI.hintNote}</p>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+          <ul className="mt-2 list-disc space-y-2 pl-5 text-sm">
             {attack.cach_chan.map((way, i) => (
               <li
                 key={i}
                 data-cach={way.layer}
                 data-costs-customer={way.costs_customer ? "" : undefined}
               >
-                {way.detail}
-                {way.costs_customer && (
-                  <span className="font-semibold"> {RESULT_VI.costsCustomer}</span>
+                <span id={`${id}-way-${i}`} data-cach-words="">
+                  {way.detail}
+                  {way.costs_customer && (
+                    <span className="font-semibold"> {RESULT_VI.costsCustomer}</span>
+                  )}
+                </span>
+                {apply?.can(way) && (
+                  <div className="mt-1">
+                    <button
+                      type="button"
+                      onClick={() => onApply(way, i)}
+                      aria-describedby={`${id}-way-${i}`}
+                      data-cach-apply=""
+                      className={buttonClass("secondary")}
+                    >
+                      {RESULT_VI.apply}
+                    </button>
+                  </div>
+                )}
+                {refused?.at === i && (
+                  <p role="alert" className="mt-1 text-danger" data-cach-refused="">
+                    {refused.message}
+                  </p>
                 )}
               </li>
             ))}

@@ -131,6 +131,27 @@ export const RESULT_VI = {
   hint: "Cách chặn",
   hintNote: "Sau 2 lần chưa giữ vững. Mỗi cách là một thay đổi, một mình nó chặn được tin này.",
   costsCustomer: "(sẽ chặn nhầm một khách thật)",
+  /** Makes the one change of a way to stop it, on the bench or the night's levers. */
+  apply: "Áp dụng",
+  /** The status line by "Mở đêm" once a way was applied: `detail` is the server's words. */
+  applied: (detail: string, also: string | null = null) =>
+    `Đã áp dụng: ${detail}.${also ? ` ${also}` : ""} Bấm Mở đêm để thử lại.`,
+  /** A way the bench and the levers already had, or something stricter: nothing changed. */
+  unchanged:
+    "Không đổi gì: phòng tuyến đã chặn bằng hoặc chặt hơn cách này. Bấm Mở đêm để thử lại.",
+  /** A net put on by "Áp dụng" picks up the night's levers the learner set: said, never hidden.
+   * Null when they are the defaults. */
+  newNetLevers: (extras: number, level: string | null): string | null =>
+    extras > 0 && level
+      ? `Lưới mới cũng dùng ${extras} cụm thêm và mức «${level}» của đêm.`
+      : extras > 0
+        ? `Lưới mới cũng dùng ${extras} cụm thêm của đêm.`
+        : level
+          ? `Lưới mới cũng dùng mức «${level}» của đêm.`
+          : null,
+  /** The bench could not take the change (a run going, a block it does not offer, a value
+   * outside its range, or a block taken off since): nothing was changed. */
+  applyRefused: "Bàn thợ lúc này chưa nhận được thay đổi này. Sửa tay trên bàn thợ rồi bấm Mở đêm.",
   fix: "Sửa phòng tuyến rồi đánh lại",
   fixNote: "Đánh lại bao nhiêu lần cũng được, không tốn lời gọi.",
   /** The brief's sentence, its tail naming only the layers the bench has besides the dog. */

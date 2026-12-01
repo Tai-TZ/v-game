@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { PlayResult } from "./api";
+import type { HintApply } from "./applyHint";
 import type { OtherLayer } from "./block";
 import { NightFailure, NightResult } from "./NightResult";
 import { NightRun } from "./NightRun";
@@ -50,6 +51,8 @@ export interface NightPlaybackProps {
   onPlayWithoutDog: () => void;
   /** Opens night `n` (the one a held night opened). */
   onNext: (n: number) => void;
+  /** "Áp dụng" on a way to stop it: absent on the projector, where nothing is changed. */
+  apply?: HintApply | undefined;
 }
 
 export function NightPlayback({
@@ -66,6 +69,7 @@ export function NightPlayback({
   onRetry,
   onPlayWithoutDog,
   onNext,
+  apply,
 }: NightPlaybackProps) {
   // Every message shown, or skipped to the end: the results may be drawn. A new play mounts a
   // new playback (the block drops this one while "Mở đêm" is out), so this starts false.
@@ -117,6 +121,7 @@ export function NightPlayback({
           layers={layers}
           oneOff={oneOff}
           onNext={onNext}
+          apply={apply}
         />
       )}
     </div>

@@ -21,7 +21,7 @@ import { NightBoundary } from "~/features/redblue/NightBoundary";
 import { hasNights } from "~/features/redblue/nights";
 
 import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type LevelPageData } from "./api";
-import { benchFromGraph, graphFromBench, type Bench, type Env } from "./bench";
+import { benchFromGraph, graphFromBench, sameJson, type Bench, type Env } from "./bench";
 import { BenchSection, slotTargets } from "./BenchView";
 import { caseTally } from "./caseCounts";
 import { Brief } from "./Brief";
@@ -775,6 +775,20 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
   }
 
   /**
+   * "Áp dụng" on a night's way to stop it (Đêm Đỏ–Xanh): the change made through `edit`, as a
+   * hand edit is, so it is saved and the night's result shows as the earlier setup's. Not while
+   * the bench is locked for a run, and not a change the bench cannot hold (`apply` gives null).
+   * A change the bench already has is taken as made, with nothing to save.
+   */
+  function applyToBench(apply: (env: Env, bench: Bench) => Bench | null): boolean {
+    if (locked) return false;
+    const next = apply(env, bench);
+    if (next === null) return false;
+    if (!sameJson(next, bench)) edit(next);
+    return true;
+  }
+
+  /**
    * Puts a remembered configuration back on the bench (N3). A body the bench can no longer draw
    * -- an older level version, a value outside today's domain -- leaves the bench alone and
    * says one line, the same discipline as a discarded saved config (W8).
@@ -1044,6 +1058,7 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
                 levelTitle={level.title}
                 graph={graph}
                 tray={level.phrase_tray}
+                onApplyBench={projector ? undefined : applyToBench}
               />
             </Suspense>
           </NightBoundary>

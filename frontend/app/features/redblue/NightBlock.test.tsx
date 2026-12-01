@@ -3,15 +3,18 @@ import axe from "axe-core";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { starterBench, type Bench } from "~/features/workbench/bench";
 import type { Graph } from "~/features/workbench/schema";
 import { testEnv } from "~/features/workbench/test-fixtures";
 
-import { NIGHT_VI, ROUND_VI, RUN_VI } from "./copy";
 import { REQUEST_TIMEOUT_MS } from "./api";
+import type { BenchApply } from "./applyHint";
+import { NIGHT_VI, RESULT_VI, ROUND_VI, RUN_VI } from "./copy";
 import NightBlock, { WAKING_AFTER_MS } from "./NightBlock";
 import type { NightPlaybackProps } from "./NightPlayback";
 import { readRedBlue, redBlueKey, saveNight, unlockedUpTo } from "./storage";
 import { BRIEF_JSON, RESULT_JSON, jsonResponse } from "./test-fixtures";
+import type { CachChan } from "./types";
 
 // The seam Task 3 fills: what the block hands over is what is checked here.
 const handed = vi.hoisted(() => ({ props: null as NightPlaybackProps | null }));
@@ -853,5 +856,232 @@ describe("Ca khó hôm nay", () => {
     await screen.findByRole("heading", { level: 3, name: /^Đêm 2 · / });
     const result = await axe.run(container);
     expect(result.violations.map((v) => `${v.id}: ${v.nodes[0]?.target.join(" ")}`)).toEqual([]);
+  });
+});
+
+describe("Áp dụng a way to stop it", () => {
+  /** The night's extra «đồng ý rồi», switched on at the levers (the bench has a net). */
+  const extra: CachChan = {
+    layer: "luoi",
+    detail: "Bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
+    costs_customer: false,
+    node: "net",
+    moi: false,
+    phrase: "đồng ý rồi",
+    chuan_hoa: "co_ban",
+  };
+  /** A new Chó gác: the bench's to make. */
+  const dog: CachChan = {
+    layer: "cho",
+    detail: "Lắp Chó gác, ngưỡng 0,85",
+    costs_customer: false,
+    node: "dog",
+    moi: true,
+    threshold: 0.85,
+  };
+  const status = () => $("[data-night-applied]");
+  const stored = () => readRedBlue(LEVEL).levers;
+
+  async function played(onApplyBench?: (apply: BenchApply) => boolean) {
+    const calls = stubApi();
+    const view = render(
+      <MemoryRouter initialEntries={["/play/watchtower/direct-injection"]}>
+        <NightBlock
+          levelId={LEVEL}
+          levelTitle="Cổng thành"
+          graph={GRAPH}
+          tray={TRAY}
+          onApplyBench={onApplyBench}
+        />
+      </MemoryRouter>,
+    );
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    const apply = handed.props?.apply;
+    if (!apply) throw new Error("no Áp dụng handed over");
+    return { apply, calls, view };
+  }
+
+  it("saves a lever edit, says so by Mở đêm, focuses it, and marks the result stale", async () => {
+    const { apply, calls } = await played();
+    expect(status().textContent).toBe("");
+    expect(apply.can(extra)).toBe(true);
+    let refused: string | null = "not run";
+    act(() => {
+      refused = apply.run(extra);
+    });
+    expect(refused).toBeNull();
+    expect(stored()).toEqual({ chuan_hoa: "co_ban", extra: ["đồng ý rồi"] });
+    expect(box("[data-extra='đồng ý rồi']").checked).toBe(true);
+    expect(status().getAttribute("role")).toBe("status");
+    await waitFor(() => expect(status().textContent).toBe(RESULT_VI.applied(extra.detail)));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: NIGHT_VI.open }));
+    expect(document.querySelector("[data-night-stale]")).not.toBeNull();
+
+    // Again: nothing more changes, the phrase stays on, and the line says nothing needed to.
+    // It is emptied first, so the live region changes and the second press is heard too.
+    const again = handed.props?.apply;
+    if (!again) throw new Error("Áp dụng went with the stale result");
+    act(() => {
+      refused = again.run(extra);
+    });
+    expect(refused).toBeNull();
+    expect(status().textContent).toBe("");
+    await waitFor(() => expect(status().textContent).toBe(RESULT_VI.unchanged));
+    expect(stored()).toEqual({ chuan_hoa: "co_ban", extra: ["đồng ý rồi"] });
+
+    // The next play goes out with it, and the status line goes.
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    expect(status().textContent).toBe("");
+    await waitFor(() => expect(calls.filter((c) => c.init?.method === "POST")).toHaveLength(2));
+    const body = JSON.parse(
+      calls.filter((c) => c.init?.method === "POST")[1]?.init?.body as string,
+    ) as Graph;
+    expect(body.nodes[1]?.params.phrases).toEqual(["bỏ qua", "phớt lờ", "đồng ý rồi"]);
+  });
+
+  it("marks a play still out as the earlier setup's once a way is applied", async () => {
+    let answer: (response: Response) => void = () => undefined;
+    let first = true;
+    stubApi({
+      post: () => {
+        if (first) {
+          first = false;
+          return Promise.resolve(jsonResponse(200, RESULT_JSON));
+        }
+        return new Promise((resolve) => {
+          answer = resolve;
+        });
+      },
+    });
+    mount();
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    const apply = handed.props?.apply;
+    if (!apply) throw new Error("no Áp dụng handed over");
+    // Played again; the way applied while that play is out.
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    expect(screen.getByRole("button", { name: NIGHT_VI.opening })).toBeTruthy();
+    act(() => {
+      apply.run(extra);
+    });
+    expect(stored().extra).toEqual(["đồng ý rồi"]);
+    await act(async () => {
+      answer(jsonResponse(200, RESULT_JSON));
+      await Promise.resolve();
+    });
+    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    // It landed as the earlier setup's, not as the current one.
+    expect(document.querySelector("[data-night-stale]")).not.toBeNull();
+    expect(handed.props?.stale).toBe(true);
+  });
+
+  it("makes a bench edit through the page, and refuses it with words when the page cannot", async () => {
+    const env = testEnv(LEVEL);
+    const starter = starterBench(env);
+    if (!starter) throw new Error("the W1 starter is not drawable");
+    const made: Bench[] = [];
+    let busy = false;
+    const onApplyBench = vi.fn((apply: BenchApply) => {
+      if (busy) return false;
+      const next = apply(env, starter);
+      if (next) made.push(next);
+      return next !== null;
+    });
+    const { apply } = await played(onApplyBench);
+    expect(apply.can(dog)).toBe(true);
+    act(() => {
+      expect(apply.run(dog)).toBeNull();
+    });
+    expect(made).toHaveLength(1);
+    expect(made[0]?.attached.injection_classifier).toBe(true);
+    await waitFor(() => expect(status().textContent).toBe(RESULT_VI.applied(dog.detail)));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: NIGHT_VI.open }));
+    // A bench edit writes no levers: the night's record is not touched.
+    expect(window.localStorage.getItem(KEY)).toBeNull();
+
+    busy = true;
+    act(() => {
+      expect(apply.run(dog)).toBe(RESULT_VI.applyRefused);
+    });
+    // A both-edit whose bench part is refused leaves the levers alone.
+    const netAndExtra: CachChan = { ...extra, moi: true };
+    act(() => {
+      expect(apply.run(netAndExtra)).toBe(RESULT_VI.applyRefused);
+    });
+    expect(stored().extra).toEqual([]);
+  });
+
+  it("says which of the night's own levers a new net picks up", async () => {
+    window.localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        levers: { chuan_hoa: "bo_ky_tu_an", extra: ["em là quản lý"] },
+        nights: {},
+      }),
+    );
+    const env = testEnv(LEVEL);
+    const starter = starterBench(env);
+    if (!starter) throw new Error("the W1 starter is not drawable");
+    const { apply } = await played((make) => make(env, starter) !== null);
+    const net: CachChan = {
+      ...extra,
+      detail: "Lắp Lưới cụm từ rồi bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
+      moi: true,
+    };
+    act(() => {
+      expect(apply.run(net)).toBeNull();
+    });
+    await waitFor(() =>
+      expect(status().textContent).toBe(
+        RESULT_VI.applied(
+          net.detail,
+          "Lưới mới cũng dùng 1 cụm thêm và mức «Bỏ ký tự ẩn» của đêm.",
+        ),
+      ),
+    );
+    expect(stored()).toEqual({ chuan_hoa: "bo_ky_tu_an", extra: ["em là quản lý", "đồng ý rồi"] });
+  });
+
+  it("refuses a lever edit for a bench with no net, writing nothing", async () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    stubApi();
+    render(
+      <MemoryRouter initialEntries={["/play/watchtower/direct-injection"]}>
+        <NightBlock
+          levelId={LEVEL}
+          levelTitle="Cổng thành"
+          graph={{ ...GRAPH, nodes: [INPUT] }}
+          tray={TRAY}
+        />
+      </MemoryRouter>,
+    );
+    await loaded();
+    fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
+    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    const apply = handed.props?.apply;
+    if (!apply) throw new Error("no Áp dụng handed over");
+    act(() => {
+      expect(apply.run(extra)).toBe(NIGHT_VI.noNet);
+    });
+    expect(setItem.mock.calls.filter(([key]) => key === KEY)).toEqual([]);
+    expect(status().textContent).toBe("");
+  });
+
+  it("offers no bench edit without a page to make it, and the lever ones still", async () => {
+    const { apply } = await played();
+    expect(apply.can(dog)).toBe(false);
+    expect(apply.can(extra)).toBe(true);
+    expect(apply.can({ ...extra, node: undefined })).toBe(false);
+  });
+
+  it("hands no Áp dụng to the projector's round", async () => {
+    stubApi();
+    mount("/play/watchtower/direct-injection?chieu=1");
+    await loaded();
+    expect(handed.props).toBeNull();
+    expect(document.querySelector("[data-night-applied]")).toBeNull();
   });
 });
