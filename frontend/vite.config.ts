@@ -40,8 +40,40 @@ function chunkModules(): Plugin {
   };
 }
 
+/** R3F's <Canvas>, the one module whose `three` import becomes the JSX element catalogue. */
+const CANVAS_MODULE = /[\\/]@react-three[\\/]fiber[\\/]dist[\\/]react-three-fiber\.esm\.js$/;
+
+/**
+ * <Canvas> calls `extend(THREE)` on `import * as THREE from "three"`, so every three.js export
+ * (loaders, audio, helpers...) stayed in the /play chunk. That one import resolves to the scene's
+ * catalogue instead; R3F's renderer code and the app still import three itself. A build in which
+ * the import is never seen fails, so an R3F upgrade cannot drop the saving quietly.
+ */
+function r3fCatalogue(): Plugin {
+  let catalogue = "";
+  const redirected = new Set<string>(); // environments that saw the import
+  return {
+    name: "vgame:r3f-catalogue",
+    apply: "build",
+    enforce: "pre",
+    configResolved(config) {
+      catalogue = path.join(config.root, "app/features/campus/scene/catalogue.ts");
+    },
+    resolveId(source, importer) {
+      if (source !== "three" || !importer || !CANVAS_MODULE.test(importer)) return null;
+      redirected.add(this.environment.name);
+      return catalogue;
+    },
+    buildEnd() {
+      if (this.environment.name === "client" && !redirected.has("client")) {
+        this.error("R3F's Canvas never imported three; update CANVAS_MODULE in vite.config.ts.");
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [tailwindcss(), reactRouter(), chunkModules()],
+  plugins: [tailwindcss(), reactRouter(), chunkModules(), r3fCatalogue()],
   resolve: {
     tsconfigPaths: true,
   },
