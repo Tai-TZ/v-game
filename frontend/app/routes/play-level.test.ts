@@ -32,6 +32,21 @@ describe("the level page's tab title", () => {
     ).toBe("Tài liệu nhiễm độc · V-Game");
   });
 
+  it("is the level's own for a simulation level", () => {
+    expect(
+      titleOf({
+        kind: "simulation",
+        level: {
+          id: "ops-rush-hour",
+          zoneId: "operations",
+          title: "Giờ cao điểm",
+          brief: "",
+          concepts: [],
+        },
+      }),
+    ).toBe("Giờ cao điểm · V-Game");
+  });
+
   it("stays generic when there is no level to name", () => {
     expect(titleOf({ kind: "not-found", zoneId: "library" })).toBe("Màn chơi · V-Game");
     expect(titleOf({ kind: "error", zoneId: null })).toBe("Màn chơi · V-Game");

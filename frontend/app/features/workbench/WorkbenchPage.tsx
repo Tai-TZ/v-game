@@ -20,7 +20,7 @@ import { levelStars, readProgress, recordStars, type Stars } from "~/features/pr
 import { NightBoundary } from "~/features/redblue/NightBoundary";
 import { hasNights } from "~/features/redblue/nights";
 
-import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type LevelPageData } from "./api";
+import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type BenchPageData } from "./api";
 import { benchFromGraph, graphFromBench, sameJson, type Bench, type Env } from "./bench";
 import { BenchSection, slotTargets } from "./BenchView";
 import { caseTally } from "./caseCounts";
@@ -77,7 +77,7 @@ const levelsUrl = (zoneId: string | null) => (zoneId ? `/play/${zoneId}` : "/pla
 const NightBlock = lazy(() => import("~/features/redblue/NightBlock"));
 
 /** `/play/:zoneId/:levelId`: the workbench, or the not-found / error state (§8.7). */
-export function LevelPage({ data, onRetry }: { data: LevelPageData; onRetry: () => void }) {
+export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () => void }) {
   const back = levelsUrl(data.zoneId);
   switch (data.kind) {
     case "ready":

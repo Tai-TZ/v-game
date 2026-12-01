@@ -12,9 +12,12 @@ SLUG_PATTERN = r"^[a-z][a-z0-9-]{1,31}$"
 
 Slug = Annotated[str, StringConstraints(pattern=SLUG_PATTERN)]
 Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-ZoneLocation = Literal["library", "watchtower", "market"]
+# "operations" has no building on the campus: its zone is reached from the list and its NPC.
+ZoneLocation = Literal["library", "watchtower", "market", "operations"]
 ZoneStatus = Literal["open", "coming_soon"]
-LevelKind = Literal["standard", "incident"]
+# "simulation": a 0-call level that runs in the browser. It has no engine level file; the API
+# serves its zones.json entry only (api/routes/levels.py).
+LevelKind = Literal["standard", "incident", "simulation"]
 
 
 class ContentModel(BaseModel):

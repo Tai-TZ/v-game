@@ -3,7 +3,12 @@ import * as v from "valibot";
 /** Mirrors backend/src/vgame/content/models.py. */
 const Slug = v.pipe(v.string(), v.regex(/^[a-z][a-z0-9-]{1,31}$/));
 
-export const ZoneLocationSchema = v.picklist(["library", "watchtower", "market"]);
+export const ZoneLocationSchema = v.picklist(["library", "watchtower", "market", "operations"]);
+/**
+ * A location this build does not know (a newer API, review focus 3) parses as null rather than
+ * failing the whole list: the zone stays in "Các khu" and on its own page, with no campus spot.
+ */
+const ZoneLocationOrNull = v.fallback(v.nullable(ZoneLocationSchema), null);
 export const ZoneStatusSchema = v.picklist(["open", "coming_soon"]);
 
 export const LevelSchema = v.object({
@@ -12,7 +17,8 @@ export const LevelSchema = v.object({
   title: v.string(),
   brief: v.string(),
   concepts: v.array(v.string()),
-  kind: v.picklist(["standard", "incident"]),
+  /** "simulation": a 0-call level that runs in the browser (rush-hour.md). */
+  kind: v.picklist(["standard", "incident", "simulation"]),
   /** A level of an open zone can still be coming (Watchtower: W1 opens first). */
   status: v.optional(ZoneStatusSchema, "open"),
 });
@@ -22,7 +28,7 @@ const zoneFields = {
   name: v.string(),
   summary: v.string(),
   concepts: v.array(v.string()),
-  location: ZoneLocationSchema,
+  location: ZoneLocationOrNull,
   status: ZoneStatusSchema,
 };
 

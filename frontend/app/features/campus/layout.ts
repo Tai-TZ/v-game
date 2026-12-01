@@ -16,8 +16,11 @@ export interface Box {
   halfZ: number;
 }
 
+/** The zones with a building on the campus. The operations zone has none (spec §4 decision 4). */
+export type SiteId = Exclude<ZoneLocation, "operations">;
+
 export interface Site {
-  id: ZoneLocation;
+  id: SiteId;
   centre: Vec2;
   footprint: Box;
   /** Where the player stands to interact with the building. */
@@ -418,7 +421,7 @@ export function routeTo(from: Vec2, to: Vec2, toward: Vec2 = HOME_TOWARD): Vec2[
   return route;
 }
 
-export function siteFor(location: ZoneLocation): Site {
+export function siteFor(location: SiteId): Site {
   const site = SITES.find((candidate) => candidate.id === location);
   if (!site) throw new Error(`No campus site for location "${location}".`);
   return site;

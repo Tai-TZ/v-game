@@ -103,6 +103,24 @@
           "kind": "incident"
         }
       ]
+    },
+    {
+      "id": "operations",
+      "name": "Trạm vận hành",
+      "summary": "Giữ trợ lý chạy ổn lúc đông người: giới hạn lượt gọi, thử lại có giãn cách, chuyển sang model dự phòng và đo độ trễ ở phần đuôi.",
+      "concepts": ["Rate limit", "Thử lại có giãn cách", "Model dự phòng", "P95/P99 và SLO"],
+      "location": "operations",
+      "status": "open",
+      "levels": [
+        {
+          "id": "ops-rush-hour",
+          "order": 1,
+          "title": "Giờ cao điểm",
+          "brief": "19:00, đêm mở đăng ký học phần: 30 sinh viên cùng hỏi trợ lý, một người chạy script hỏi liên tục, và bảng đèn đỏ rực. Chỉnh rate limit, cách thử lại và model dự phòng để câu hỏi được trả lời trong 20 giây.",
+          "concepts": ["Rate limit", "Thử lại có giãn cách", "Model dự phòng", "P95/P99 và SLO"],
+          "kind": "simulation"
+        }
+      ]
     }
   ]
 }

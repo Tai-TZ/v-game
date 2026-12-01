@@ -10,8 +10,8 @@ import {
   BlocksResponseSchema,
   FactSchema,
   IssueSchema,
+  LevelResponseSchema,
   PostRunResponseSchema,
-  PublicLevelSchema,
   type BlockSpec,
   type BlockType,
   type Fact,
@@ -20,12 +20,25 @@ import {
 
 const SLUG = /^[a-z][a-z0-9-]{1,31}$/;
 
+/** A 0-call level that runs in the browser (rush-hour.md): no workbench behind it. */
+export interface SimulationLevel {
+  id: string;
+  zoneId: string;
+  title: string;
+  brief: string;
+  concepts: string[];
+}
+
 export type LevelPageData =
   | { kind: "ready"; zoneId: string; env: Env; starter: Bench }
+  | { kind: "simulation"; level: SimulationLevel }
   /** Listed in zones.json as coming: it has a title and a line, and no level behind it yet. */
   | { kind: "coming-soon"; zoneId: string; level: { id: string; title: string; brief: string } }
   | { kind: "not-found"; zoneId: string | null }
   | { kind: "error"; zoneId: string | null };
+
+/** What the workbench's LevelPage shows: never a simulation level, which has no bench. */
+export type BenchPageData = Exclude<LevelPageData, { kind: "simulation" }>;
 
 /** Everything `/play/:zoneId/:levelId` can show, as data (§8.7). Never rejects. */
 export async function loadLevelPage(
@@ -49,7 +62,7 @@ export async function loadLevelPage(
         (found) => found.levels,
         () => null,
       ),
-      settle(getJson(`/api/levels/${levelId}`, PublicLevelSchema)),
+      settle(getJson(`/api/levels/${levelId}`, LevelResponseSchema)),
       settle(getJson("/api/blocks", BlocksResponseSchema)),
     ]);
     if (!levelResult.ok) {
@@ -67,10 +80,15 @@ export async function loadLevelPage(
       }
       throw levelResult.error;
     }
-    if (!blocksResult.ok) throw blocksResult.error;
     const level = levelResult.value;
-    const list = blocksResult.value.blocks;
     if (level.zone !== zone) return { kind: "not-found", zoneId: zone };
+    // Before the blocks: a simulation needs none, and opens even when they failed to load.
+    if (level.kind === "simulation") {
+      const { id, title, brief, concepts } = level;
+      return { kind: "simulation", level: { id, zoneId: zone, title, brief, concepts } };
+    }
+    if (!blocksResult.ok) throw blocksResult.error;
+    const list = blocksResult.value.blocks;
     const byType = new Map(list.map((block) => [block.type, block]));
     // Only the level's own blocks: the server hides the ones not yet released (registry
     // UNRELEASED), and every lookup into env.blocks is for a type the level allows.

@@ -2,12 +2,19 @@ import { useState, type ReactNode } from "react";
 
 import type { ZoneLocation, ZoneStatus } from "./schema";
 
-/** Colour bar per zone; matches each building's roof colour in the installed themes (art §8.4). */
+/**
+ * Colour bar per zone; matches each building's roof colour in the installed themes (art §8.4).
+ * The operations zone has no building. A location this build does not know (null) gets a line.
+ */
 export const ZONE_BAR: Readonly<Record<ZoneLocation, string>> = {
   library: "bg-brand",
   watchtower: "bg-ink",
   market: "bg-accent",
+  operations: "bg-ink-soft",
 };
+
+export const zoneBar = (location: ZoneLocation | null) =>
+  location ? ZONE_BAR[location] : "bg-line-strong";
 
 export function ZoneStatusText({
   status,

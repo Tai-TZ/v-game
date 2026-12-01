@@ -1,5 +1,6 @@
 import { useRevalidator } from "react-router";
 
+import { OpsLevelPlaceholder } from "~/features/ops/OpsLevelPlaceholder";
 import { useRecordVisit } from "~/features/progress/useRecordVisit";
 import { loadLevelPage } from "~/features/workbench/api";
 import { LevelPage, LevelPageSkeleton } from "~/features/workbench/WorkbenchPage";
@@ -14,7 +15,7 @@ export function clientLoader({ params }: Route.ClientLoaderArgs) {
 const levelTitle = (data: Route.ComponentProps["loaderData"]) =>
   data.kind === "ready"
     ? data.env.level.title
-    : data.kind === "coming-soon"
+    : data.kind === "coming-soon" || data.kind === "simulation"
       ? data.level.title
       : "Màn chơi";
 
@@ -31,5 +32,7 @@ export default function PlayLevel({ loaderData }: Route.ComponentProps) {
   // The place to come back to (Tiếp tục), once the level is playable.
   const ready = loaderData.kind === "ready" ? loaderData : null;
   useRecordVisit(ready?.zoneId ?? null, ready?.env.level.id ?? null);
+  // A simulation runs in the browser and has no bench: never the workbench.
+  if (loaderData.kind === "simulation") return <OpsLevelPlaceholder level={loaderData.level} />;
   return <LevelPage data={loaderData} onRetry={() => void revalidator.revalidate()} />;
 }

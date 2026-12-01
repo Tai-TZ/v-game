@@ -135,6 +135,25 @@ export const PublicLevelSchema = v.looseObject({
 });
 export type PublicLevel = v.InferOutput<typeof PublicLevelSchema>;
 
+/**
+ * A simulation level (rush-hour.md): 0 calls, it runs in the browser, so the API answers its
+ * zones.json entry alone, with no graph, cases or budget.
+ */
+export const SimulationLevelResponseSchema = v.looseObject({
+  id: v.string(),
+  zone: v.string(),
+  kind: v.literal("simulation"),
+  title: v.string(),
+  brief: v.string(),
+  concepts: v.array(v.string()),
+});
+
+/** `GET /api/levels/{id}`: an engine level's PublicLevel, or a simulation level's metadata. */
+export const LevelResponseSchema = v.variant("kind", [
+  SimulationLevelResponseSchema,
+  PublicLevelSchema,
+]);
+
 // --- POST /api/runs -------------------------------------------------------------------------
 
 export const IssueSchema = v.looseObject({

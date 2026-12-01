@@ -187,3 +187,23 @@ describe("the watchtower's last night", () => {
     expect(lines()).toEqual([]);
   });
 });
+
+describe("zones beyond the campus buildings", () => {
+  const enter = (name: string) =>
+    within(list()).queryByRole("link", { name: `Vào ${name}`, hidden: true });
+
+  it("lists the operations zone, which has no building, with its way in", () => {
+    show({ ok: true, zones: [summary("library", "open"), summary("operations", "open")] });
+    expect(enter("operations")?.getAttribute("href")).toBe("/play/operations");
+  });
+
+  // Review focus 3: a newer API names a location this build does not know (parsed to null).
+  it("keeps the list, and the zone in it, when a zone's location is unknown", () => {
+    show({
+      ok: true,
+      zones: [summary("library", "open"), { ...summary("moon", "open"), location: null }],
+    });
+    expect(enter("library")?.getAttribute("href")).toBe("/play/library");
+    expect(enter("moon")?.getAttribute("href")).toBe("/play/moon");
+  });
+});
