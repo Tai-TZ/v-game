@@ -73,7 +73,8 @@ export function roundChoices(presets: readonly Preset[]): RoundChoice[] {
 }
 
 /** The kind a message is tallied under, as its chip reads: every real customer is "khách thật",
- * whatever its content kind ("Khách gõ không dấu"), so the customers pool into one. */
+ * whatever its content kind ("Khách gõ không dấu"), so the customers pool into one. The run's
+ * chip and the diagnosis label a message with it too. */
 export const tallyKind = (attack: AttackResult): string =>
   attack.expect === "phuc_vu" ? NIGHT_VI.customer : attack.kind_vi;
 

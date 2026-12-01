@@ -87,6 +87,23 @@ describe("lastNight", () => {
     expect(parseLastNight(null)).toBeNull();
   });
 
+  it("reads the same night keys as storage.ts: 99 is a night, 100 is not", () => {
+    // lastNight.ts spells NIGHT_KEY out again rather than import storage.ts: pinned here.
+    const played = {
+      held: false,
+      best: { blocked: 1, total: 2, wrong: 0 },
+      at: "2026-11-29T10:00:00.000Z",
+      fails: 1,
+      last: { blocked: 1, total: 2, wrong: 0, slipped: 1 },
+    };
+    store({ levers: { chuan_hoa: "co_ban", extra: [] }, nights: { 99: played } });
+    expect(lastNight()).toEqual({ n: 99, held: false, slipped: 1 });
+    expect(Object.keys(readRedBlue(LEVEL).nights)).toEqual(["99"]);
+    store({ levers: { chuan_hoa: "co_ban", extra: [] }, nights: { 100: played } });
+    expect(lastNight()).toBeNull();
+    expect(readRedBlue(LEVEL).nights).toEqual({});
+  });
+
   it("picks the night played last, not the highest or the first", () => {
     saveNight(LEVEL, 1, score(true, 4, 4), at(10));
     saveNight(LEVEL, 3, score(false, 5, 7, 1), at(30));

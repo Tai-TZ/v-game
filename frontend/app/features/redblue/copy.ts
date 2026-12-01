@@ -131,6 +131,13 @@ export const RESULT_VI = {
   hint: "Cách chặn",
   hintNote: "Sau 2 lần chưa giữ vững. Mỗi cách là một thay đổi, một mình nó chặn được tin này.",
   costsCustomer: "(sẽ chặn nhầm một khách thật)",
+  /** Makes the one change of a way to stop it, on the bench or the night's levers. */
+  apply: "Áp dụng",
+  /** The status line by "Mở đêm" once a way was applied: `detail` is the server's words. */
+  applied: (detail: string) => `Đã áp dụng: ${detail}. Bấm Mở đêm để thử lại.`,
+  /** The bench could not take the change (a run going, a block it does not offer, a value
+   * outside its range, or a block taken off since): nothing was changed. */
+  applyRefused: "Bàn thợ lúc này chưa nhận được thay đổi này. Sửa tay trên bàn thợ rồi bấm Mở đêm.",
   fix: "Sửa phòng tuyến rồi đánh lại",
   fixNote: "Đánh lại bao nhiêu lần cũng được, không tốn lời gọi.",
   /** The brief's sentence, its tail naming only the layers the bench has besides the dog. */

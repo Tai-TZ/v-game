@@ -122,8 +122,10 @@ export type Outcome = v.InferOutput<typeof OutcomeSchema>;
 
 /**
  * One way to stop an attack that got through ("cách chặn", `CachChan`): one change to the posted
- * graph, one the night opens, that stops this attack when made alone. Only what the hint shows is
- * read; the change itself (`node`, `phrase`, `threshold`...) is not, as nothing here applies it.
+ * graph, one the night opens, that stops this attack when made alone. The change itself is spelled
+ * out next to its words, so "Áp dụng" makes it without reading `detail` (`applyHint.ts`). Every
+ * field of the change is optional: a server older than them sends the words only, and the hint
+ * is then shown with no button.
  */
 export const CachChanSchema = v.object({
   layer: LayerSchema,
@@ -131,6 +133,18 @@ export const CachChanSchema = v.object({
   detail: v.string(),
   /** The night replayed with the change NEWLY turns away a real customer the play served. */
   costs_customer: v.boolean(),
+  /** The block the change sets, or the id of the one it adds (`moi`). */
+  node: v.nullish(v.string()),
+  /** The change adds the block. */
+  moi: v.nullish(v.boolean()),
+  /** luoi: the phrase the net gets (a W1 tray phrase, or one of the night's extras). */
+  phrase: v.nullish(v.string()),
+  /** luoi: the net's normalisation after the change. */
+  chuan_hoa: v.nullish(ChuanHoaSchema),
+  /** cho: the Chó gác's threshold after the change. */
+  threshold: v.nullish(v.number()),
+  /** chuong: the bell's amount after the change (it asks above it: `hoi_neu_vuot`). */
+  amount_threshold: v.nullish(v.pipe(v.number(), v.integer())),
 });
 export type CachChan = v.InferOutput<typeof CachChanSchema>;
 

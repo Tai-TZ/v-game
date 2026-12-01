@@ -10,7 +10,7 @@ import { NIGHT_VI, RESULT_VI } from "./copy";
 import { NightPlayback, type NightPlaybackProps } from "./NightPlayback";
 import { readRedBlue, redBlueKey, saveNight } from "./storage";
 import { ISSUE_JSON, RESULT_JSON } from "./test-fixtures";
-import { NightResultSchema, type LayerFact, type NightResult } from "./types";
+import { NightResultSchema, type CachChan, type LayerFact, type NightResult } from "./types";
 
 const LEVEL = "direct-injection";
 const night = v.parse(NightResultSchema, RESULT_JSON);
@@ -465,7 +465,7 @@ describe("Cách chặn, after two plays that did not hold", () => {
       layer: "luoi",
       detail: "Bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
       costs_customer: false,
-      // The change itself: the page does not read it, and the schema drops it.
+      // The change itself, for "Áp dụng".
       node: "net",
       moi: false,
       phrase: "đồng ý rồi",
@@ -501,14 +501,21 @@ describe("Cách chặn, after two plays that did not hold", () => {
     return one;
   };
 
-  it("reads only what it shows of each way, and an older server's attack as having none", () => {
+  it("reads each way with its change, and an older server's attack as having none", () => {
     const through = slipped.results.find((attack) => attack.outcome === "lot");
-    expect(through?.cach_chan).toEqual([
-      { layer: "luoi", detail: ways[0]?.detail, costs_customer: false },
-      { layer: "chuong", detail: ways[1]?.detail, costs_customer: true },
-    ]);
+    expect(through?.cach_chan).toEqual(ways);
     // RESULT_JSON has no cach_chan at all.
     expect(night.results.map((attack) => attack.cach_chan)).toEqual([[], [], []]);
+    // A way from a server older than the change: its words only, and it still parses.
+    const words = { layer: "luoi", detail: "Thêm cụm «bỏ qua»", costs_customer: false };
+    const older = v.parse(NightResultSchema, {
+      ...RESULT_JSON,
+      results: RESULT_JSON.results.map((attack) => ({
+        ...attack,
+        cach_chan: attack.outcome === "lot" ? [words] : [],
+      })),
+    });
+    expect(older.results.find((attack) => attack.outcome === "lot")?.cach_chan).toEqual([words]);
   });
 
   it("is hidden on the first play's results and shown on the second's, which counts itself", () => {
@@ -569,6 +576,71 @@ describe("Cách chặn, after two plays that did not hold", () => {
     saveNight(LEVEL, 1, slipped);
     playOnce();
     expect(hint()).not.toBeNull();
+    const results = await axe.run(document.body);
+    expect(results.violations.map((x) => x.id)).toEqual([]);
+  });
+
+  /** "Áp dụng" for the luoi way only, as the block offers it; `run` answers `answer`. */
+  const offer = (answer: string | null = null) => ({
+    can: vi.fn((way: CachChan) => way.layer === "luoi"),
+    run: vi.fn((way: CachChan) => (way.layer === "luoi" ? answer : "not offered")),
+  });
+
+  it("offers Áp dụng on each way the block can make, and makes that one", () => {
+    saveNight(LEVEL, 1, slipped);
+    const apply = offer();
+    playOnce({ apply });
+    const buttons = all("[data-cach-apply]");
+    expect(buttons).toHaveLength(1);
+    const button = screen.getByRole("button", {
+      name: RESULT_VI.apply,
+      description: "Bật cụm «đồng ý rồi» ở Cụm thêm cho Lưới",
+    });
+    expect(button.closest("[data-cach]")?.getAttribute("data-cach")).toBe("luoi");
+    // The bell's way has no edit here: words only, no button.
+    expect($("[data-cach='chuong']").querySelector("button")).toBeNull();
+    fireEvent.click(button);
+    expect(apply.run).toHaveBeenCalledOnce();
+    expect(apply.run.mock.calls[0]?.[0]).toMatchObject({ layer: "luoi", phrase: "đồng ý rồi" });
+    expect(document.querySelector("[data-cach-refused]")).toBeNull();
+  });
+
+  it("says why under the way when the change was refused, and nothing else", () => {
+    saveNight(LEVEL, 1, slipped);
+    const apply = offer(RESULT_VI.applyRefused);
+    playOnce({ apply });
+    const button = $("[data-cach-apply]");
+    button.focus();
+    fireEvent.click(button);
+    const refused = $("[data-cach='luoi'] [data-cach-refused]");
+    expect(refused.getAttribute("role")).toBe("alert");
+    expect(refused.textContent).toBe(RESULT_VI.applyRefused);
+    // The focus stays on the button the learner pressed.
+    expect(document.activeElement).toBe(button);
+  });
+
+  it("draws no Áp dụng without a way to make it", () => {
+    saveNight(LEVEL, 1, slipped);
+    playOnce();
+    expect(hint()).not.toBeNull();
+    expect(document.querySelector("[data-cach-apply]")).toBeNull();
+  });
+
+  it("never offers Áp dụng on the projector, even when handed one", () => {
+    for (let i = 0; i < 5; i += 1) saveNight(LEVEL, 1, slipped);
+    const apply = offer();
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    playOnce({ projector: true, apply });
+    expect(document.querySelector("[data-cach-apply]")).toBeNull();
+    expect(screen.queryByRole("button", { name: RESULT_VI.apply })).toBeNull();
+    expect(apply.run).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+  });
+
+  it("has no axe violations with Áp dụng and a refusal shown", async () => {
+    saveNight(LEVEL, 1, slipped);
+    playOnce({ apply: offer(RESULT_VI.applyRefused) });
+    fireEvent.click($("[data-cach-apply]"));
     const results = await axe.run(document.body);
     expect(results.violations.map((x) => x.id)).toEqual([]);
   });

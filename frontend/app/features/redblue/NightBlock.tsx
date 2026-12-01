@@ -4,9 +4,11 @@ import { buttonClass } from "~/components/ui/button";
 import { CHIP } from "~/components/ui/chip";
 import { LockIcon } from "~/components/ui/icons";
 import { useProjector } from "~/features/projector/projector";
+import type { Bench, Env } from "~/features/workbench/bench";
 import type { Graph } from "~/features/workbench/schema";
 
 import { WAKING_AFTER_MS, fetchNight, playNight, type BriefResult, type PlayResult } from "./api";
+import { applyEdit, hintEdit, keptAfter, type HintApply } from "./applyHint";
 import {
   benchNetSize,
   effectiveLevers,
@@ -16,13 +18,13 @@ import {
   setupKey,
   type OtherLayer,
 } from "./block";
-import { NIGHT_VI } from "./copy";
+import { NIGHT_VI, RESULT_VI } from "./copy";
 import { dailyNight } from "./daily";
 import { withNightLevers, withoutDog } from "./levers";
 import { NightPlayback } from "./NightPlayback";
 import { ProjectorRound } from "./ProjectorRound";
 import { readRedBlue, saveLevers, unlockedUpTo, type RedBlueState } from "./storage";
-import type { AttackBrief, ChuanHoa, NightBrief, NightLevers } from "./types";
+import type { AttackBrief, CachChan, ChuanHoa, NightBrief, NightLevers } from "./types";
 
 // The waking note's delay lives with the requests, so the class round shares it.
 export { WAKING_AFTER_MS };
@@ -85,12 +87,17 @@ function useBrief(level: string, night: number, attempt: number) {
  * mounted). Its chip plays that night even before it opens, as a one-off: the play is recorded
  * like any other, but the nights still open one after another, so holding it opens nothing and no
  * locked night is ever shown as picked. The projector has no chip: every night is open there.
+ *
+ * "Áp dụng" on a way to stop it (`applyHint.ts`) changes the bench through the page
+ * (`onApplyBench`, the page's own edit) and the levers here, then says what changed by "Mở đêm"
+ * and moves the focus there. Like any edit, it marks the result on screen as the earlier setup's.
  */
 export default function NightBlock({
   levelId,
   levelTitle,
   graph,
   tray,
+  onApplyBench,
 }: {
   levelId: string;
   /** The level's name, for the share card. */
@@ -99,6 +106,9 @@ export default function NightBlock({
   graph: Graph;
   /** The level's phrase tray: those are picked on the bench, not here. */
   tray: readonly string[];
+  /** Makes a bench edit through the page, as a hand edit is made: false when the bench did not
+   * take it (`apply` gave null, or the bench is busy). Without it, no bench edit is offered. */
+  onApplyBench?: ((apply: (env: Env, bench: Bench) => Bench | null) => boolean) | undefined;
 }) {
   const id = useId();
   const projector = useProjector().on;
@@ -158,6 +168,8 @@ export default function NightBlock({
   const focusNight = useRef<number | null>(null);
   const openButton = useRef<HTMLButtonElement>(null);
   const landing = useRef<HTMLDivElement>(null);
+  // The way to stop it applied last, said by "Mở đêm" until the next play or night.
+  const [applied, setApplied] = useState<string | null>(null);
 
   const open = nightCount === null ? 1 : projector ? nightCount : unlockedUpTo(record, nightCount);
   const today = nightCount === null || projector ? null : dailyNight(nightCount, now);
@@ -186,6 +198,7 @@ export default function NightBlock({
   const pick = (n: number) => {
     playing.current?.abort();
     setPlay({ state: "idle" });
+    setApplied(null);
     // Fresh: a play left mid-way was recorded all the same, and may have opened a night.
     if (!projector) setRecord(readRedBlue(levelId));
     setNight(n);
@@ -205,6 +218,7 @@ export default function NightBlock({
   const start = (shown: NightBrief, dog = true) => {
     // Out already: "Mở đêm" stays focusable while it waits (aria-disabled), so it guards here.
     if (play.state === "playing") return;
+    setApplied(null);
     const levered = withNightLevers(graph, levers);
     if (!levered.ok) {
       setPlay({ state: "refused", setup, message: levered.message });
@@ -280,6 +294,30 @@ export default function NightBlock({
     focusNight.current = n;
     pick(n);
   };
+
+  // Never on the projector: the room's screen changes nothing of a learner's (R1).
+  const edits = (hint: CachChan) => hintEdit(hint, tray, levers);
+  const hintApply: HintApply | undefined = projector
+    ? undefined
+    : {
+        can: (hint) => {
+          const edit = edits(hint);
+          return edit !== null && (edit.kind === "levers" || onApplyBench !== undefined);
+        },
+        run: (hint) => {
+          const edit = edits(hint);
+          if (edit === null) return RESULT_VI.applyRefused;
+          const refused = applyEdit(edit, graph, levers, {
+            bench: (apply) => onApplyBench?.(apply) ?? false,
+            levers: (next) => keep(keptAfter(kept, levers, next)),
+          });
+          if (refused !== null) return refused;
+          setApplied(hint.detail);
+          // The way on is to play it again; the bench is not where the learner was.
+          openButton.current?.focus();
+          return null;
+        },
+      };
 
   return (
     <section
@@ -489,6 +527,13 @@ export default function NightBlock({
                         <p className="mt-1 text-fg-muted">{NIGHT_VI.wakingNote}</p>
                       </div>
                     )}
+                    <p
+                      role="status"
+                      className="text-sm font-semibold not-empty:mt-2"
+                      data-night-applied=""
+                    >
+                      {applied !== null && RESULT_VI.applied(applied)}
+                    </p>
                     {current?.state === "refused" && !stale && (
                       <p role="alert" className="mt-2 text-sm text-danger" data-night-refused="">
                         {current.message}
@@ -537,6 +582,7 @@ export default function NightBlock({
             onRetry={() => brief && start(brief, current.dog)}
             onPlayWithoutDog={() => brief && start(brief, false)}
             onNext={onNext}
+            apply={hintApply}
           />
         )}
       </div>

@@ -10,7 +10,8 @@ import { NightLeversSchema, type NightLevers, type NightScore, type Outcome } fr
  * history, which a night never touches.
  *
  * Every access is guarded: blocked or unreadable storage reads as an empty record, and saving is
- * best effort (it says whether it wrote). Every read is fresh, so a night held in another tab is
+ * best effort (it says whether it wrote). So with storage blocked `fails` never counts up, and
+ * "Cách chặn" (which waits for two plays in a row that did not hold) never shows. Every read is fresh, so a night held in another tab is
  * seen by a page opened before it. Projector mode never writes (R1): the teacher's screen is the
  * room's.
  */
