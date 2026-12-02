@@ -145,6 +145,22 @@ describe("the level route for a simulation level", () => {
     expect(readVisit()).toMatchObject({ zone: "library", level: "library-intake" });
   });
 
+  it("records no visit to Cổng nạp liệu on the projector", async () => {
+    const intake: LevelPageData = {
+      kind: "simulation",
+      level: {
+        id: "library-intake",
+        zoneId: "library",
+        title: "Cổng nạp liệu",
+        brief: "30 thông báo.",
+        concepts: [],
+      },
+    };
+    const { container } = show(intake, "/?chieu=1");
+    await waitFor(() => expect(container.querySelector("[data-intake-page]")).not.toBeNull());
+    expect(readVisit()).toBeNull();
+  });
+
   it("leaves every other answer to the workbench's level page", () => {
     const { container } = show({ kind: "not-found", zoneId: "library" });
     expect(container.querySelector("[data-ops-placeholder]")).toBeNull();

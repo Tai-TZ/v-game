@@ -23,20 +23,27 @@ export const VISIBLE_CASES: readonly Visible[] = CASES.filter(
  * with rank, id, title and cosine, under the stamp "Tính sẵn từ chỉ mục". Never which record is
  * the answer (X11): `answer_id` is not read here.
  *
- * The light is a snapshot of one store: a new run or an edit hands the page another store, and
- * the results go until the learner lights it again.
+ * The light is a snapshot of one run: every press of "Chạy dây chuyền" and every edit gives the
+ * page a new `serial`, and the results go until the learner lights it again, even when a later
+ * press shows the very store that was lit before (run 1, 2, then 1 again).
  */
 export function Probe({
   store,
   run,
+  serial,
+  onLight,
 }: {
   /** The store after the run on show, or null before a run. */
   store: readonly StoredRecord[] | null;
   run: number;
+  /** Which run press (or edit) the store on show comes from. */
+  serial: number;
+  /** A press of the light: a look for the hint ladder. */
+  onLight?: () => void;
 }): ReactElement {
   const id = useId();
-  const [lit, setLit] = useState<readonly StoredRecord[] | null>(null);
-  const shown = store !== null && lit === store;
+  const [lit, setLit] = useState<number | null>(null);
+  const shown = store !== null && lit === serial;
   return (
     <div data-intake-probe="">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -45,7 +52,10 @@ export function Probe({
           data-intake-probe-button=""
           disabled={store === null}
           aria-describedby={store === null ? `${id}-need` : undefined}
-          onClick={() => setLit(store)}
+          onClick={() => {
+            setLit(serial);
+            onLight?.();
+          }}
           className={buttonClass("secondary", "motion-reduce:transition-none")}
         >
           {PROBE_VI.button}

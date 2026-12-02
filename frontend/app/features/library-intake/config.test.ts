@@ -13,7 +13,7 @@ import {
   type Pipeline,
 } from "./config";
 import { CASES, RECORDS } from "./content";
-import { HINTS_VI, PII_MODE_VI, STATION_VI, UPSERT_VI, chipVi, dmy } from "./copy";
+import { HINTS_VI, PII_MODE_VI, STATION_VI, UPSERT_VI, chipVi, dmy, spellPipeline } from "./copy";
 import { brokenSample, isExpired } from "./stations";
 
 const kinds = (p: Pipeline) => p.order.map((s) => s.kind);
@@ -66,19 +66,30 @@ describe("the catalogue", () => {
 describe("the copy", () => {
   it("spells out hint 3's worked example: every station it turns on, in order, and the switch", () => {
     const text = HINTS_VI.third;
-    let from = 0;
-    for (const s of WORKED_EXAMPLE.order) {
-      expect(s.on).toBe(true);
-      const at = text.indexOf(STATION_VI[s.kind].name, from);
-      expect(at, s.kind).toBeGreaterThanOrEqual(from);
-      from = at;
-    }
-    const min = WORKED_EXAMPLE.order.find((s) => s.kind === "min_words")?.min ?? -1;
-    expect(min).toBeLessThan(20);
-    expect(text).toContain(`Cân ${min}`);
-    expect(text).toContain(PII_MODE_VI.che);
-    expect(text).toContain("noi_dung và ngay_ban_hanh");
+    expect(text).toBe(
+      "Xếp băng chuyền theo thứ tự: Máy là chữ, Kính soi chữ, Ô kiểm trường với noi_dung và ngay_ban_hanh, Tem hạn, Máy soi trùng, Kính PII ở chế độ Che, rồi Cân 10. Gạt Công tắc ghi sang Ghi đè theo mã.",
+    );
+    // Read back: the stations in the text's order are WORKED_EXAMPLE's, each with its setting.
+    const names = STATION_KINDS.map((k) => [k, STATION_VI[k].name] as const);
+    const named = names
+      .map(([kind, name]) => ({ kind, at: text.indexOf(name) }))
+      .filter((n) => n.at >= 0)
+      .sort((a, b) => a.at - b.at)
+      .map((n) => n.kind);
+    expect(named).toEqual(WORKED_EXAMPLE.order.filter((s) => s.on).map((s) => s.kind));
+    expect(WORKED_EXAMPLE.order.every((s) => s.on)).toBe(true);
+    const station = (kind: string) => WORKED_EXAMPLE.order.find((s) => s.kind === kind);
+    const min = station("min_words")?.min ?? -1;
+    expect(min).toBeLessThan(20); // scenario §8: "hạ Cân xuống dưới 20"
+    expect(text).toContain(`Cân ${min}.`);
+    expect(text).toContain(`Kính PII ở chế độ ${PII_MODE_VI[station("pii")?.mode ?? "chan"]}`);
+    expect(text).toContain(
+      `Ô kiểm trường với ${(station("required_fields")?.fields ?? []).join(" và ")},`,
+    );
     expect(text).toContain(UPSERT_VI[WORKED_EXAMPLE.upsert]);
+    // And it is the worked example, not the reference it differs from (Cân's place and level).
+    expect(text).not.toBe(spellPipeline(REFERENCE));
+    expect(text).toBe(spellPipeline(WORKED_EXAMPLE));
   });
 
   it("says what Máy soi trùng compares: the batch, and other ids already stored", () => {

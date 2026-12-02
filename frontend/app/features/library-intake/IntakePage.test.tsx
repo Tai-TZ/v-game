@@ -226,6 +226,32 @@ describe("Cổng nạp liệu's page", () => {
     );
   });
 
+  it("never brings back an old light: run 1, light, run 2, run 1 again", () => {
+    const { q, run } = show();
+    run();
+    fireEvent.click(screen.getByRole("button", { name: PROBE_VI.button }));
+    expect(q("[data-intake-probe-results]")?.textContent).toContain(PROBE_VI.against(1));
+    run(); // run 2
+    expect(q("[data-intake-probe-results]")).toBeNull();
+    run(); // starts over: run 1's very store is on show again, and still no light
+    expect(q('[data-intake-store-run="2"]')).toBeNull();
+    expect(q("[data-intake-probe-results]")).toBeNull();
+    expect(q('[data-intake-probe] [role="status"]')?.textContent).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: PROBE_VI.button }));
+    expect(q("[data-intake-probe-results]")).not.toBeNull();
+  });
+
+  it("says nothing about same-id copies under Nối thêm when there are none", () => {
+    const { q, text, run } = show();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Bật Máy soi trùng" }));
+    run();
+    // Máy soi trùng drops tb-12's second copy in run 1: no copy shares an id.
+    expect(text('[data-intake-store-run="1"] [data-intake-count]')).toBe("29 bản ghi");
+    expect(q('[data-intake-store-run="1"] [data-intake-copies]')).toBeNull();
+    run();
+    expect(text('[data-intake-store-run="2"] [data-intake-copies]')).toBe(STORE_VI.copies(29));
+  });
+
   it("has no inline style anywhere, and every transition is cut with reduced motion", () => {
     const { container, run } = show();
     run();
@@ -254,7 +280,7 @@ describe("Cổng nạp liệu's page", () => {
     );
     expect(labels.length).toBeGreaterThan(14);
     for (const label of labels) {
-      expect(label, label).toMatch(/^(Chạy|Chiếu|Đưa) /u);
+      expect(label, label).toMatch(/^(Chạy|Chiếu|Đưa|Chấm) /u);
     }
   });
 

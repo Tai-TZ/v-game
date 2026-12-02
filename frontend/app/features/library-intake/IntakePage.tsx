@@ -1,18 +1,36 @@
-import { useId, useMemo, useState, type ReactElement } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from "react";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
+import { recordStars } from "~/features/progress/progress";
 import type { SimulationLevel } from "~/features/workbench/api";
 import { BACK_TO_LEVELS, VIZ_STAMP } from "~/features/workbench/copy";
 
+import { HintLadder } from "../ops/HintLadder";
+import { addGrade, gradedBefore, look, openHint, variantRan } from "../ops/ladder";
+import { Backside } from "./Backside";
 import { STARTER, type Pipeline, type StationKind } from "./config";
 import { RECORDS } from "./content";
 import { Conveyor } from "./Conveyor";
-import { CONVEYOR_VI, NPC_VI, PAGE_VI, PROBE_VI, RUN_VI } from "./copy";
+import {
+  BACKSIDE_VI,
+  CONVEYOR_VI,
+  GRADE_VI,
+  ladderCopy,
+  NPC_VI,
+  PAGE_VI,
+  PROBE_VI,
+  RUN_VI,
+  VARIANT_VI,
+} from "./copy";
+import { gradeIntake, hintCase, type IntakeView } from "./graded";
+import { IntakeGrade } from "./IntakeGrade";
+import { evaluateLot, type LotResult } from "./lot";
 import { runTwice, type RunResult } from "./pipeline";
 import { Probe } from "./Probe";
 import { QuarantineBin } from "./QuarantineBin";
 import type { Reason } from "./stations";
+import { useIntakeRecord } from "./storage";
 import { StorePanel } from "./StorePanel";
 
 /** How many runs the learner has pressed since the last edit: none, the first, or both. */
@@ -38,6 +56,13 @@ export function droppedBy(run: RunResult): Partial<Record<StationKind, number>> 
   return out;
 }
 
+interface Graded {
+  view: IntakeView;
+  repeat: boolean;
+  /** Counts the clicks, so re-grading the same pipeline still moves focus to the result. */
+  n: number;
+}
+
 /** A fresh copy of the starter, so no edit can reach the catalogue's object. */
 const starter = (): Pipeline => ({
   ...STARTER,
@@ -57,23 +82,73 @@ const starter = (): Pipeline => ({
  * "Chạy dây chuyền" runs once from an empty store; pressed again it is the next day's cron run on
  * what the first left; a third press starts over. Both runs are computed with the pipeline (pure,
  * 30 records), and the button only decides how many are on show. Any edit empties the store.
+ *
+ * Then Chấm sao: the same two runs from an empty store, the 10 cases graded, totals only, with the
+ * librarian's diagnosis and the lineage of the failed cases; the hint ladder with the variant lot
+ * after hint 3 (a run or a light is a look); and Lật mặt sau. Stars go to `recordStars` (best
+ * kept) and the ladder to `vg.intake.v1.library-intake`; the projector writes neither, reads no
+ * learner storage, and still grades in memory.
  */
 export default function IntakePage({ level }: { level: SimulationLevel }): ReactElement {
   const [pipeline, setPipeline] = useState<Pipeline>(starter);
   const [runs, setRuns] = useState<Runs>(0);
   /** An edit emptied a store the learner had run: say why it is gone. */
   const [reset, setReset] = useState(false);
+  /** Bumped by every run press and every edit: the light is a snapshot of one of them. */
+  const [serial, setSerial] = useState(0);
   const twice = useMemo(() => runTwice(pipeline, RECORDS), [pipeline]);
+  /** Chấm sao of the pipeline on the conveyor: pure, so it follows every edit. */
+  const current = useMemo(() => gradeIntake(pipeline, twice), [pipeline, twice]);
+  const { record, commit, quiet } = useIntakeRecord();
+  const [graded, setGraded] = useState<Graded | null>(null);
+  const [lot, setLot] = useState<LotResult | null>(null);
+  const [backOpen, setBackOpen] = useState(false);
+  const resultRef = useRef<HTMLHeadingElement>(null);
   const ids = useId();
+  const backId = `${ids}-back`;
 
   const change = (next: Pipeline) => {
     setPipeline(next);
     if (runs > 0) setReset(true);
     setRuns(0);
+    setSerial((k) => k + 1);
+    setLot(null); // the lot's result was the previous pipeline's
   };
+  // Scenario §8: a run (which opens the bin) or a light is a look for the hint ladder.
   const run = () => {
     setReset(false);
     setRuns((n) => (n === 1 ? 2 : 1));
+    setSerial((k) => k + 1);
+    commit(look);
+  };
+
+  const grade = () => {
+    const view = current;
+    const { s1, s2, s3, stars } = view.grade;
+    let repeat = false;
+    commit((now) => {
+      repeat = gradedBefore(now, view.key);
+      return addGrade(now, { configKey: view.key, s1, s2, s3, at: Date.now() });
+    });
+    if (!quiet) {
+      try {
+        recordStars(level.zoneId, level.id, stars); // keeps the best; validates the ids
+      } catch (error) {
+        console.warn("Không lưu được số sao của màn.", error);
+      }
+    }
+    setGraded((last) => ({ view, repeat, n: (last?.n ?? 0) + 1 }));
+  };
+  const gradeCount = graded?.n ?? 0;
+  useEffect(() => {
+    if (gradeCount > 0) resultRef.current?.focus();
+  }, [gradeCount]);
+
+  const runLot = () => {
+    if (!record.variant) return;
+    const result = evaluateLot(pipeline, twice.second.store);
+    setLot(result);
+    commit((now) => variantRan(now, result.matches));
   };
 
   const shown: RunResult | null = runs === 2 ? twice.second : runs === 1 ? twice.first : null;
@@ -173,12 +248,75 @@ export default function IntakePage({ level }: { level: SimulationLevel }): React
           </h2>
           <p className="mt-1 max-w-prose text-sm text-fg-muted">{PROBE_VI.lede}</p>
           <div className="mt-3">
-            <Probe store={shown ? shown.store : null} run={runs} />
+            <Probe
+              store={shown ? shown.store : null}
+              run={runs}
+              serial={serial}
+              onLight={() => commit(look)}
+            />
           </div>
         </section>
 
-        {/* Plan Task 4 goes here: Chấm sao with the librarian's diagnosis, the lineage, the hint
-            ladder with the variant lot, and Lật mặt sau. */}
+        <section aria-labelledby={`${ids}-grade`} className="mt-10">
+          <h2 id={`${ids}-grade`} className="text-lg font-semibold">
+            {GRADE_VI.heading}
+          </h2>
+          <p className="mt-1 max-w-prose text-sm text-fg-muted">{GRADE_VI.lede}</p>
+          <button
+            type="button"
+            data-intake-grade-button=""
+            onClick={grade}
+            className={buttonClass("primary", "mt-3 motion-reduce:transition-none")}
+          >
+            {GRADE_VI.button}
+          </button>
+          {graded && (
+            <IntakeGrade
+              view={graded.view}
+              repeat={graded.repeat}
+              stale={graded.view.key !== current.key}
+              quiet={quiet}
+              headingRef={resultRef}
+            />
+          )}
+        </section>
+
+        {record.grades.length > 0 && (
+          <>
+            <HintLadder
+              record={record}
+              copy={ladderCopy(hintCase(graded?.view ?? current))}
+              variantCopy={VARIANT_VI}
+              starLabel={() => VARIANT_VI.label}
+              variantRun={
+                lot && record.variant
+                  ? {
+                      star: record.variant.star,
+                      passed: lot.matches,
+                      evidence: VARIANT_VI.evidence(lot.rows, lot.okCount),
+                    }
+                  : null
+              }
+              onOpen={() => commit(openHint)}
+              onVariant={runLot}
+            />
+            <div className="mt-10">
+              <button
+                type="button"
+                data-intake-backside-toggle=""
+                aria-expanded={backOpen}
+                aria-controls={backId}
+                onClick={() => setBackOpen((open) => !open)}
+                className={buttonClass("secondary", "motion-reduce:transition-none")}
+              >
+                {backOpen ? BACKSIDE_VI.close : BACKSIDE_VI.open}
+              </button>
+              <div id={backId} hidden={!backOpen}>
+                <Backside id={`${backId}-side`} />
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </PageFrame>
   );

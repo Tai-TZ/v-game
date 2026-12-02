@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
@@ -141,6 +144,196 @@ for (const viewport of VIEWPORTS) {
           .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
       ).toEqual([]);
       expect(await sideways(page)).toBe(0);
+    });
+  });
+}
+
+/** Learner storage the projector must never touch (lesson plan R1), this level's own included. */
+const LEARNER_KEYS = ["vg-progress-v1", "vg.visit.v1", "vg.intake.v1.library-intake"];
+
+/** The hidden and trap questions, from docs/ (the app never ships them). */
+const SECRET = (
+  JSON.parse(
+    readFileSync(
+      path.resolve(process.cwd(), "..", "docs", "content", "intake", "questions.json"),
+      "utf8",
+    ),
+  ) as { cases: { kind: string; question: string }[] }
+).cases
+  .filter((c) => c.kind !== "visible")
+  .map((c) => c.question);
+
+/**
+ * STARTER → REFERENCE (config.ts) with the keyboard only. The reference keeps the menu's order,
+ * so each station is switched on with Space; then Ô kiểm trường's two fields, Cân one step right
+ * (5 chữ), and the Công tắc ghi by arrow key.
+ */
+async function buildReferenceByKeyboard(page: Page) {
+  for (const name of [
+    "Máy là chữ",
+    "Kính soi chữ",
+    "Ô kiểm trường",
+    "Cân",
+    "Tem hạn",
+    "Máy soi trùng",
+    "Kính PII",
+  ]) {
+    await page.getByRole("checkbox", { name: `Bật ${name}`, exact: true }).focus();
+    await page.keyboard.press("Space");
+  }
+  const station = (kind: string) => page.locator(`[data-intake-station="${kind}"]`);
+  for (const field of ["noi_dung", "ngay_ban_hanh"]) {
+    await station("required_fields").locator(`[data-intake-field="${field}"]`).focus();
+    await page.keyboard.press("Space");
+  }
+  await station("min_words").locator('[data-intake-field="min"]').focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(station("min_words").locator("[data-intake-min]")).toHaveText("5 chữ");
+  await page.getByRole("radio", { name: "Nối thêm" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("radio", { name: "Ghi đè theo mã" })).toBeChecked();
+  await expect(page.locator("[data-intake-on]:checked")).toHaveCount(7);
+}
+
+for (const viewport of VIEWPORTS) {
+  test.describe(`grading Cổng nạp liệu at ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("fails the starter, earns 3 stars by keyboard, and keeps them", async ({
+      page,
+      consoleErrors,
+    }) => {
+      await mockApi(page);
+      await page.goto(LEVEL);
+      const gradeButton = page.getByRole("button", { name: "Chấm sao", exact: true });
+      const result = page.getByRole("heading", { name: "Kết quả trên 10 câu" });
+      await gradeButton.click();
+      await expect(result).toBeFocused();
+      await expect(page.locator("[data-ops-stars]")).toHaveText("0/3 sao");
+      await expect(page.locator('[data-intake-star="1"]')).toHaveAttribute("data-pass", "false");
+      await expect(page.locator('[data-intake-evidence="1"]')).toHaveText(
+        "4/10 câu đạt: câu mẫu 0/3, câu ẩn 4/5, câu bẫy 0/2.",
+      );
+      await expect(page.locator('[data-intake-diagnosis-line="expired_in_top"]')).toContainText(
+        "Câu #1 nhận tb-04",
+      );
+      await expect(page.getByRole("button", { name: "Mở gợi ý 1" })).toBeVisible();
+      expect(await sideways(page)).toBe(0);
+
+      await buildReferenceByKeyboard(page);
+      await expect(page.locator("[data-intake-stale]")).toBeVisible();
+      await gradeButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(result).toBeFocused();
+      await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
+      await expect(page.locator('[data-intake-star][data-pass="true"]')).toHaveCount(3);
+      await expect(page.locator("[data-intake-win]")).toContainText(
+        "Kho giữ đúng 22 thông báo, mỗi tờ hợp lệ một lần",
+      );
+      expect(await sideways(page)).toBe(0);
+
+      // The stars outlive a reload, and the Library's level list shows them.
+      await page.reload();
+      await expect(page.getByRole("heading", { level: 1, name: "Cổng nạp liệu" })).toBeVisible();
+      await page.goto("/play/library");
+      const card = page.locator('[data-level="library-intake"]');
+      await expect(card.locator("[data-stars]")).toHaveAttribute("data-stars", "3");
+      await expect(card.getByText("3/3 sao")).toBeAttached();
+      await expect(card.locator("[data-last-visited]")).toHaveText("Lần trước");
+      expect(consoleErrors).toEqual([]);
+    });
+
+    test("opens the lineage, the hints and the backside, fits the width, no serious axe violations", async ({
+      page,
+    }) => {
+      await mockApi(page);
+      await page.goto(LEVEL);
+      await page.getByRole("button", { name: "Chấm sao", exact: true }).click();
+
+      // The lineage: six failed cases, the hidden and trap ones by number only.
+      const lineage = page.getByRole("button", { name: "Xem dòng dõi" });
+      await lineage.click();
+      await expect(page.getByRole("button", { name: "Ẩn dòng dõi" })).toHaveAttribute(
+        "aria-expanded",
+        "true",
+      );
+      const rows = page.locator("[data-intake-lineage-case]");
+      await expect(rows).toHaveCount(6);
+      await expect(rows.nth(0)).toContainText(
+        "tb-04 vào top 3: hết hạn 10/01/2026. Trạm lẽ ra phải chặn: Tem hạn (đang tắt).",
+      );
+      await expect(page.locator('[data-intake-lineage-case="5"]')).toHaveText(
+        "Câu ẩn #5 trượttb-24 vào top 3: còn dữ liệu cá nhân chưa che. Trạm lẽ ra phải chặn: Kính PII (đang tắt).",
+      );
+      const html = await page.content();
+      for (const question of SECRET) expect(html).not.toContain(question);
+      expect(html).not.toContain("lib-n1-");
+
+      // Hint 1, then a run is a look, then hint 2.
+      await page.getByRole("button", { name: "Mở gợi ý 1" }).click();
+      await expect(page.locator('[data-ops-hint="1"]')).toBeFocused();
+      await expect(page.locator('[data-ops-hint="1"]')).toContainText(
+        "Câu #1 trượt. Tờ trong thùng của nó còn hiệu lực không?",
+      );
+      await page.getByRole("button", { name: "Chạy dây chuyền" }).click();
+      await page.getByRole("button", { name: "Mở gợi ý 2" }).click();
+      await expect(page.locator("[data-ops-hint-lock]")).toContainText("đang có 1/3");
+
+      const flip = page.locator("[data-intake-backside-toggle]");
+      await expect(flip).toHaveText("Lật mặt sau");
+      await flip.click();
+      await expect(flip).toHaveAttribute("aria-expanded", "true");
+      await expect(flip).toHaveText("Gập mặt sau");
+      await expect(page.getByRole("heading", { name: "Mặt sau: ngoài đời thật" })).toBeVisible();
+      await expect(page.locator("[data-intake-vgame]")).toContainText(
+        "Thư viện thật dựng chỉ mục một lần lúc build",
+      );
+      expect(await sideways(page)).toBe(0);
+
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations
+          .filter((v) => v.impact === "serious" || v.impact === "critical")
+          .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+      ).toEqual([]);
+    });
+
+    test("grades on the projector for the room, hides the hints and writes nothing", async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        const writes: string[] = [];
+        (window as unknown as { __writes: string[] }).__writes = writes;
+        const store = window.localStorage;
+        const set = store.setItem.bind(store);
+        store.setItem = (key: string, value: string) => {
+          writes.push(key);
+          set(key, value);
+        };
+      });
+      await mockApi(page);
+      await page.goto(`${LEVEL}?chieu=1`);
+      await buildReferenceByKeyboard(page);
+      await page.getByRole("button", { name: "Chấm sao", exact: true }).click();
+      await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
+      await expect(page.locator("[data-intake-grade]")).toContainText("Chế độ chiếu");
+      // R3: no hints on the room's screen, the variant included; the grade still shows.
+      await expect(page.locator("[data-ops-hints]")).toBeHidden();
+      await expect(page.getByRole("button", { name: "Mở gợi ý 1" })).toBeHidden();
+      await page.getByRole("button", { name: "Xem dòng dõi" }).click();
+      await page.getByRole("button", { name: "Lật mặt sau" }).click();
+      await expect(page.locator("[data-intake-backside]")).toBeVisible();
+      const writes = await page.evaluate(
+        () => (window as unknown as { __writes: string[] }).__writes,
+      );
+      expect(
+        writes.filter((key) => LEARNER_KEYS.includes(key) || key.startsWith("vg.intake")),
+      ).toEqual([]);
+      const stored = await page.evaluate(
+        (keys) => keys.map((key) => localStorage.getItem(key)),
+        LEARNER_KEYS,
+      );
+      expect(stored).toEqual([null, null, null]);
     });
   });
 }

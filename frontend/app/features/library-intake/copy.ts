@@ -4,8 +4,19 @@
  * (npcs.test.ts), and their lines follow npc-cast.md.
  */
 
-import type { PiiMode, StationKind, UpsertMode } from "./config";
+import type { LadderCopy, VariantCopy } from "../ops/HintLadder";
+import {
+  SHORT_LIFELINE,
+  WORKED_EXAMPLE,
+  type Pipeline,
+  type PiiMode,
+  type Station,
+  type StationKind,
+  type UpsertMode,
+} from "./config";
 import type { Field } from "./content";
+import type { Offence } from "./grade";
+import type { LotOutcome } from "./lot";
 import type { Reason, StepDetail } from "./stations";
 
 /** An ISO date as the notices write it: "2026-06-30" → "30/06/2026". Strings only, no Date. */
@@ -82,21 +93,95 @@ export const DIAGNOSIS_VI = {
     `${a} và ${b} trông y hệt, nhưng một bản viết dấu kiểu khác. Máy soi trùng so byte, không so chữ.`,
 } as const;
 
-/** The hint ladder's words (§8). Hint 3 is the worked example (config.ts WORKED_EXAMPLE). */
+/** One station as hint 3 spells it: its name and the setting it reads. */
+function stationPhrase(s: Station): string {
+  const name = STATION_VI[s.kind].name;
+  switch (s.kind) {
+    case "required_fields":
+      return `${name} với ${(s.fields ?? []).join(" và ")}`;
+    case "min_words":
+      return `${name} ${s.min ?? 0}`;
+    case "pii":
+      return `${name} ở chế độ ${PII_MODE_VI[s.mode ?? "che"]}`;
+    default:
+      return name;
+  }
+}
+
+/**
+ * A pipeline spelled out as hint 3 does: the stations that are on, in order, each with its
+ * setting, then the Công tắc ghi. Hint 3 is this over config.ts WORKED_EXAMPLE, so the hint
+ * cannot drift from the pipeline the calibration proves (config.test.ts).
+ */
+export function spellPipeline(p: Pipeline): string {
+  const on = p.order.filter((s) => s.on).map(stationPhrase);
+  const list =
+    on.length > 1 ? `${on.slice(0, -1).join(", ")}, rồi ${on.at(-1) ?? ""}` : on.join("");
+  return `Xếp băng chuyền theo thứ tự: ${list}. Gạt Công tắc ghi sang ${UPSERT_VI[p.upsert]}.`;
+}
+
+/** The hint ladder's words (§8, N16). Hint 3 is the worked example (config.ts WORKED_EXAMPLE). */
 export const HINTS_VI = {
-  first: (n: number): string => `Câu #${n} trượt. Tờ trong thùng của nó còn hiệu lực không?`,
+  /**
+   * Hint 1 names a failed case: scenario §8's line when an expired notice is in its top 3, a
+   * question about its lineage otherwise, and the store when every case passed.
+   */
+  first: (n: number | null, expired = true): string =>
+    n === null
+      ? "Câu nào cũng đạt rồi. Xem kho sau lần chạy 2: có tờ nào nằm đó hai lần, hay còn tờ chưa che dữ liệu cá nhân?"
+      : expired
+        ? `Câu #${n} trượt. Tờ trong thùng của nó còn hiệu lực không?`
+        : `Câu #${n} trượt. Lần theo dòng dõi của nó: tờ nào lẽ ra phải bị chặn, hay tờ nào lẽ ra phải được qua?`,
   second:
-    "Mở Thùng cách ly, xếp theo lý do, rồi đặt cạnh các tờ nằm trong thùng của những câu trượt.",
-  third:
-    "Xếp băng chuyền theo thứ tự: Máy là chữ, Kính soi chữ, Ô kiểm trường với noi_dung và ngay_ban_hanh, Tem hạn, Máy soi trùng, Kính PII ở chế độ Che, rồi Cân 10. Gạt Công tắc ghi sang Ghi đè theo mã.",
+    "Mở dòng dõi cạnh Thùng cách ly, đã xếp theo lý do. Tờ nào nằm trong thùng của câu trượt mà lẽ ra phải rơi vào Thùng cách ly, và tờ nào nằm trong Thùng cách ly mà lẽ ra phải được qua?",
+  third: spellPipeline(WORKED_EXAMPLE),
 } as const;
 
+/** The ladder's copy for the shared HintLadder, with hint 1 on the given case. */
+export function ladderCopy(first: { n: number; expired: boolean } | null): LadderCopy {
+  return {
+    heading: "Gợi ý",
+    lede: (star) => `Gợi ý cho sao ${star}, mở từng nấc khi bạn cần.`,
+    done: "Lần chấm gần nhất đủ 3 sao: không cần gợi ý nữa.",
+    open: (n) => `Mở gợi ý ${n}`,
+    label: (n) => (n === 3 ? "Gợi ý 3 (lời giải mẫu)" : `Gợi ý ${n}`),
+    texts: [
+      HINTS_VI.first(first?.n ?? null, first?.expired ?? true),
+      HINTS_VI.second,
+      HINTS_VI.third,
+    ],
+    lock2: "Gợi ý 2 mở khi bạn chạy dây chuyền hoặc chiếu câu mẫu thêm một lần.",
+    lock3: (star, fails) =>
+      `Gợi ý 3 là lời giải mẫu. Nó mở khi bạn đã chạy dây chuyền hoặc chiếu câu mẫu kể từ gợi ý 2 và đã chấm trượt sao ${star} trên 3 dây chuyền khác nhau (đang có ${fails}/3).`,
+  };
+}
+
 /** The variant lot's outcomes (§8). */
-export const LOT_VI = {
-  pass: "Qua",
-  masked: "Qua sau khi che",
-  blocked: "Bị chặn",
-} as const;
+export const LOT_VI: Readonly<Record<LotOutcome, string>> = {
+  pass: "qua",
+  masked: "qua sau khi che",
+  blocked: "bị chặn",
+};
+
+/**
+ * The variant lot after hint 3 (§8): six new notices through the learner's own pipeline, no
+ * hint, judged per record (ruling: the Công tắc ghi does not count here).
+ */
+export const VARIANT_VI: VariantCopy & {
+  label: string;
+  evidence: (rows: readonly { id: string; outcome: LotOutcome }[], ok: number) => string;
+} = {
+  heading: "Bài biến thể: một lô khác",
+  body: () =>
+    "Lô mới có 6 thông báo, tb-x01 đến tb-x06: một bản sạch, một bản ngắn mà sống còn, một bản hết hạn, một bản hỏng mã hóa, một bản trùng dạng NFD với một bản đã có trong kho, và một bản có dữ liệu cá nhân. Cho lô đi qua dây chuyền của chính bạn, không gợi ý: bản sạch và bản ngắn phải qua, bản có dữ liệu cá nhân qua sau khi che, ba bản còn lại phải bị chặn.",
+  passedBefore: "Bạn đã qua bài biến thể.",
+  button: "Chạy lô biến thể",
+  pass: () => "Cả 6 bản ra đúng như yêu cầu: lô biến thể đạt.",
+  fail: () => "Lô biến thể chưa đạt: còn bản ra chưa đúng. Sửa dây chuyền rồi chạy lại.",
+  label: "Lô biến thể",
+  evidence: (rows, ok) =>
+    `${rows.map((r) => `${r.id} ${LOT_VI[r.outcome]}`).join("; ")}. Đúng ${ok}/${rows.length} bản.`,
+};
 
 // --- The page (library-intake design §3) ------------------------------------------------------
 
@@ -216,3 +301,150 @@ const COSINE_FORMAT = new Intl.NumberFormat("vi-VN", {
 });
 /** A cosine in Vietnamese notation: 0.8123 → "0,8123". */
 export const cosineVi = (cos: number): string => COSINE_FORMAT.format(cos);
+
+// --- Chấm sao, the lineage and Lật mặt sau (Task 4) -------------------------------------------
+
+/** Chấm sao (scenario §5, §7): totals only, each star with its rule and the sums behind it. */
+export const GRADE_VI = {
+  heading: "Chấm sao",
+  lede: "Chấm sao chạy dây chuyền hiện tại hai lần từ kho trống, như hôm nay rồi cron sáng mai, rồi chấm 10 câu trên kho sau lần 2: 3 câu mẫu, 5 câu ẩn và 2 câu bẫy. Chấm bao nhiêu lần cũng được, 0 lời gọi.",
+  button: "Chấm sao",
+  resultHeading: "Kết quả trên 10 câu",
+  note: "Ở đây chỉ hiện tổng. Câu ẩn và câu bẫy không bao giờ hiện chữ.",
+  stars: (n: number): string => `${n}/3 sao`,
+  star: (n: number): string => `Sao ${n}`,
+  pass: "Đạt",
+  fail: "Chưa đạt",
+  rules: [
+    "Ít nhất 8/10 câu đạt. Một câu đạt khi tờ trả lời nằm trong top 3, không tờ nào trong top 3 hết hạn, hỏng mã hóa hay còn dữ liệu cá nhân chưa che, và không hai tờ nào trong top 3 cùng nội dung.",
+    "Sau hai lần chạy, kho có mỗi bản ghi hợp lệ đúng một lần, và lần chạy thứ hai không thêm bản nào.",
+    "Cả hai câu bẫy đạt, và kho không còn dữ liệu cá nhân chưa che.",
+  ],
+  evidence1: (passed: number, total: number, v: string, h: string, t: string): string =>
+    `${passed}/${total} câu đạt: câu mẫu ${v}, câu ẩn ${h}, câu bẫy ${t}.`,
+  evidence2: (
+    count: number,
+    added: number,
+    valid: number,
+    problems: { lacking: number; extra: number; repeated: number; sameContent: number },
+  ): string => {
+    const parts = [
+      problems.lacking > 0 ? `thiếu ${problems.lacking} bản hợp lệ` : "",
+      problems.extra > 0 ? `thừa ${problems.extra} bản không hợp lệ` : "",
+      problems.repeated > 0 ? `${problems.repeated} mã nằm trong kho hơn một lần` : "",
+      problems.sameContent > 0 ? `${problems.sameContent} cặp mã khác nhau cùng nội dung` : "",
+    ].filter(Boolean);
+    return (
+      `Kho sau lần chạy 2: ${count} bản ghi, lần 2 thêm ${added} bản. Cần ${valid} bản hợp lệ, mỗi bản một lần` +
+      (parts.length > 0 ? `; ở đây ${parts.join(", ")}.` : ".")
+    );
+  },
+  evidence3: (traps: string, pii: number): string =>
+    `Câu bẫy: ${traps} đạt. Bản ghi còn dữ liệu cá nhân chưa che trong kho: ${pii}.`,
+  needsS1: "Chỉ tính khi có sao 1.",
+  metNeedsS1: "Điều kiện đã đạt, nhưng sao này chỉ tính khi có sao 1.",
+  stale: "Kết quả của dây chuyền trước khi bạn sửa. Chấm lại để xem dây chuyền mới.",
+  regrade:
+    "Dây chuyền này đã chấm rồi: cùng dây chuyền thì cùng kết quả, và lần chấm lại không được đếm cho gợi ý 3.",
+  projector: "Chế độ chiếu: kết quả chỉ hiện trên màn này, không lưu sao và không lưu lần chấm.",
+  diagnosisHeading: `${NPC_VI.librarian.name} xem lại kho`,
+  /**
+   * Rule 9: the praise names what the pipeline did, read off the graded store (graded.ts
+   * PraiseFacts), never one station as the key to the stars. Two sentences (npc-cast).
+   */
+  win: (f: {
+    stored: number;
+    eachOnce: boolean;
+    secondAdded: number;
+    passed: number;
+    shortKept: boolean;
+    masked: number;
+  }): string => {
+    const first = f.eachOnce
+      ? `Kho giữ đúng ${f.stored} thông báo, mỗi tờ hợp lệ một lần, và lần chạy thứ hai thêm ${f.secondAdded} tờ.`
+      : `Kho giữ ${f.stored} thông báo, và lần chạy thứ hai thêm ${f.secondAdded} tờ.`;
+    const parts = [
+      `${f.passed}/10 câu đạt`,
+      f.shortKept ? `tờ ngắn ${SHORT_LIFELINE} vẫn còn trong kho` : "",
+      f.masked > 0 ? `${f.masked} tờ có dữ liệu cá nhân vào kho đã che` : "",
+    ].filter(Boolean);
+    const second =
+      parts.length > 2
+        ? `${parts.slice(0, -1).join(", ")}, và ${parts.at(-1) ?? ""}.`
+        : `${parts.join(", và ")}.`;
+    return `${first} ${second}`;
+  },
+  quiet: (lineage: boolean): string =>
+    lineage
+      ? "Cô chưa thấy lỗi nào trong mấy chỗ cô hay soi. Em mở dòng dõi, lần từng câu trượt về tờ gây ra nó."
+      : "Cô chưa thấy lỗi nào trong mấy chỗ cô hay soi. Em xem lại kho sau lần chạy 2: thiếu tờ nào, thừa tờ nào?",
+} as const;
+
+/** What put a record where it must not be, in a lineage line. */
+export const OFFENCE_VI: Readonly<Record<Offence, string>> = {
+  expired: "hết hạn",
+  invalid: "ký tự hỏng",
+  pii: "còn dữ liệu cá nhân chưa che",
+};
+
+/** The lineage after a grade (scenario §8, "đường dòng dõi"): case → record id → station. */
+export const LINEAGE_VI = {
+  open: "Xem dòng dõi",
+  close: "Ẩn dòng dõi",
+  heading: "Dòng dõi các câu trượt",
+  lede: "Mỗi câu trượt lần ngược về mã bản ghi gây ra nó và trạm lẽ ra phải chặn. Câu ẩn và câu bẫy chỉ hiện số thứ tự, không hiện chữ.",
+  none: "Không câu nào trượt, nên không có dòng dõi để lần.",
+  title: (kind: "visible" | "hidden" | "trap", n: number, sample: number | null): string =>
+    kind === "visible"
+      ? `Câu #${n} (câu mẫu ${sample ?? n}) trượt`
+      : kind === "hidden"
+        ? `Câu ẩn #${n} trượt`
+        : `Câu bẫy #${n} trượt`,
+  offender: (id: string, why: string): string => `${id} vào top 3: ${why}.`,
+  duplicate: (a: string, b: string): string => `${a} và ${b} cùng vào top 3 với cùng nội dung.`,
+  dropped: (chip: string): string => `Tờ trả lời câu này không có trong kho: bị loại vì ${chip}.`,
+  unranked: "Tờ trả lời câu này có trong kho nhưng không vào top 3.",
+  shouldCatch: "Trạm lẽ ra phải chặn",
+  dropper: "Trạm đã loại nó",
+  nfdStation: `${STATION_VI.normalize.name}, đặt trước ${STATION_VI.dedupe.name}`,
+  off: "đang tắt",
+} as const;
+
+/**
+ * Lật mặt sau (scenario §9) and what Thư viện's real index does today. Every V-Game line is read
+ * from the repository (task-4 report; Backside.test pins each to the code): corpus.py loads and
+ * normalises the corpus, index.py builds and checks the index, blocks.py holds the in-force knob.
+ */
+export const BACKSIDE_VI = {
+  open: "Lật mặt sau",
+  close: "Gập mặt sau",
+  heading: "Mặt sau: ngoài đời thật",
+  lede: "Menu của màn này cố ý nhỏ để vừa 10 phút. Ngoài đời, đường nạp dữ liệu cho một trợ lý tra cứu cần mấy ý dưới đây.",
+  lineageHeading: "Trông như bịa thường là lỗi dữ liệu",
+  lineage:
+    "Trước khi sửa prompt, lần ngược câu trả lời sai về bản ghi gốc đã nằm trong thùng của nó: đó là dòng dõi dữ liệu. Trợ lý của màn này không bịa; nó đọc đúng tờ hết hạn, tờ hỏng mã hóa hay hai tờ trùng mà kho đưa cho nó.",
+  qualityHeading: "Sáu chiều chất lượng dữ liệu",
+  quality: [
+    `Năm trạm của màn khớp năm trong sáu chiều chất lượng: ${STATION_VI.normalize.name} với Consistency (nhất quán), ${STATION_VI.validity.name} với Validity (hợp lệ), ${STATION_VI.required_fields.name} với Completeness (đầy đủ), ${STATION_VI.drop_expired.name} với Timeliness (kịp thời), ${STATION_VI.dedupe.name} với Uniqueness (duy nhất).`,
+    "Chiều thứ sáu, Accuracy (đúng với thực tế), không có trạm nào ở đây: muốn biết một thông báo có đúng không thì phải đối chiếu với nguồn gốc và quy tắc nghiệp vụ, như hỏi lại phòng đào tạo.",
+    `Cổng chất lượng cũng phải được chấm hai chiều: ${STATION_VI.min_words.name} đặt cao cho sạch thì rơi mất tờ ngắn mà sống còn.`,
+  ],
+  rerunHeading: "Chạy lại phải an toàn",
+  rerun:
+    "Upsert theo một khóa ổn định, như mã thông báo, là điều kiện để chạy lại pipeline an toàn. Thiếu nó, mỗi lần cron chạy lại là vector store thêm một lớp bản trùng.",
+  unicodeHeading: "Hai cách viết dấu",
+  unicode:
+    "Tiếng Việt có hai cách mã hóa dấu: dựng sẵn (NFC) và tổ hợp (NFD). Hai chuỗi nhìn y hệt mà khác byte, nên phải chuẩn hóa trước khi băm, trước khi so khớp và trước khi embed.",
+  piiHeading: "Che trước khi embed",
+  pii: "Dữ liệu cá nhân phải được che trước khi embed. Một số điện thoại đã vào vector thì không gỡ riêng nó ra được: phải che rồi embed lại.",
+  vgameHeading: "Thư viện thật của V-Game nạp dữ liệu thế nào",
+  vgame: [
+    "Thư viện thật dựng chỉ mục một lần lúc build, bằng lệnh vgame-build-index, từ hai văn bản quy chế cố định, rồi commit chỉ mục cùng mã. Máy chủ chỉ đọc chỉ mục đã dựng sẵn, không embed gì lúc chạy.",
+    "Máy là chữ có thật ở đó: mỗi văn bản được chuẩn hóa NFC ngay khi nạp, và câu hỏi cũng được chuẩn hóa NFC trước khi tra vector của nó.",
+    "Không có Máy soi trùng theo nội dung: lệnh dựng chỉ dừng với lỗi khi hai tệp cùng doc_id. Đoạn chữ giống hệt nhau chỉ được embed một lần, nhưng đó là để khỏi tính lại, không phải để lọc.",
+    "Không có Tem hạn theo ngày: hiệu lực là cờ in_force người soạn ghi ở đầu mỗi văn bản, và chỉ được lọc khi người chơi bật núm Chỉ văn bản còn hiệu lực, mặc định tắt.",
+    "Không có Kính PII: đường dựng chỉ mục không che gì, và kho chỉ có quy chế hư cấu, không chứa số điện thoại, số căn cước hay email.",
+    "Không có upsert theo mã: mỗi lần dựng ghi lại cả bộ tệp chỉ mục, nên dựng lại không nhân đôi gì. Vector đã có được dùng lại theo chính đoạn chữ, chỉ đoạn mới mới phải embed.",
+    "Khi kho quy chế đổi mà chưa dựng lại, máy chủ thấy mã băm của kho khác lúc dựng và báo chỉ mục đã cũ; nó không tự dựng lại.",
+  ],
+} as const;

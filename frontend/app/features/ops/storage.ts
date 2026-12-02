@@ -66,23 +66,34 @@ export function parseRecord(stored: unknown): OpsRecord {
   };
 }
 
-export function readOps(level: string): OpsRecord {
-  if (!LEVEL.test(level)) return emptyRecord();
+/**
+ * The record under a full storage key: the same shape and parser for any level that reuses the
+ * ladder under a key of its own (Cổng nạp liệu's `vg.intake.v1.library-intake`).
+ */
+export function readRecordAt(key: string): OpsRecord {
   try {
-    const raw = window.localStorage.getItem(opsKey(level));
+    const raw = window.localStorage.getItem(key);
     return raw === null ? emptyRecord() : parseRecord(JSON.parse(raw));
   } catch {
     return emptyRecord(); // storage blocked, no window, or not JSON
   }
 }
 
-/** Saves the record; says whether it wrote. */
-export function saveOps(level: string, record: OpsRecord): boolean {
-  if (!LEVEL.test(level)) return false;
+/** Saves the record under a full storage key; says whether it wrote. */
+export function saveRecordAt(key: string, record: OpsRecord): boolean {
   try {
-    window.localStorage.setItem(opsKey(level), JSON.stringify(record));
+    window.localStorage.setItem(key, JSON.stringify(record));
     return true;
   } catch {
     return false;
   }
+}
+
+export function readOps(level: string): OpsRecord {
+  return LEVEL.test(level) ? readRecordAt(opsKey(level)) : emptyRecord();
+}
+
+/** Saves the record; says whether it wrote. */
+export function saveOps(level: string, record: OpsRecord): boolean {
+  return LEVEL.test(level) ? saveRecordAt(opsKey(level), record) : false;
 }

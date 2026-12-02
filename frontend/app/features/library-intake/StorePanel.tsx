@@ -11,7 +11,7 @@ export const sameIdCopies = (store: readonly StoredRecord[]): number =>
 /**
  * Kho after each run (scenario §5): the count after run 1 and, once the second run (the next
  * day's cron) has gone, the count after it with what it added. With Nối thêm, also how many
- * copies share an id with one already stored. The ids sit behind a native disclosure.
+ * copies share an id with one already stored, when there are any. The ids sit behind a native disclosure.
  */
 export function StorePanel({
   first,
@@ -58,7 +58,7 @@ function StoreRun({
             {STORE_VI.added(run.added)}
           </p>
         )}
-        {upsert === "noi_them" && (
+        {upsert === "noi_them" && copies > 0 && (
           <p data-intake-copies="" className="mt-1 text-sm tabular-nums">
             {STORE_VI.copies(copies)}
           </p>
