@@ -6,7 +6,11 @@
 //   - the workbench route (/play/:zoneId/:levelId) adds at most 120 kB of gzipped JS on top of
 //     the app shell and none of its chunks contains three.js (workbench-v0.1 §10);
 //   - each micro lesson's page is a lazy chunk the micro route alone loads (plan v0.7 4.5), and
-//     none of its chunks is the workbench's.
+//     none of its chunks is the workbench's;
+//   - Trạm vận hành's simulation page (app/features/ops/, a lazy chunk of the level route) adds
+//     at most 60 kB of gzipped JS on top of the shell and the workbench, and holds d3; no /play
+//     chunk and no workbench chunk holds d3, and no ops chunk holds three.js (ops spec §4
+//     decisions 1 and 2).
 // Writes build/bundle-report.json (read by the e2e suite) and removes the manifest from the
 // deployable output.
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -16,6 +20,7 @@ import { gzipSync } from "node:zlib";
 
 const PLAY_BUDGET_BYTES = 300_000;
 const WORKBENCH_BUDGET_BYTES = 120_000;
+const OPS_BUDGET_BYTES = 60_000;
 // Strings only three.js itself prints; used to prove where three ended up.
 const THREE_SIGNATURE = "THREE.WebGLRenderer";
 
@@ -26,8 +31,11 @@ const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
 
 const keysWhere = (test) => Object.keys(manifest).filter(test);
 
-/** Files reachable from `keys` through static imports (and dynamic ones when asked). */
-function closure(keys, { dynamic = false } = {}) {
+/**
+ * Files reachable from `keys` through static imports (and dynamic ones when asked). `stop`
+ * names dynamic entries not to descend into: a lazy page with its own budget.
+ */
+function closure(keys, { dynamic = false, stop = () => false } = {}) {
   const seen = new Set();
   const files = new Set();
   const visit = (key) => {
@@ -36,7 +44,9 @@ function closure(keys, { dynamic = false } = {}) {
     const chunk = manifest[key];
     files.add(chunk.file);
     for (const next of chunk.imports ?? []) visit(next);
-    if (dynamic) for (const next of chunk.dynamicImports ?? []) visit(next);
+    if (dynamic) {
+      for (const next of chunk.dynamicImports ?? []) if (!stop(next)) visit(next);
+    }
   };
   keys.forEach(visit);
   return files;
@@ -55,11 +65,17 @@ const play = closure(
 );
 const playOnly = [...play].filter((file) => !shell.has(file)).sort();
 
+// The level route lazily loads the ops page for a simulation level. That page and d3 have their
+// own budget below, so the workbench's closure stops at it rather than counting it.
+const isOpsEntry = (key) => key.startsWith("app/features/ops/") && manifest[key]?.isDynamicEntry;
 const workbench = closure(
   keysWhere((key) => key.startsWith("app/routes/play-level.tsx")),
-  { dynamic: true },
+  { dynamic: true, stop: isOpsEntry },
 );
 const workbenchOnly = [...workbench].filter((file) => !shell.has(file)).sort();
+const opsKeys = keysWhere(isOpsEntry);
+const ops = closure(opsKeys, { dynamic: true });
+const opsOnly = [...ops].filter((file) => !shell.has(file) && !workbench.has(file)).sort();
 
 const gzipBytes = async (file) => gzipSync(await readFile(path.join(clientDir, file))).length;
 const sizes = await Promise.all(playOnly.map(async (file) => [file, await gzipBytes(file)]));
@@ -68,6 +84,8 @@ const workbenchSizes = await Promise.all(
   workbenchOnly.map(async (file) => [file, await gzipBytes(file)]),
 );
 const workbenchGzip = workbenchSizes.reduce((sum, [, bytes]) => sum + bytes, 0);
+const opsSizes = await Promise.all(opsOnly.map(async (file) => [file, await gzipBytes(file)]));
+const opsGzip = opsSizes.reduce((sum, [, bytes]) => sum + bytes, 0);
 
 const assets = (await readdir(path.join(clientDir, "assets"))).filter((name) =>
   name.endsWith(".js"),
@@ -141,6 +159,39 @@ for (const key of lessonKeys) {
   }
 }
 
+// d3 (ops spec §4 decision 2): only in the ops page's chunks, never in /play or the workbench;
+// and three.js never in an ops chunk. Read from the module map, not guessed from chunk names.
+const modulesOf = (file) => chunkModules[file] ?? [];
+const D3_MODULE = "node_modules/d3-";
+const THREE_MODULE = "node_modules/three/";
+if (opsKeys.length === 0) problems.push("Ops simulation page chunk not found in the manifest.");
+if (opsOnly.length === 0)
+  problems.push("Ops page adds no chunk of its own; check-bundle is stale.");
+if (opsGzip > OPS_BUDGET_BYTES) {
+  problems.push(`Ops page adds ${opsGzip} B gzip, over the ${OPS_BUDGET_BYTES} B budget.`);
+}
+if (![...ops].some((file) => modulesOf(file).some((id) => id.startsWith(D3_MODULE)))) {
+  problems.push("d3 not found in any ops chunk; update D3_MODULE in check-bundle.mjs.");
+}
+for (const [where, files] of [
+  ["/play", play],
+  ["Workbench", workbench],
+]) {
+  for (const file of files) {
+    const d3 = modulesOf(file).find((id) => id.startsWith(D3_MODULE));
+    if (d3) problems.push(`${where} chunk ${file} holds d3: ${d3}.`);
+  }
+}
+if (!Object.values(chunkModules).some((ids) => ids.some((id) => id.startsWith(THREE_MODULE)))) {
+  problems.push("three.js not found in the chunk module map; update THREE_MODULE.");
+}
+for (const file of ops) {
+  const three = modulesOf(file).find((id) => id.startsWith(THREE_MODULE));
+  if (three || threeChunks.includes(file)) {
+    problems.push(`Ops chunk ${file} holds three.js${three ? `: ${three}` : ""}.`);
+  }
+}
+
 const sceneChunks = [...closure(keysWhere((key) => manifest[key].isDynamicEntry))].filter(
   (file) => !home.has(file),
 );
@@ -154,6 +205,9 @@ await writeFile(
       workbenchGzipBytes: workbenchGzip,
       workbenchBudgetBytes: WORKBENCH_BUDGET_BYTES,
       workbenchChunks: Object.fromEntries(workbenchSizes),
+      opsGzipBytes: opsGzip,
+      opsBudgetBytes: OPS_BUDGET_BYTES,
+      opsChunks: Object.fromEntries(opsSizes),
       threeChunks,
       sceneChunks,
     },
@@ -164,7 +218,7 @@ await writeFile(
 await rm(path.join(clientDir, ".vite"), { recursive: true, force: true });
 
 console.warn(
-  `Bundle: /play adds ${(playGzip / 1000).toFixed(1)} kB gzip (budget ${PLAY_BUDGET_BYTES / 1000} kB); workbench adds ${(workbenchGzip / 1000).toFixed(1)} kB (budget ${WORKBENCH_BUDGET_BYTES / 1000} kB); three.js in ${threeChunks.join(", ")}.`,
+  `Bundle: /play adds ${(playGzip / 1000).toFixed(1)} kB gzip (budget ${PLAY_BUDGET_BYTES / 1000} kB); workbench adds ${(workbenchGzip / 1000).toFixed(1)} kB (budget ${WORKBENCH_BUDGET_BYTES / 1000} kB); ops page adds ${(opsGzip / 1000).toFixed(1)} kB (budget ${OPS_BUDGET_BYTES / 1000} kB); three.js in ${threeChunks.join(", ")}.`,
 );
 if (problems.length > 0) {
   for (const problem of problems) console.error(problem);

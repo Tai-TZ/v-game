@@ -3,8 +3,8 @@ import { BACK_TO_LEVELS } from "~/features/workbench/copy";
 import type { SimulationLevel } from "~/features/workbench/api";
 
 /**
- * A simulation level's page until its station is built (ops plan Task 4 swaps in OpsLevelPage).
- * It names the level and says the station is opening; it never renders the workbench.
+ * A simulation level's page while its lazy chunk (OpsLevelPage) loads: the Suspense fallback of
+ * the level route. It names the level and says the station is opening; never the workbench.
  */
 export function OpsLevelPlaceholder({ level }: { level: SimulationLevel }) {
   return (

@@ -1,0 +1,150 @@
+import { useCallback, useId, useState, type ReactElement } from "react";
+
+import { PageFrame } from "~/components/PageFrame";
+import { buttonClass } from "~/components/ui/button";
+import type { SimulationLevel } from "~/features/workbench/api";
+import { BACK_TO_LEVELS, VIZ_STAMP } from "~/features/workbench/copy";
+
+import { Board } from "./Board";
+import { SAMPLE_SEED, STARTER } from "./config";
+import { CARDS_VI, PAGE_VI, percent, seconds } from "./copy";
+import { configOf, knobsOf, sameConfig, type KnobState } from "./knobState";
+import { Knobs } from "./Knobs";
+import { Overlay } from "./Overlay";
+import { simulate, type SimResult } from "./simulate";
+import { StatCards } from "./StatCards";
+
+interface Play {
+  knobs: KnobState;
+  result: SimResult;
+  /** The run before the last knob change: the ghost on the overlay and the cards. */
+  previous: SimResult | null;
+}
+
+const opening = (): Play => ({
+  knobs: knobsOf(STARTER),
+  result: simulate(STARTER, SAMPLE_SEED),
+  previous: null,
+});
+
+/** A knob change re-runs the sample seed at once (0 calls); one that changes nothing does not. */
+export function nextPlay(play: Play, knobs: KnobState): Play {
+  const config = configOf(knobs);
+  if (sameConfig(config, configOf(play.knobs))) return { ...play, knobs };
+  return { knobs, result: simulate(config, SAMPLE_SEED), previous: play.result };
+}
+
+/**
+ * Trạm vận hành · Giờ cao điểm (rush-hour.md), a lazy chunk of `/play/:zoneId/:levelId`. The
+ * whole level runs in the browser on the sample seed, so it opens while the API sleeps and
+ * stores nothing (the projector, `?chieu=1`, has nothing to skip).
+ *
+ * Top to bottom: the title with its "Mô phỏng" stamp, the story with anh Tùng's line, the
+ * knobs, the stat cards, then the board: the per-minute table, and the d3 overlay beside it
+ * from `lg` (below `lg` behind "Xem biểu đồ").
+ */
+export default function OpsLevelPage({ level }: { level: SimulationLevel }): ReactElement {
+  const [play, setPlay] = useState(opening);
+  const [chartOpen, setChartOpen] = useState(false);
+  const change = useCallback((knobs: KnobState) => setPlay((p) => nextPlay(p, knobs)), []);
+  const chartId = useId();
+  const { stats } = play.result;
+
+  return (
+    <PageFrame back={`/play/${level.zoneId}`} backLabel={BACK_TO_LEVELS} width="6xl">
+      <div data-ops-page="">
+        <div className="max-w-prose">
+          <div aria-hidden="true" className="h-[5px] w-12 bg-brand" />
+          <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{level.title}</h1>
+            <span
+              data-ops-stamp=""
+              className="inline-flex items-center rounded-sm bg-brand-tint px-2 py-0.5 text-xs font-semibold text-ink"
+            >
+              {VIZ_STAMP.simulation}
+            </span>
+          </div>
+          <p className="mt-3 text-lg text-fg-muted">{level.brief}</p>
+          <p className="mt-2 text-sm text-fg-muted">{PAGE_VI.stampNote}</p>
+
+          <section
+            aria-labelledby={`${chartId}-scene`}
+            data-ops-scene=""
+            className="mt-6 rounded-md border border-line bg-surface p-4"
+          >
+            <h2 id={`${chartId}-scene`} className="text-sm font-semibold">
+              {PAGE_VI.sceneHeading}
+            </h2>
+            <p className="mt-2 text-sm">{PAGE_VI.story}</p>
+            <p className="mt-2 rounded-sm bg-subtle px-3 py-2 font-mono text-sm">
+              {PAGE_VI.screen}
+            </p>
+            <figure className="mt-3 text-sm">
+              <figcaption>
+                <span className="font-bold">{PAGE_VI.npc.name}</span>{" "}
+                <span className="text-fg-muted">· {PAGE_VI.npc.role}</span>
+              </figcaption>
+              <blockquote data-ops-npc-line="" className="mt-1">
+                {PAGE_VI.tung}
+              </blockquote>
+            </figure>
+          </section>
+        </div>
+
+        <section aria-labelledby={`${chartId}-knobs`} className="mt-10">
+          <h2 id={`${chartId}-knobs`} className="text-lg font-semibold">
+            {PAGE_VI.knobsHeading}
+          </h2>
+          <p className="mt-1 max-w-prose text-sm text-fg-muted">{PAGE_VI.knobsLede}</p>
+          <Knobs value={play.knobs} onChange={change} />
+        </section>
+
+        <section aria-labelledby={`${chartId}-stats`} className="mt-10">
+          <h2 id={`${chartId}-stats`} className="text-lg font-semibold">
+            {PAGE_VI.statsHeading}
+          </h2>
+          <StatCards result={play.result} previous={play.previous} />
+          {/* One short sentence per re-run, for a reader who cannot see the cards change. */}
+          <p role="status" className="sr-only">
+            {play.previous
+              ? CARDS_VI.live(
+                  percent(stats.answeredIn20Pct),
+                  seconds(stats.p95),
+                  stats.providerCalls,
+                )
+              : ""}
+          </p>
+        </section>
+
+        <section aria-labelledby={`${chartId}-board`} className="mt-10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id={`${chartId}-board`} className="text-lg font-semibold">
+              {PAGE_VI.boardHeading}
+            </h2>
+            <button
+              type="button"
+              data-ops-chart-toggle=""
+              aria-expanded={chartOpen}
+              aria-controls={chartId}
+              onClick={() => setChartOpen((open) => !open)}
+              className={buttonClass("secondary", "motion-reduce:transition-none lg:hidden")}
+            >
+              {chartOpen ? PAGE_VI.hideChart : PAGE_VI.showChart}
+            </button>
+          </div>
+          <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+            <Board result={play.result} />
+            {/* The overlay is the extra (spec §4 decision 9): always beside the table from `lg`,
+                below it only on request. Mounted either way, so the toggle is instant. */}
+            <div id={chartId} className={chartOpen ? "block" : "hidden lg:block"}>
+              <Overlay result={play.result} previous={play.previous} />
+            </div>
+          </div>
+        </section>
+
+        {/* Task 5 slot: the grade on the hidden seeds, the stars (recordStars), anh Tùng's
+            diagnosis, the hints and Lật mặt sau go here, after the board. */}
+      </div>
+    </PageFrame>
+  );
+}
