@@ -391,10 +391,10 @@ test("stands the room's label over the operator, DOM only, and a click walks to 
   page,
   consoleErrors,
 }) => {
-  test.slow(); // a walk across the campus in software WebGL
   await mockApi(page);
   await page.goto("/play?debug=frames");
   await waitForIdleScene(page);
+  const names = await npcNames(page);
   const label = page.locator('[data-zone-label="operations"]');
   await expect(label).toHaveText("Trạm vận hành · Đang mở");
   // Revealed by the frame loop over her spot, inside the viewport, beside nothing in WebGL.
@@ -403,11 +403,30 @@ test("stands the room's label over the operator, DOM only, and a click walks to 
   const width = page.viewportSize()?.width ?? 0;
   expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+
+  // From the spawn the walk is 40 units round the main building: seconds at full speed, over a
+  // minute in software WebGL under load (dt is capped per frame). Only its start is timed here.
+  const player = () => page.locator("html").getAttribute("data-player");
+  const spawn = await player();
   await label.click();
-  const names = await npcNames(page);
-  await expect(page.getByRole("dialog", { name: titleOf(names.operator.name) })).toBeVisible({
-    timeout: 30_000,
-  });
+  await expect.poll(player).not.toBe(spawn);
+
+  // Its end, frame-rate free: stand where she is talked to (the list's talk puts the player
+  // there), then a click on her label is a walk of no length that ends in her dialog, as her
+  // badge's does. A label that walked anywhere else, or forgot to talk, opens nothing.
+  await page.getByRole("button", { name: "Các khu" }).click();
+  await page
+    .locator("#hub-zone-list")
+    .getByRole("button", { name: `Nói chuyện với ${names.operator.name}`, exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: titleOf(names.operator.name) });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#hub-zone-list")).toBeHidden();
+  await label.click();
+  await expect(dialog).toBeVisible();
   expect(consoleErrors).toEqual([]);
 });
 
