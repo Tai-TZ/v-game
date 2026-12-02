@@ -333,12 +333,13 @@ describe("Lật mặt sau", () => {
     );
     const text = side?.textContent ?? "";
     expect(text).toContain("1 − 0,99¹⁰ ≈ 9,6 %");
-    // Spacing and jitter can move a grade in this model (equal jitter shortens the wait), so the
-    // copy neither says they change nothing nor that they earn a star.
+    // Spacing and jitter can move a grade in this model (a longer backoff finds the window
+    // emptier; equal jitter shortens the wait), so the copy neither says they change nothing
+    // nor that they earn a star, and the missing herd is not given as the reason.
     const jitter = container.querySelector("[data-ops-jitter]")?.textContent ?? "";
     expect(jitter).toBe(BACKSIDE_VI.jitter);
     expect(jitter).toContain(
-      "giãn cách hay jitter không được chấm riêng: sao chỉ nhìn kết quả, gồm tỉ lệ trả lời trong 20 s, số lần gọi và thử lại mỗi phút, và việc sinh viên thường không bị chặn.",
+      "đàn không hiện ra ở đây. Giãn cách và jitter không được chấm riêng: sao chỉ nhìn kết quả, gồm tỉ lệ trả lời trong 20 s, số lần gọi và thử lại mỗi phút, và việc sinh viên thường không bị chặn.",
     );
     expect(jitter).not.toMatch(/đổi số sao|không đổi|được sao|thêm sao|chìa khoá|hẹn của 429/);
     const latency = container.querySelector("[data-ops-latency]")?.textContent ?? "";

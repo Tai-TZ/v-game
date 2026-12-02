@@ -111,11 +111,18 @@ export function loadShape(seed: number): LoadShape {
  * §7 lời giải mẫu.
  *
  * Ruling (Task 3 review): the hourglass fix the grade rewards is "tôn trọng thời gian chờ của
- * 429": respect retry-after, so a 429 is never resent to the model that refused it. Backoff
- * and jitter earn no star here: the provider window is a sliding 60 s count with no
- * synchronised herd, so spreading resends changes no grade. Jitter is taught on the backside
- * (Task 5). It is equal jitter (simulate.ts rule 4), so it never costs a star either: over a
- * 2,880-config grid on the hidden seeds, jitter on and off grade the same.
+ * 429": respect retry-after, so a 429 is never resent to the model that refused it. The
+ * provider window is a sliding 60 s count with no synchronised herd, so jitter has no herd to
+ * break here; it is taught on the backside (Task 5).
+ *
+ * Ruling (final review I1): a primary 429 or 503 goes to Ray dự phòng before any same-model
+ * retry (simulate.ts rule 6), so the backoff only delays resends that come after the switch.
+ * Waiting longer before a resend then never hurts: with retry-after off, raising the backoff
+ * from 0 to 1 s never lowers the reference's stars, and from 2 s it can earn star 2, because a
+ * later resend finds the window emptier. Equal jitter waits 0.5–1× the backoff, so with
+ * retry-after off it can resend sooner into a full window and cost star 2; with retry-after
+ * on, the graded fix, the reference and hint 3 grade the same with and without it
+ * (calibration.test.ts).
  */
 export const REFERENCE: OpsConfig = {
   warmup: true,
@@ -130,7 +137,9 @@ export type NaiveId = "G-N1" | "G-N2" | "G-N3" | "G-N4" | "G-N5" | "G-N6";
 
 /** §7 cấu hình ngây thơ: each is the reference with one toy set the naive way. */
 export const NAIVE: Record<NaiveId, OpsConfig> = {
-  // Thử lại 5 lần, giãn cách 0, không jitter (and so no waiting for retry-after either).
+  // Thử lại 5 lần, giãn cách 0, không jitter (and so no waiting for retry-after either). The
+  // fallback still takes each primary refusal first; the storm is the fallback's own 429s
+  // resent at once.
   "G-N1": {
     ...REFERENCE,
     retry: { max: 5, backoff_s: 0, jitter: false, respect_retry_after: false },

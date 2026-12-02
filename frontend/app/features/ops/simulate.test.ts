@@ -271,6 +271,51 @@ describe("simulate", () => {
     }
   });
 
+  it("switches a refused primary call to the fallback before any same-model retry", () => {
+    // Rule 6: a primary resend only happens when the fallback could not take the question:
+    // fewer than min_time_left_s left at the refusal, the fallback resting, or already tried.
+    const minLeft = 15_000;
+    let primaryRetries = 0;
+    let switches = 0;
+    for (const respect_retry_after of [false, true])
+      for (const max of [1, 3, 5] as const)
+        for (const backoff_s of [0, 1, 4] as const) {
+          const c: OpsConfig = {
+            ...REFERENCE,
+            retry: { max, backoff_s, jitter: false, respect_retry_after },
+            fallback: { min_time_left_s: minLeft / 1_000 },
+          };
+          for (const seed of [SAMPLE_SEED, ...HIDDEN_SEEDS]) {
+            const r = simulate(c, seed);
+            const fallback429s = calls(r, "fallback").filter((e) => e.outcome === "429");
+            const byQ = new Map<number, SimResult["events"]>();
+            for (const e of calls(r)) byQ.set(e.question, [...(byQ.get(e.question) ?? []), e]);
+            for (const evs of byQ.values()) {
+              evs.forEach((cur, i) => {
+                if (cur.model === "fallback" && cur.retry === 0) switches++;
+                if (cur.model !== "primary" || cur.retry === 0) return;
+                primaryRetries++;
+                const refusal = evs[i - 1];
+                const triedFallback = evs.slice(0, i).some((e) => e.model === "fallback");
+                const left = refusal ? refusal.t_arrived + MODEL.sloMs - refusal.t_done : 0;
+                const at = refusal?.t_done ?? 0;
+                // With retry-after respected, a fallback resting after its own 429 cannot take it.
+                const resting =
+                  respect_retry_after &&
+                  fallback429s.some((e) => e.t_done <= at && e.t_done + e.retryAfter > at);
+                expect(triedFallback || resting || left < minLeft).toBe(true);
+              });
+            }
+            // Every send to the fallback, a resend too, keeps the guard.
+            for (const e of calls(r, "fallback")) {
+              expect(e.t_arrived + MODEL.sloMs - e.t_sent).toBeGreaterThanOrEqual(minLeft);
+            }
+          }
+        }
+    expect(switches).toBeGreaterThan(0);
+    expect(primaryRetries).toBeGreaterThan(0);
+  });
+
   it("fills the per-minute table from the events", () => {
     const r = simulate(REFERENCE, SAMPLE_SEED);
     expect(r.perMinute.map((m) => m.minute)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);

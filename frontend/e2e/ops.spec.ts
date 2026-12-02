@@ -316,6 +316,43 @@ for (const viewport of VIEWPORTS) {
       expect(consoleErrors).toEqual([]);
     });
 
+    test("leads from the hub to a level that plays with every zone request aborted", async ({
+      page,
+    }) => {
+      // A sleeping API (final review I2): neither the zone list nor the zone answers. The way
+      // in is the operator, and the zone page opens from the bundle.
+      await mockApi(page);
+      const asked: string[] = [];
+      await page.route("**/api/zones**", (route) => {
+        asked.push(new URL(route.request().url()).pathname);
+        return route.abort();
+      });
+      await page.goto("/play");
+      const names = await npcNames(page);
+      await page.getByRole("button", { name: "Các khu" }).click();
+      await page
+        .locator("#hub-zone-list")
+        .getByRole("button", { name: `Nói chuyện với ${names.operator.name}`, exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", { name: titleOf(names.operator.name) });
+      await dialog.getByRole("button", { name: "Vào Trạm vận hành" }).click();
+      await expect(page).toHaveURL(/\/play\/operations$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Trạm vận hành" })).toBeVisible();
+      expect(asked).toContain("/api/zones/operations");
+      await page.getByRole("link", { name: "Vào màn Giờ cao điểm" }).click();
+      await expect(page).toHaveURL(/\/play\/operations\/ops-rush-hour$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Giờ cao điểm" })).toBeVisible();
+      // It plays: a knob re-runs the night and the grade answers, all in the browser.
+      await expect(cardValue(page, "calls")).toHaveText("500");
+      await page.getByLabel("Đánh thức API trước 19:00").check();
+      await expect(page.locator('[data-ops-card="calls"] [data-ops-before]')).toHaveText(
+        "trước: 500",
+      );
+      await page.getByRole("button", { name: "Chấm trên 3 đêm ẩn" }).click();
+      await expect(page.locator("[data-ops-stars]")).toHaveText("0/3 sao");
+      expect(await sideways(page)).toBe(0);
+    });
+
     test("has the operator offer the room first, under its card, and lead there", async ({
       page,
       consoleErrors,

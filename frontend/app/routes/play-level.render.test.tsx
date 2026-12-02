@@ -38,8 +38,12 @@ describe("the level route for a simulation level", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Giờ cao điểm");
     expect(screen.getByText("Đang mở trạm…").getAttribute("role")).toBe("status");
     expect(container.querySelector("[style]")).toBeNull();
+    // The page's own width, so nothing jumps when the page replaces it.
+    const width = () => container.querySelector("main")?.className.match(/max-w-\w+/)?.[0];
+    expect(width()).toBe("max-w-6xl");
     // Then the page itself, from its own chunk.
     await waitFor(() => expect(container.querySelector("[data-ops-page]")).not.toBeNull());
+    expect(width()).toBe("max-w-6xl");
     expect(container.querySelector("[data-ops-placeholder]")).toBeNull();
     expect(container.querySelector("[data-ops-board]")).not.toBeNull();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Giờ cao điểm");

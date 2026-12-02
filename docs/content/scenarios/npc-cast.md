@@ -128,6 +128,9 @@ Bốn người đứng trong khuôn viên, nói được ngay cả khi khu của
 - **Vai:** trực trạm chiller sau nhà chính; chi phí, độ trễ theo phân vị, báo động, che PII trong log.
 - **Giọng:** điềm tĩnh, nói bằng xác suất và phân vị, không thích chữ "trung bình". Xưng "cô", gọi "em".
 - **Áo:** áo khoác mỏng xanh xô thơm, quần tối.
+- **Lời chào (sửa 2026-12-02, rà soát cuối):** hai lượt, chỉ hứa điều màn Giờ cao điểm dạy (giới hạn lượt gọi, thử lại, độ trễ ở phần đuôi); hoá đơn và báo động chờ màn Phòng điều khiển.
+  - "Chào em, cô trực trạm vận hành: ở đây có máy lạnh, mấy cái đồng hồ đo và một chiếc điện thoại ít khi được yên."
+  - "Cô dạy cách giữ trợ lý chạy ổn lúc đông người: giới hạn lượt gọi, thử lại cho khéo, và đo xem người chờ lâu nhất phải chờ bao lâu."
 - **Khi Trạm vận hành mở (thêm 2026-12-02):** cô dẫn tới khu `operations` (nút "Vào Trạm vận hành" trong hộp thoại) và bàn giao cho anh Tùng. Trạm không có toà nhà: nhãn "Trạm vận hành" trên khuôn viên đứng ngay trên đầu cô. Ba lượt khi khu mở, mỗi lần ghé một lượt:
   - "Trạm mở rồi, anh Tùng đang chờ em ở bảng đèn giờ cao điểm. Thử lại dồn dập lúc máy chủ quá tải chỉ làm hàng chờ dài thêm."
   - "Cô không hỏi trung bình chờ bao lâu. Cô hỏi một trăm người thì người thứ chín mươi lăm chờ bao nhiêu giây."

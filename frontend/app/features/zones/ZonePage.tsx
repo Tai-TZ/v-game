@@ -15,7 +15,7 @@ import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { SessionExport } from "~/features/session/SessionExport";
 
-import type { ZonePageData } from "./api";
+import type { ZonePageData } from "./page";
 import type { Zone } from "./schema";
 import { ConceptChips, IncidentBadge, zoneBar, ZoneStatusText } from "./ui";
 

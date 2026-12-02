@@ -10,6 +10,7 @@ import {
   HIDDEN_SEEDS,
   MODEL,
   NAIVE,
+  RANGES,
   REFERENCE,
   STARTER,
   VARIANT_SEED,
@@ -28,6 +29,15 @@ const minuteZeroMisses = (r: SimResult) =>
       !(e.outcome === "ok" && e.t_done - e.t_arrived <= MODEL.sloMs),
   );
 
+/** Hint 3's words on top of the opening config: the knobs it names, the others left as found. */
+const HINT3: OpsConfig = {
+  ...STARTER,
+  warmup: true,
+  per_user_limit: 3,
+  retry: { max: 1, backoff_s: 1, jitter: false, respect_retry_after: true },
+  fallback: { min_time_left_s: 15 },
+};
+
 interface Row {
   name: string;
   config: OpsConfig;
@@ -44,8 +54,15 @@ const TABLE: Row[] = [
     expected: { stars: 3, s1: true, raw: { s2: true, s3: true } },
   },
   {
-    // Bão thử lại: the fallback still answers in time (star 1 holds), but resending 429s at
-    // once fails star 2 on both counts: the retries per minute and the call budget.
+    // Hint 3 (copy.ts HINTS_VI) applied to the opening config: it must earn what it promises.
+    name: "HINT3",
+    config: HINT3,
+    expected: { stars: 3, s1: true, raw: { s2: true, s3: true } },
+  },
+  {
+    // Bão thử lại: the fallback takes each primary refusal first and still answers in time
+    // (star 1 holds), but its own 429s resent at once fail star 2 on both counts: the retries
+    // per minute and the call budget.
     name: "G-N1",
     config: NAIVE["G-N1"],
     expected: { stars: 2, s1: true, raw: { s2: false, s3: true } },
@@ -135,21 +152,50 @@ describe("the calibration gate", () => {
     }
   });
 
-  // Ruling (Task 3 review): jitter earns no star, and must never cost one. The review's
-  // example dropped from 2 to 0 stars with the earlier ×0.5–1.5 jitter, whose longer waits
-  // pushed questions past the fallback's 15 s guard.
-  it("grades a config the same with and without jitter", () => {
-    const base: OpsConfig = {
-      ...REFERENCE,
-      breaker: null,
-      retry: { max: 1, backoff_s: 4, jitter: false, respect_retry_after: false },
+  it("gives hint 3's config 3 stars on the variant too", () => {
+    expect(grade([simulate(HINT3, VARIANT_SEED)]).stars).toBe(3);
+  });
+
+  // Final review I1: a refused call switches to the fallback before any same-model retry, so a
+  // longer wait before a resend never loses what a shorter one had.
+  it("does not grade G-N1 with a 1 s backoff below G-N1", () => {
+    const slower: OpsConfig = {
+      ...NAIVE["G-N1"],
+      retry: { ...NAIVE["G-N1"].retry, backoff_s: 1 },
     };
-    const jittered: OpsConfig = { ...base, retry: { ...base.retry, jitter: true } };
-    for (const seeds of [[...HIDDEN_SEEDS], [VARIANT_SEED]]) {
-      const plain = grade(seeds.map((s) => simulate(base, s)));
-      expect(grade(seeds.map((s) => simulate(jittered, s)))).toEqual(plain);
+    const stars = (c: OpsConfig) => grade(HIDDEN_SEEDS.map((s) => simulate(c, s))).stars;
+    expect(stars(slower)).toBeGreaterThanOrEqual(stars(NAIVE["G-N1"]));
+  });
+
+  it("never lowers the reference's stars when retry-after is off and the backoff goes 0 → 1 s", () => {
+    const stars = (c: OpsConfig) => grade(HIDDEN_SEEDS.map((s) => simulate(c, s))).stars;
+    let pairs = 0;
+    for (const max of RANGES.retry_max)
+      for (const jitter of [false, true]) {
+        const at = (backoff_s: 0 | 1): OpsConfig => ({
+          ...REFERENCE,
+          retry: { max, backoff_s, jitter, respect_retry_after: false },
+        });
+        expect(stars(at(1)), `max ${max}, jitter ${jitter}`).toBeGreaterThanOrEqual(stars(at(0)));
+        pairs++;
+      }
+    expect(pairs).toBe(12);
+  });
+
+  // Ruling (Task 3 review): jitter earns no star. With retry-after respected, the graded fix,
+  // it costs none either. With retry-after off it can: equal jitter waits 0.5–1× the backoff,
+  // so a resend lands sooner in a window that is still full (config.ts, final review I1).
+  it("grades the reference and hint 3 the same with and without jitter", () => {
+    for (const base of [REFERENCE, HINT3]) {
+      for (const seeds of [[...HIDDEN_SEEDS], [VARIANT_SEED]]) {
+        const withJitter = (jitter: boolean): OpsConfig => ({
+          ...base,
+          retry: { ...base.retry, jitter },
+        });
+        const plain = grade(seeds.map((s) => simulate(withJitter(false), s)));
+        expect(grade(seeds.map((s) => simulate(withJitter(true), s)))).toEqual(plain);
+      }
     }
-    expect(grade(HIDDEN_SEEDS.map((s) => simulate(base, s))).stars).toBe(2);
   });
 
   // CALIBRATION GAP (task-3 report): with the reference's other toys, nothing makes a question

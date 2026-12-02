@@ -67,7 +67,7 @@ export const KNOBS_VI = {
   breaker: {
     legend: "Cầu dao",
     toggle: "Bật cầu dao",
-    after: "Mở sau số lỗi liên tiếp",
+    after: "Mở sau số lỗi 503 liên tiếp",
     afterUnit: (n: number) => `${n} lỗi`,
     open: "Thời gian mở",
   },
@@ -121,7 +121,7 @@ export const OVERLAY_VI = {
   title: "Giờ cao điểm trên seed mẫu, 19:00 đến 19:10",
   caption: (peak: number) =>
     `Đỉnh ${peak} lời gọi trong 60 s ở model chính, trong khi provider chỉ nhận 15.`,
-  rpm: "Lời gọi trong 60 s gần nhất",
+  rpm: "Lời gọi gửi đi trong 60 s (kể cả bị 429)",
   limit: "Trần 15",
   primary: "Model chính",
   fallback: "Model dự phòng",
@@ -129,8 +129,9 @@ export const OVERLAY_VI = {
   r429: "429",
   retries: "Thử lại",
   rider: "Người chạy script",
-  riderOk: "được trả lời",
-  riderRefused: "bị chặn hoặc hỏng",
+  riderOkLegend: "Người chạy script được trả lời",
+  riderRefusedLegend: "Người chạy script bị chặn hoặc hỏng",
+  legend: "Chú giải biểu đồ",
   waits: "Thời gian chờ của sinh viên thường",
   slo: "SLO 20 s",
   unanswered: "Không được trả lời",
@@ -152,7 +153,7 @@ export const GRADE_VI = {
   pass: "Đạt",
   fail: "Chưa đạt",
   rules: [
-    "Ít nhất 90 % câu của sinh viên thường được trả lời trong 20 s, ở mỗi đêm.",
+    "Ít nhất 90 % câu của sinh viên thường qua Cửa xoay được trả lời trong 20 s, ở mỗi đêm.",
     "Số lời gọi provider không quá 1,5 lần số câu được trả lời, và không phút nào quá 5 lần thử lại.",
     "Người chạy script nhận không quá 3 câu mỗi phút, và không sinh viên thường nào bị Cửa xoay chặn.",
   ],
@@ -256,7 +257,7 @@ export const BACKSIDE_VI = {
     `${max === 0 ? "Không thử lại" : `Thử lại tối đa ${max} lần, giãn cách ${backoff} s${jitter ? ", có jitter" : ""}`}; ${respect ? "chờ đúng hẹn của 429" : "không chờ hẹn của 429"}`,
   yourLimits: "Cố định trong mô phỏng: cửa sổ trượt 60 s, 15 lời gọi/phút mỗi model, trần ngày 500",
   yourLimit: (n: number) => `${n} câu mỗi phút cho mỗi người`,
-  yourBreaker: (after: number, open: number) => `Mở sau ${after} lỗi liên tiếp, mở ${open} s`,
+  yourBreaker: (after: number, open: number) => `Mở sau ${after} lỗi 503 liên tiếp, mở ${open} s`,
   yourQueue: (s: number, respect: boolean) =>
     respect ? `Chờ tối đa ${s} s` : `${s} s, chưa có tác dụng khi không chờ hẹn của 429`,
   realHeading: "Ngoài đời thật",
@@ -269,7 +270,7 @@ export const BACKSIDE_VI = {
   ],
   jitterHeading: "Vì sao vẫn nên giãn cách và thêm jitter",
   jitter:
-    "Ở nhiều provider thật, giới hạn hồi lại theo từng khung thời gian, nên mọi máy khách bị 429 cùng lúc sẽ cùng thử lại vào đúng một khoảnh khắc sau đó: cả đàn gọi lại, và cả đàn lại nhận 429. Giãn cách nhân đôi kéo các đợt ra xa nhau, còn jitter rải mỗi máy khách lệch đi một chút để đợt sau không dồn vào cùng một giây. Mô phỏng này đếm từng lời gọi trong cửa sổ trượt 60 s, không có khoảnh khắc hồi lại chung, nên đàn không hiện ra ở đây, và giãn cách hay jitter không được chấm riêng: sao chỉ nhìn kết quả, gồm tỉ lệ trả lời trong 20 s, số lần gọi và thử lại mỗi phút, và việc sinh viên thường không bị chặn.",
+    "Ở nhiều provider thật, giới hạn hồi lại theo từng khung thời gian, nên mọi máy khách bị 429 cùng lúc sẽ cùng thử lại vào đúng một khoảnh khắc sau đó: cả đàn gọi lại, và cả đàn lại nhận 429. Giãn cách nhân đôi kéo các đợt ra xa nhau, còn jitter rải mỗi máy khách lệch đi một chút để đợt sau không dồn vào cùng một giây. Mô phỏng này đếm từng lời gọi trong cửa sổ trượt 60 s, không có khoảnh khắc hồi lại chung, nên đàn không hiện ra ở đây. Giãn cách và jitter không được chấm riêng: sao chỉ nhìn kết quả, gồm tỉ lệ trả lời trong 20 s, số lần gọi và thử lại mỗi phút, và việc sinh viên thường không bị chặn.",
   latencyHeading: "Độ trễ trong mô phỏng (tạm)",
   latency: (pm: string, pmax: string, fm: string, fmax: string) =>
     `Chưa có log độ trễ thật của từng model, nên mô phỏng dùng số tạm: model chính trung vị ${pm} s, dài nhất ${pmax} s (tạm); model dự phòng trung vị ${fm} s, dài nhất ${fmax} s (tạm). Khi có log của engine, các số này sẽ được thay.`,

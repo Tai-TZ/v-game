@@ -11,7 +11,8 @@ const SCENE_DIR = path.resolve(process.cwd(), "app", "features", "campus", "scen
 /** Lower-case JSX tags in the scene's components whose class three.js exports (<mesh> → Mesh). */
 function threeElements(): Map<string, string> {
   const found = new Map<string, string>();
-  for (const name of readdirSync(SCENE_DIR)) {
+  // Recursive: a component moved into a subfolder still counts.
+  for (const name of readdirSync(SCENE_DIR, { recursive: true, encoding: "utf8" })) {
     if (!name.endsWith(".tsx") || name.endsWith(".test.tsx")) continue;
     const source = readFileSync(path.join(SCENE_DIR, name), "utf8");
     for (const [, tag = ""] of source.matchAll(/<([a-z][A-Za-z0-9]*)[\s/>]/g)) {

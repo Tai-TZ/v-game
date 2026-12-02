@@ -2,7 +2,7 @@ import { lazy, Suspense } from "react";
 import { useRevalidator } from "react-router";
 
 import { simLevel } from "~/features/ops/levels";
-import { OpsLevelPlaceholder } from "~/features/ops/OpsLevelPlaceholder";
+import { OpsBoundary, OpsLevelPlaceholder } from "~/features/ops/OpsLevelPlaceholder";
 import { useRecordVisit } from "~/features/progress/useRecordVisit";
 import { loadLevelPage, type LevelPageData } from "~/features/workbench/api";
 import { LevelPage, LevelPageSkeleton } from "~/features/workbench/WorkbenchPage";
@@ -44,12 +44,15 @@ export default function PlayLevel({ loaderData }: Route.ComponentProps) {
   const ready = loaderData.kind === "ready" ? loaderData : null;
   useRecordVisit(sim?.zoneId ?? ready?.zoneId ?? null, sim?.id ?? ready?.env.level.id ?? null);
   // A simulation runs in the browser and has no bench: never the workbench. The placeholder
-  // holds the title and brief while the station's chunk arrives.
+  // holds the title and brief while the station's chunk arrives, and stays with "Tải lại trang"
+  // if it never does.
   if (loaderData.kind === "simulation") {
     return (
-      <Suspense fallback={<OpsLevelPlaceholder level={loaderData.level} />}>
-        <OpsLevelPage level={loaderData.level} />
-      </Suspense>
+      <OpsBoundary level={loaderData.level}>
+        <Suspense fallback={<OpsLevelPlaceholder level={loaderData.level} />}>
+          <OpsLevelPage level={loaderData.level} />
+        </Suspense>
+      </OpsBoundary>
     );
   }
   return <LevelPage data={loaderData} onRetry={() => void revalidator.revalidate()} />;

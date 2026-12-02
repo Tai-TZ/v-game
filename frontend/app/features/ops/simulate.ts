@@ -25,9 +25,12 @@
  *    `queue_max_wait_s` after it reached the gateway gets "đang quá tải"; so does one that no
  *    usable model can take before then, at once.
  *    Off: there is no rest and no queue; a 429 is resent after the backoff like a 503.
- * 6. Ray dự phòng: when the primary refused and no primary retry is left (or the primary
- *    rests), the question goes to the fallback, only with at least `min_time_left_s` left
- *    before its 20 s deadline. Answers that land after 20 s count as answered and as SLO misses.
+ * 6. Ray dự phòng (rush-hour.md §5, the engine): a primary 429 or 503 switches the question to
+ *    the fallback BEFORE any same-model retry, when the fallback is on, untried for this
+ *    question, not resting, and the question has at least `min_time_left_s` left before its
+ *    20 s deadline. Only when it is off or not eligible do the hourglass's same-model retries
+ *    run. Every send to the fallback, a resend included, keeps that guard. Answers that land
+ *    after 20 s count as answered and as SLO misses.
  * 7. Cầu dao: N consecutive server errors (503, either model) open it for `open_s`; while
  *    open every send fails fast ("breaker"). It closes by itself after `open_s`. A 429 is a
  *    rate limit, not a fault: it neither counts nor resets the run; a success resets it.
@@ -133,6 +136,8 @@ interface Question {
   settled: boolean;
   /** Non-zero while waiting in the gateway queue: the stay's serial. */
   queued: number;
+  /** While queued for a switch after a 503: the only model this stay may leave for. */
+  pin: ModelId | null;
 }
 
 interface ModelState {
@@ -274,6 +279,7 @@ export function simulateShape(config: OpsConfig, seed: number, shape: LoadShape)
     got429: { primary: false, fallback: false },
     settled: false,
     queued: 0,
+    pin: null,
   });
 
   shape.riderStartsMs.forEach((start, r) => {
@@ -409,13 +415,17 @@ export function simulateShape(config: OpsConfig, seed: number, shape: LoadShape)
     for (const q of queue) {
       if (q.settled || q.queued === 0) continue;
       // Prefer a model this question has not tried: a switch, not a retry.
-      const order: ModelId[] =
-        q.sends.primary > 0 ? ["fallback", "primary"] : ["primary", "fallback"];
+      const order: ModelId[] = q.pin
+        ? [q.pin]
+        : q.sends.primary > 0
+          ? ["fallback", "primary"]
+          : ["primary", "fallback"];
       const target = order.find(
         (m) => canUse(q, m, t) && !resting(m, t) && t >= models[m].nextFree,
       );
       if (target) {
         q.queued = 0;
+        q.pin = null;
         models[target].nextFree = t + MODEL.paceMs;
         sendCall(q, target, t);
       } else if (!order.some((m) => canUse(q, m, t))) {
@@ -434,7 +444,9 @@ export function simulateShape(config: OpsConfig, seed: number, shape: LoadShape)
 
   const enqueue = (q: Question, t: number): void => {
     const expiry = q.queueBy;
-    const usable = (["primary", "fallback"] as const).filter((m) => canUse(q, m, t));
+    const usable = (q.pin ? [q.pin] : (["primary", "fallback"] as const)).filter((m) =>
+      canUse(q, m, t),
+    );
     const earliest = Math.min(...usable.map((m) => Math.max(t, availableAt(m))));
     if (!(earliest <= expiry)) {
       settleWithoutCall(q, t, "overloaded");
@@ -452,21 +464,32 @@ export function simulateShape(config: OpsConfig, seed: number, shape: LoadShape)
     else sendCall(q, "primary", t);
   };
 
+  /**
+   * Rule 6: a primary refusal (429 or 503) switches to the fallback before any same-model
+   * retry, when the fallback is on, untried for this question, not resting, and has
+   * `min_time_left_s` to spare. Same as the engine: switch, do not resend.
+   */
+  const switchesToFallback = (q: Question, m: ModelId, t: number): boolean =>
+    m === "primary" && q.sends.fallback === 0 && fallbackEligible(q, t) && !resting("fallback", t);
+
   const onFail = (q: Question, m: ModelId, outcome: Outcome, t: number): void => {
     if (respect && outcome === "429") {
       enqueue(q, t);
       return;
     }
-    if (q.retries < config.retry.max) {
-      heap.push({ t: t + backoff(q.retries), k: "resend", q, model: m });
-      return;
-    }
-    if (m === "primary" && fallbackEligible(q, t)) {
+    if (switchesToFallback(q, m, t)) {
       if (respect) {
+        // Through the queue's pacing, to the fallback only: never a primary resend without
+        // its backoff.
+        q.pin = "fallback";
         enqueue(q, t);
         return;
       }
       sendCall(q, "fallback", t);
+      return;
+    }
+    if (q.retries < config.retry.max) {
+      heap.push({ t: t + backoff(q.retries), k: "resend", q, model: m });
       return;
     }
     settleWithoutCall(q, t, "overloaded");
@@ -501,6 +524,11 @@ export function simulateShape(config: OpsConfig, seed: number, shape: LoadShape)
       }
       case "resend": {
         if (e.q.settled) break;
+        // A resend to the slow model keeps rule 6's guard: not without `min_time_left_s`.
+        if (e.model === "fallback" && !fallbackEligible(e.q, t)) {
+          settleWithoutCall(e.q, t, "overloaded");
+          break;
+        }
         if (respect && resting(e.model, t)) enqueue(e.q, t);
         else sendCall(e.q, e.model, t);
         break;

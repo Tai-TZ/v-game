@@ -10,7 +10,9 @@
 //   - Trạm vận hành's simulation page (app/features/ops/, a lazy chunk of the level route) adds
 //     at most 60 kB of gzipped JS on top of the shell and the workbench, and holds d3; no /play
 //     chunk and no workbench chunk holds d3, and no ops chunk holds three.js (ops spec §4
-//     decisions 1 and 2).
+//     decisions 1 and 2);
+//   - the campus scene keeps the R3F catalogue diet: its chunks hold the scene's own catalogue
+//     and no /play chunk holds a class only the full three.js catalogue brings.
 // Writes build/bundle-report.json (read by the e2e suite) and removes the manifest from the
 // deployable output.
 import { readdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -189,6 +191,33 @@ for (const file of ops) {
   const three = modulesOf(file).find((id) => id.startsWith(THREE_MODULE));
   if (three || threeChunks.includes(file)) {
     problems.push(`Ops chunk ${file} holds three.js${three ? `: ${three}` : ""}.`);
+  }
+}
+
+// R3F's full three.js catalogue (vite.config.ts r3fCatalogue): the /play budget alone cannot
+// catch its return, since the pre-diet 299,660 B still fits under 300 kB. three.js arrives as
+// one module (node_modules/three/build/three.core.js), so its classes are not module ids: the
+// scene's closure must hold the redirect's own module, and no /play chunk may hold a string
+// only the full catalogue brings (ObjectLoader is never used by the scene).
+const SCENE_ENTRY = "app/features/campus/scene/CampusScene.tsx";
+const CATALOGUE_MODULE = "app/features/campus/scene/catalogue.ts";
+const FULL_CATALOGUE_SENTINEL = "THREE.ObjectLoader";
+if (!manifest[SCENE_ENTRY]) {
+  problems.push(`Campus scene chunk ${SCENE_ENTRY} not found in the manifest; update SCENE_ENTRY.`);
+} else {
+  const scene = closure([SCENE_ENTRY]);
+  const sceneModules = [...scene].flatMap(modulesOf);
+  if (!sceneModules.some((id) => id.startsWith(THREE_MODULE))) {
+    problems.push("three.js not found in the campus scene's chunks; update SCENE_ENTRY.");
+  }
+  if (!sceneModules.includes(CATALOGUE_MODULE)) {
+    problems.push(`Campus scene does not hold ${CATALOGUE_MODULE}: R3F's catalogue is back.`);
+  }
+}
+for (const file of play) {
+  const source = await readFile(path.join(clientDir, file), "utf8");
+  if (source.includes(FULL_CATALOGUE_SENTINEL)) {
+    problems.push(`/play chunk ${file} holds ${FULL_CATALOGUE_SENTINEL}: R3F's catalogue is back.`);
   }
 }
 

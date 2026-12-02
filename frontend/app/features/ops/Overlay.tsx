@@ -39,7 +39,8 @@ export function Overlay({
 
   return (
     <figure data-ops-overlay="" className="min-w-0">
-      {/* Below `lg` the figure scrolls inside its own box at a readable size; the page never
+      <Legend />
+      {/* Below `xl` the figure scrolls inside its own box at a readable size; the page never
           scrolls sideways. The region is focusable so a keyboard can scroll it. */}
       <div
         tabIndex={0}
@@ -113,15 +114,6 @@ export function Overlay({
             strokeWidth={2}
             className="stroke-success"
           />
-          <Legend
-            x={RIGHT}
-            y={LANES.rpm.top - 10}
-            items={[
-              { label: OVERLAY_VI.primary, mark: "stroke-brand" },
-              { label: OVERLAY_VI.fallback, mark: "stroke-success" },
-              { label: OVERLAY_VI.limit, mark: "stroke-danger", dashed: true },
-            ]}
-          />
 
           {/* 429 bursts, and the retries that echo after them. */}
           <text x={0} y={LANES.waves.top - 10} className="fill-fg text-[13px] font-semibold">
@@ -169,14 +161,6 @@ export function Overlay({
             strokeWidth={2}
             className="fill-warning/25 stroke-warning"
           />
-          <Legend
-            x={RIGHT}
-            y={LANES.waves.top - 10}
-            items={[
-              { label: OVERLAY_VI.r429, mark: "fill-danger/40", box: true },
-              { label: OVERLAY_VI.retries, mark: "stroke-warning" },
-            ]}
-          />
 
           {/* The rider: one tick per question, solid when answered. */}
           <text x={0} y={LANES.rider.top - 8} className="fill-fg text-[13px] font-semibold">
@@ -193,14 +177,6 @@ export function Overlay({
               className={tick.answered ? "fill-fg" : "fill-line-strong"}
             />
           ))}
-          <Legend
-            x={RIGHT}
-            y={LANES.rider.top - 8}
-            items={[
-              { label: OVERLAY_VI.riderOk, mark: "fill-fg", box: true },
-              { label: OVERLAY_VI.riderRefused, mark: "fill-line-strong", box: true },
-            ]}
-          />
 
           {/* The wait strip with the 20 s SLO line. */}
           <text x={0} y={LANES.unanswered.top - 10} className="fill-fg text-[13px] font-semibold">
@@ -266,14 +242,6 @@ export function Overlay({
           >
             20 s
           </text>
-          <Legend
-            x={RIGHT}
-            y={LANES.unanswered.top - 10}
-            items={[
-              { label: OVERLAY_VI.slo, mark: "stroke-danger", dashed: true },
-              { label: OVERLAY_VI.unanswered, mark: "fill-danger", box: true },
-            ]}
-          />
 
           {/* The shared time axis. */}
           {ticks.map((tick, index) => (
@@ -301,52 +269,44 @@ export function Overlay({
 
 interface LegendItem {
   label: string;
+  /** The mark's look: a line, a dashed line or a filled box, in the drawing's own colours. */
   mark: string;
-  dashed?: boolean;
-  box?: boolean;
 }
+
+const LINE = "inline-block h-0.5 w-4 shrink-0";
+const DASHED = "inline-block w-4 shrink-0 border-t-2 border-dashed";
+const BOX = "inline-block size-3 shrink-0";
 
 /**
- * Lays a legend out right to left with a fixed advance per character: SVG text cannot be
- * measured before it is drawn, and 6.2 units a character fits these 11-unit labels.
+ * Every mark of the drawing, named once in HTML above it (final review M2). Drawn in the SVG, the
+ * legends sat at the right edge, off screen at 375 px where the figure scrolls inside its box,
+ * and shrank with the figure. Here they wrap with the page and keep the page's type size.
  */
-function legendLayout(x: number, items: readonly LegendItem[]) {
-  const placed: (LegendItem & { textX: number; markX: number })[] = [];
-  let right = x;
-  for (const item of [...items].reverse()) {
-    const textX = right - item.label.length * 6.2;
-    const markX = textX - 18;
-    placed.push({ ...item, textX, markX });
-    right = markX - 12;
-  }
-  return placed;
-}
+const LEGEND: readonly LegendItem[] = [
+  { label: OVERLAY_VI.primary, mark: `${LINE} bg-brand` },
+  { label: OVERLAY_VI.fallback, mark: `${LINE} bg-success` },
+  { label: OVERLAY_VI.limit, mark: `${DASHED} border-danger` },
+  { label: OVERLAY_VI.r429, mark: `${BOX} bg-danger/40` },
+  { label: OVERLAY_VI.retries, mark: `${LINE} bg-warning` },
+  { label: OVERLAY_VI.riderOkLegend, mark: `${BOX} bg-fg` },
+  { label: OVERLAY_VI.riderRefusedLegend, mark: `${BOX} bg-line-strong` },
+  { label: OVERLAY_VI.slo, mark: `${DASHED} border-danger` },
+  { label: OVERLAY_VI.unanswered, mark: `${BOX} bg-danger` },
+];
 
-/** A right-aligned legend row: each item a short mark and its name. */
-function Legend({ x, y, items }: { x: number; y: number; items: LegendItem[] }) {
-  const placed = legendLayout(x, items);
+function Legend() {
   return (
-    <g aria-hidden="true">
-      {placed.map((item) => (
-        <g key={item.label}>
-          {item.box ? (
-            <rect x={item.markX} y={y - 8} width={12} height={8} className={item.mark} />
-          ) : (
-            <line
-              x1={item.markX}
-              x2={item.markX + 12}
-              y1={y - 4}
-              y2={y - 4}
-              strokeWidth={2}
-              strokeDasharray={item.dashed ? "4 2" : undefined}
-              className={item.mark}
-            />
-          )}
-          <text x={item.textX} y={y} className="fill-fg-muted text-[11px]">
-            {item.label}
-          </text>
-        </g>
+    <ul
+      data-ops-legend=""
+      aria-label={OVERLAY_VI.legend}
+      className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-muted"
+    >
+      {LEGEND.map((item) => (
+        <li key={item.label} data-ops-legend-item="" className="flex items-center gap-2">
+          <span aria-hidden="true" className={item.mark} />
+          {item.label}
+        </li>
       ))}
-    </g>
+    </ul>
   );
 }

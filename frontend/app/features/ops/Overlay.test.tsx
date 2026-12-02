@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { geometry, LANES, limitY, scalesFor, sloY } from "./chart";
 import { REFERENCE, SAMPLE_SEED, STARTER } from "./config";
+import { OVERLAY_VI } from "./copy";
 import { Overlay } from "./Overlay";
 import { simulate } from "./simulate";
 
@@ -67,6 +68,34 @@ describe("the d3 overlay, as drawn", () => {
     expect(container.querySelector('[data-ops-ghost="retry-wave"]')).not.toBeNull();
     expect(container.querySelectorAll('[data-ops-ghost="waits"] circle').length).toBeGreaterThan(0);
     expect(attr(container.querySelector("line[data-ops-rpm-limit]"), "y1")).toBe(limitY(both));
+  });
+
+  it("names every mark once, in an HTML legend above the scrolling drawing", () => {
+    const { container } = render(<Overlay result={starter} previous={null} />);
+    const legend = container.querySelector("[data-ops-legend]");
+    const region = container.querySelector('[role="region"]');
+    expect(legend?.tagName).toBe("UL");
+    // Outside the box that scrolls at 375 px, and before it.
+    expect(region?.contains(legend ?? null)).toBe(false);
+    expect(
+      legend && region && legend.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    const items = [...container.querySelectorAll("[data-ops-legend-item]")].map(
+      (item) => item.textContent,
+    );
+    expect(items).toEqual([
+      OVERLAY_VI.primary,
+      OVERLAY_VI.fallback,
+      OVERLAY_VI.limit,
+      OVERLAY_VI.r429,
+      OVERLAY_VI.retries,
+      OVERLAY_VI.riderOkLegend,
+      OVERLAY_VI.riderRefusedLegend,
+      OVERLAY_VI.slo,
+      OVERLAY_VI.unanswered,
+    ]);
+    const drawn = [...container.querySelectorAll("svg text")].map((text) => text.textContent);
+    for (const label of items) expect(drawn).not.toContain(label);
   });
 
   it("carries the Mô phỏng stamp and never an inline style", () => {

@@ -21,7 +21,7 @@ describe("the knob panel", () => {
       "Số câu mỗi phút cho mỗi người",
       "Số lần thử lại tối đa",
       "Giãn cách lần đầu, nhân đôi mỗi lần",
-      "Mở sau số lỗi liên tiếp",
+      "Mở sau số lỗi 503 liên tiếp",
       "Thời gian mở",
       "Chỉ chuyển khi câu còn ít nhất",
       "Chờ tối đa trong hàng",

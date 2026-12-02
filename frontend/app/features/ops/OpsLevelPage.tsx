@@ -224,10 +224,12 @@ export default function OpsLevelPage({ level }: { level: SimulationLevel }): Rea
               {chartOpen ? PAGE_VI.hideChart : PAGE_VI.showChart}
             </button>
           </div>
-          <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
+          <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
             <Board result={play.result} mark={record.hintsOpened >= 2} />
-            {/* The overlay is the extra (spec §4 decision 9): always beside the table from `lg`,
-                below it only on request. Mounted either way, so the toggle is instant. */}
+            {/* The overlay is the extra (spec §4 decision 9): always shown from `lg`, under the
+                table until `xl` and beside it from there (beside it at `lg`, its labels shrank
+                to about 8 px), and below `lg` only on request. Mounted either way, so the
+                toggle is instant. */}
             <div id={chartId} className={chartOpen ? "block" : "hidden lg:block"}>
               <Overlay result={play.result} previous={play.previous} />
             </div>
