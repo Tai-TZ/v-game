@@ -139,7 +139,9 @@ Bảng cấu hình thật của engine V-Game ([engine-v0.2](../../design/engine
 - `DAILY_LLM_CALL_CAP` 500 đếm mọi lần gọi mạng; hạn mức ngày của provider hồi lúc nửa đêm giờ Thái Bình Dương.
 - Ngoài đời: với P99 = 5 s, một phiên 10 lượt chat có xác suất 1 − 0,99¹⁰ ≈ 9,6 % gặp ít nhất một lượt chậm hơn 5 s (Ngày 13, slide 18/96 "Percentile Math"; bài vi mô "P99 của 10 lượt chat", T23; sửa 2026-10-08).
 
-## 10. Level thứ hai của khu (phác thảo): Phòng điều khiển
+## 10. Level thứ hai của khu: Phòng điều khiển (đã xây 2026-12-02)
+
+**Trạng thái:** ~~phác thảo~~ **đã xây 2026-12-02**: kịch bản đầy đủ ở [control-room.md](control-room.md), màn `ops-control-room` là level thứ hai của khu `operations`, cô Thục dẫn tới cả hai màn. Phác thảo dưới đây giữ làm gốc. Khác với phác thảo: burn rate nhiều cửa sổ không nằm trong menu mà ở Lật mặt sau.
 
 - **Mồi:** 14 ngày telemetry tổng hợp của trợ lý tra cứu, có ba sự cố chôn trong đó (tăng độ trễ dần, tỉ lệ từ chối nhảy vọt sau một lần nạp dữ liệu, hoá đơn tăng do một nhãn metric).
 - **Người chơi làm:** ghép luật cảnh báo từ menu (ngưỡng, cửa sổ, burn rate nhiều cửa sổ, đo chất lượng như một metric).

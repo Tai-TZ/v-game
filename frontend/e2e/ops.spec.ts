@@ -305,13 +305,38 @@ for (const viewport of VIEWPORTS) {
         has: page.getByRole("heading", { name: "Trạm vận hành", exact: true }),
       });
       await expect(card.getByText("Đang mở", { exact: true })).toBeVisible();
-      await expect(card.getByText("1 màn", { exact: true })).toBeVisible();
+      await expect(card.getByText("2 màn", { exact: true })).toBeVisible();
       await card.getByRole("link", { name: "Vào Trạm vận hành" }).click();
       await expect(page).toHaveURL(/\/play\/operations$/);
       await expect(page.getByRole("heading", { level: 1, name: "Trạm vận hành" })).toBeVisible();
       await page.getByRole("link", { name: "Vào màn Giờ cao điểm" }).click();
       await expect(page).toHaveURL(/\/play\/operations\/ops-rush-hour$/);
       await expect(page.getByRole("heading", { level: 1, name: "Giờ cao điểm" })).toBeVisible();
+      expect(await sideways(page)).toBe(0);
+      expect(consoleErrors).toEqual([]);
+    });
+
+    test("lists both levels in order on the zone page and opens the control room", async ({
+      page,
+      consoleErrors,
+    }) => {
+      await mockApi(page);
+      await page.goto("/play");
+      await page.getByRole("button", { name: "Các khu" }).click();
+      await page.locator("#hub-zone-list").getByRole("link", { name: "Vào Trạm vận hành" }).click();
+      await expect(page).toHaveURL(/\/play\/operations$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Trạm vận hành" })).toBeVisible();
+      const levels = page.locator("[data-level]");
+      await expect(levels).toHaveCount(2);
+      await expect(levels.nth(0)).toHaveAttribute("data-level", "ops-rush-hour");
+      await expect(levels.nth(0)).toContainText("Giờ cao điểm");
+      await expect(levels.nth(1)).toHaveAttribute("data-level", "ops-control-room");
+      await expect(levels.nth(1)).toContainText("Phòng điều khiển");
+      expect(await sideways(page)).toBe(0);
+      await page.getByRole("link", { name: "Vào màn Phòng điều khiển" }).click();
+      await expect(page).toHaveURL(/\/play\/operations\/ops-control-room$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Phòng điều khiển" })).toBeVisible();
+      await expect(page.locator("[data-cr-stamp]")).toHaveText("Mô phỏng");
       expect(await sideways(page)).toBe(0);
       expect(consoleErrors).toEqual([]);
     });
@@ -353,6 +378,24 @@ for (const viewport of VIEWPORTS) {
       expect(await sideways(page)).toBe(0);
     });
 
+    test("opens the control room from the zone page with every zone request aborted", async ({
+      page,
+    }) => {
+      // The second level also runs in the browser: the bundled zone lists both, and the route
+      // opens its own lazy page (no API, no workbench).
+      await mockApi(page);
+      await page.route("**/api/zones**", (route) => route.abort());
+      await page.goto("/play/operations");
+      await expect(page.getByRole("heading", { level: 1, name: "Trạm vận hành" })).toBeVisible();
+      await expect(page.locator("[data-level]")).toHaveCount(2);
+      await page.getByRole("link", { name: "Vào màn Phòng điều khiển" }).click();
+      await expect(page).toHaveURL(/\/play\/operations\/ops-control-room$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Phòng điều khiển" })).toBeVisible();
+      await expect(page.locator("[data-ops-control-page]")).toBeVisible();
+      await expect(page.locator("[data-ops-page]")).toHaveCount(0);
+      expect(await sideways(page)).toBe(0);
+    });
+
     test("has the operator offer the room first, under its card, and lead there", async ({
       page,
       consoleErrors,
@@ -369,6 +412,9 @@ for (const viewport of VIEWPORTS) {
       for (const line of NPC_ROLES.operator.greeting) {
         await expect(dialog.getByText(line, { exact: true })).toBeVisible();
       }
+      await expect(
+        dialog.getByText("Con số cô tin là của người chờ lâu ở phần đuôi", { exact: false }),
+      ).toBeVisible();
       await expect(dialog.getByRole("heading", { name: "Trạm vận hành" })).toBeVisible();
       const enter = dialog.getByRole("button", { name: "Vào Trạm vận hành" });
       await expect(enter).toBeFocused();

@@ -63,6 +63,59 @@ describe("the level route for a simulation level", () => {
     expect(readVisit()).toMatchObject({ zone: "operations", level: "ops-rush-hour" });
   });
 
+  it("opens the control room's own lazy page for ops-control-room, and rush hour's for the other", async () => {
+    const control: LevelPageData = {
+      kind: "simulation",
+      level: {
+        id: "ops-control-room",
+        zoneId: "operations",
+        title: "Phòng điều khiển",
+        brief: "14 ngày số liệu.",
+        concepts: [],
+      },
+    };
+    const first = show(control);
+    // The same placeholder first (the level's name, the page's own width), then its page.
+    expect(first.container.querySelector("[data-ops-placeholder]")).not.toBeNull();
+    await waitFor(() =>
+      expect(first.container.querySelector("[data-ops-control-page]")).not.toBeNull(),
+    );
+    expect(first.container.querySelector("[data-ops-page]")).toBeNull();
+    expect(first.container.querySelector("[data-ops-placeholder]")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Phòng điều khiển");
+    expect(first.container.querySelector("main")?.className).toContain("max-w-6xl");
+    expect(first.container.querySelector("[style]")).toBeNull();
+    first.unmount();
+
+    const rush = show(simulation);
+    await waitFor(() => expect(rush.container.querySelector("[data-ops-page]")).not.toBeNull());
+    expect(rush.container.querySelector("[data-ops-control-page]")).toBeNull();
+  });
+
+  it("records a visit to the control room too, and none on the projector", async () => {
+    const control: LevelPageData = {
+      kind: "simulation",
+      level: {
+        id: "ops-control-room",
+        zoneId: "operations",
+        title: "Phòng điều khiển",
+        brief: "14 ngày số liệu.",
+        concepts: [],
+      },
+    };
+    const quiet = show(control, "/?chieu=1");
+    await waitFor(() =>
+      expect(quiet.container.querySelector("[data-ops-control-page]")).not.toBeNull(),
+    );
+    expect(readVisit()).toBeNull();
+    quiet.unmount();
+    const again = show(control);
+    await waitFor(() =>
+      expect(again.container.querySelector("[data-ops-control-page]")).not.toBeNull(),
+    );
+    expect(readVisit()).toMatchObject({ zone: "operations", level: "ops-control-room" });
+  });
+
   it("leaves every other answer to the workbench's level page", () => {
     const { container } = show({ kind: "not-found", zoneId: "library" });
     expect(container.querySelector("[data-ops-placeholder]")).toBeNull();

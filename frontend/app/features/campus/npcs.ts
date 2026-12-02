@@ -65,12 +65,13 @@ export const NPC_ROLES: Readonly<Record<NpcId, NpcRole>> = {
   },
   operator: {
     subtitle: "Trực trạm vận hành",
-    // Spec 2026-12-01 §4.4: no building of its own; she leads to the room where anh Tùng reads
-    // the board, as the guard hands over to anh Quân.
+    // Spec 2026-12-01 §4.4: no building of its own; she leads to the zone, where anh Tùng reads
+    // the rush-hour board and the control room is hers (2026-12-02), as the guard hands over to
+    // anh Quân.
     zone: "operations",
     greeting: [
       "Chào em, cô trực trạm vận hành: ở đây có máy lạnh, mấy cái đồng hồ đo và một chiếc điện thoại ít khi được yên.",
-      "Cô dạy cách giữ trợ lý chạy ổn lúc đông người: giới hạn lượt gọi, thử lại cho khéo, và đo xem người chờ lâu nhất phải chờ bao lâu.",
+      "Cô dạy hai việc: giữ trợ lý chạy ổn lúc đông người, và đặt báo động để biết nó hỏng trước khi người dùng kịp kêu. Con số cô tin là của người chờ lâu ở phần đuôi, không phải trung bình.",
     ],
     coming_soon: [
       "Trạm chưa bàn giao, cô còn đang dán nhãn cho mấy cái đồng hồ. Trong lúc chờ, em tính thử hoá đơn cho một nghìn khách với cô nhé?",
@@ -78,9 +79,9 @@ export const NPC_ROLES: Readonly<Record<NpcId, NpcRole>> = {
       "Hoá đơn đếm từng lời gọi. Một agent đi vòng bốn năm lượt tốn gấp mấy lần một bot trả lời thẳng.",
     ],
     open: [
-      "Trạm mở rồi, anh Tùng đang chờ em ở bảng đèn giờ cao điểm. Thử lại dồn dập lúc máy chủ quá tải chỉ làm hàng chờ dài thêm.",
-      "Cô không hỏi trung bình chờ bao lâu. Cô hỏi một trăm người thì người thứ chín mươi lăm chờ bao nhiêu giây.",
-      "Model dự phòng cứu được câu trả lời, nhưng chậm hơn model chính. Chỉ chuyển khi người hỏi còn đủ thời gian chờ, em nhé.",
+      "Trạm có hai phòng rồi: anh Tùng đang chờ em ở bảng đèn giờ cao điểm, còn phòng điều khiển cô giữ. Thử lại dồn dập lúc máy chủ quá tải chỉ làm hàng chờ dài thêm.",
+      "Cô báo động theo điều người dùng thấy, như P95 (người thứ 95 trong 100 phải chờ bao lâu) và tỉ lệ từ chối, không theo từng điểm nhảy: đêm nào cũng kêu thì chẳng ai dậy nữa. Chỗ rò chậm thì ngưỡng cố định bỏ lỡ, em thử so với cùng giờ của 7 ngày trước.",
+      "Em đừng gắn mã người dùng làm nhãn metric: vừa tốn tiền, vừa lộ người dùng. Mỗi người một nhãn là mỗi người một chuỗi số riêng, hoá đơn giám sát phình theo.",
     ],
   },
   examiner: {

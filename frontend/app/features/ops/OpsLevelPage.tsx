@@ -3,7 +3,6 @@ import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
 import { recordStars } from "~/features/progress/progress";
-import { useProjector } from "~/features/projector/projector";
 import type { SimulationLevel } from "~/features/workbench/api";
 import { BACK_TO_LEVELS, VIZ_STAMP } from "~/features/workbench/copy";
 
@@ -15,21 +14,12 @@ import { GradePanel } from "./GradePanel";
 import { Hints } from "./Hints";
 import { configOf, knobsOf, sameConfig, type KnobState } from "./knobState";
 import { Knobs } from "./Knobs";
-import {
-  addGrade,
-  configKey,
-  emptyRecord,
-  gradedBefore,
-  look,
-  openHint,
-  variantRan,
-  type OpsRecord,
-} from "./ladder";
+import { addGrade, configKey, gradedBefore, look, openHint, variantRan } from "./ladder";
 import { gradeNights, runVariant, type NightsGrade, type VariantRun } from "./nights";
 import { Overlay } from "./Overlay";
 import { simulate, type SimResult } from "./simulate";
 import { StatCards } from "./StatCards";
-import { readOps, saveOps } from "./storage";
+import { useOpsRecord } from "./record";
 
 interface Play {
   knobs: KnobState;
@@ -49,29 +39,6 @@ export function nextPlay(play: Play, knobs: KnobState): Play {
   const config = configOf(knobs);
   if (sameConfig(config, configOf(play.knobs))) return { ...play, knobs };
   return { knobs, result: simulate(config, SAMPLE_SEED), previous: play.result };
-}
-
-/**
- * The level's record (`ladder.ts`): from this browser's storage, and saved on every change, except
- * on the projector (`?chieu=1`), where it lives in memory only. A page that opened on the
- * projector stays quiet even if the mode is left: its record is the room's demo.
- */
-function useOpsRecord(levelId: string) {
-  const projector = useProjector().on;
-  const [startedQuiet] = useState(projector);
-  const quiet = projector || startedQuiet;
-  const [record, setRecord] = useState<OpsRecord>(() => (quiet ? emptyRecord() : readOps(levelId)));
-  // The latest record, so an update never builds on a stale render's copy (two changes in one
-  // tick); saving stays in the event, out of React's (possibly repeated) state updater.
-  const latest = useRef(record);
-  const commit = (update: (current: OpsRecord) => OpsRecord) => {
-    const next = update(latest.current);
-    if (next === latest.current) return;
-    latest.current = next;
-    setRecord(next);
-    if (!quiet) saveOps(levelId, next);
-  };
-  return { record, commit, quiet };
 }
 
 interface Graded {

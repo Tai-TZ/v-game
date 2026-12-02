@@ -34,6 +34,22 @@ def test_simulation_level_answers_metadata_without_a_graph_or_cases(client: Test
     }
 
 
+def test_the_control_room_answers_metadata_and_never_runs(client: TestClient) -> None:
+    """The second simulation level (control-room.md) goes through the same branch: its metadata
+    from zones.json, and no engine run."""
+    body = client.get("/api/levels/ops-control-room").json()
+
+    assert (body["zone"], body["kind"], body["title"]) == (
+        "operations",
+        "simulation",
+        "Phòng điều khiển",
+    )
+    assert "starter_graph" not in body
+    response = client.post("/api/runs?level=ops-control-room", content=reference(), headers=JSON)
+    assert response.status_code == 404
+    assert response.json() == NOT_FOUND
+
+
 def test_engine_levels_still_answer_their_public_level(client: TestClient) -> None:
     """The simulation branch must not catch an engine level: L1 keeps its graph and cases."""
     body = client.get(f"/api/levels/{L1}").json()

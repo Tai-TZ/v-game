@@ -114,20 +114,75 @@ describe("linesFor", () => {
     expect(NPC_ROLES.guard.zone).toBe("watchtower");
   });
 
-  // Spec 2026-12-01 §4.4: the operator, already on the campus, leads to the operations room.
-  it("has the operator lead to the operations room and hand over to anh Tùng there", () => {
+  // Spec 2026-12-01 §4.4 and 2026-12-02: the operator, already on the campus, leads to the
+  // operations zone and hands over to anh Tùng at the rush-hour board; the control room is hers.
+  describe("the operator, who points to both rooms of the operations zone", () => {
     const operator = NPC_ROLES.operator;
-    expect(operator.zone).toBe("operations");
-    expect(linesFor("operator", 1, "open")).toEqual([operator.open[0]]);
-    expect(linesFor("operator", 1, "coming_soon")).toEqual([operator.coming_soon[0]]);
-    expect(operator.open[0]).toContain("anh Tùng");
-    for (const line of operator.open) {
-      // Her own voice (npc-cast: xưng "cô", gọi "em"), about the rush hour, never a verdict.
-      expect(line, line).not.toMatch(/thua|—/u);
-      expect(line, line).not.toMatch(/log|báo động/iu);
-    }
-    // \b is ASCII-only in JS: spaces mark the words instead.
-    expect(` ${operator.open.join(" ")}`).toMatch(/\sem[\s,.]/u);
-    expect(` ${operator.open.join(" ")}`).toMatch(/\scô\s/iu);
+    const turns = [...operator.greeting, ...operator.open];
+    // \b is ASCII-only in JS: spaces and punctuation mark the words instead.
+    const says = (line: string, word: RegExp) => word.test(` ${line} `);
+    const COO = /[\s]cô[\s,.:;]/iu;
+    const EM = /[\s]em[\s,.:;?!]/iu;
+
+    it("leads to the zone, and an open visit turns through three lines", () => {
+      expect(operator.zone).toBe("operations");
+      expect(linesFor("operator", 1, "open")).toEqual([operator.open[0]]);
+      expect(linesFor("operator", 3, "open")).toEqual([operator.open[2]]);
+      expect(linesFor("operator", 4, "open")).toEqual([operator.open[0]]);
+      expect(linesFor("operator", 1, "coming_soon")).toEqual([operator.coming_soon[0]]);
+    });
+
+    it("names both rooms in the first open turn: anh Tùng's board, and her own control room", () => {
+      expect(operator.open[0]).toContain("anh Tùng");
+      expect(operator.open[0]).toContain("bảng đèn giờ cao điểm");
+      expect(operator.open[0]).toContain("phòng điều khiển");
+    });
+
+    it("gives the alert turns back, rewritten: noise against a slow leak, and the baseline", () => {
+      const alerts = operator.open[1] ?? "";
+      expect(alerts).toMatch(/báo động/u);
+      expect(alerts).toMatch(/đêm nào cũng kêu/u);
+      expect(alerts).toMatch(/rò chậm/u);
+      // The grader's baseline: the median of the same time slot over the previous 7 days.
+      expect(alerts).toContain("cùng giờ của 7 ngày trước");
+      expect(` ${operator.open.join(" ")}`).not.toMatch(/tuần trước/u);
+      expect(operator.greeting[1]).toMatch(/báo động/u);
+    });
+
+    it("names quality beside latency: the refusal rate, and never a lone P95 rule", () => {
+      // Lesson 2 of control-room.md: refusals are a metric no 5xx reports, and one P95 rule
+      // loses star 1. Her lines say so somewhere, and none says she alerts on P95 alone.
+      expect(turns.some((line) => line.includes("tỉ lệ từ chối"))).toBe(true);
+      for (const line of turns) {
+        expect(line, line).not.toMatch(/chỉ[^.?!:]*P95/u);
+        expect(line, line).not.toMatch(/P95[^.?!:]*(là đủ|thôi)/u);
+      }
+    });
+
+    it("glosses P95 in the alert turn: the 95th person of a hundred", () => {
+      expect(operator.open[1]).toContain("người thứ 95 trong 100");
+    });
+
+    it("gives the label turn back: a user id as a metric label costs money and exposes people", () => {
+      const labels = operator.open[2] ?? "";
+      expect(labels).toMatch(/nhãn metric/u);
+      expect(labels).toMatch(/mã người dùng/u);
+      expect(labels).toMatch(/tốn tiền/u);
+      expect(labels).toMatch(/lộ/u);
+    });
+
+    it("talks in percentiles, never praises an average, and never calls anyone a loser", () => {
+      expect(operator.open.some((line) => line.includes("P95"))).toBe(true);
+      for (const line of turns) {
+        expect(line, line).not.toMatch(/thua|—/u);
+        expect(line, line).not.toMatch(/trung bình (đẹp|tốt|thấp)|tốt hơn trung bình/iu);
+      }
+    });
+
+    it("keeps her voice in every turn: xưng cô or gọi em", () => {
+      for (const line of turns) {
+        expect(says(line, COO) || says(line, EM), line).toBe(true);
+      }
+    });
   });
 });

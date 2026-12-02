@@ -38,17 +38,18 @@ def test_list_zones_returns_summaries_in_content_order(client: TestClient) -> No
         "concepts": zones[3]["concepts"],
         "location": "operations",
         "status": "open",
-        "level_count": 1,
+        "level_count": 2,
     }
 
 
-def test_operations_zone_detail_lists_its_simulation_level(client: TestClient) -> None:
+def test_operations_zone_detail_lists_its_simulation_levels(client: TestClient) -> None:
     response = client.get("/api/zones/operations")
 
     assert response.status_code == 200
     levels = response.json()["levels"]
     assert [(lv["id"], lv["kind"], lv["status"]) for lv in levels] == [
-        ("ops-rush-hour", "simulation", "open")
+        ("ops-rush-hour", "simulation", "open"),
+        ("ops-control-room", "simulation", "open"),
     ]
 
 

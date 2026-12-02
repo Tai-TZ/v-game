@@ -1,11 +1,11 @@
 import type { ReactElement, Ref } from "react";
 
-import { StarIcon } from "~/components/ui/icons";
 import { Stamp } from "~/components/ui/Stamp";
 
 import { GRADE_VI, PAGE_VI, percent } from "./copy";
 import type { StarNo } from "./ladder";
 import { starOf, totalsPass, type NightsGrade, type Totals } from "./nights";
+import { StarLine } from "./StarLine";
 
 const STARS = [1, 2, 3] as const;
 
@@ -30,34 +30,6 @@ export function evidence(totals: Totals, star: StarNo): string {
     case 3:
       return GRADE_VI.evidence3(totals.riderWorstMinute, totals.regularsBlocked);
   }
-}
-
-/** Earned stars solid, missing ones a dashed ring, and the count in words beside them. */
-function StarLine({ stars }: { stars: number }): ReactElement {
-  return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span aria-hidden="true" className="flex gap-1">
-        {STARS.map((n) =>
-          n <= stars ? (
-            <StarIcon
-              key={n}
-              data-star="earned"
-              className="size-8 shrink-0 fill-accent stroke-accent"
-            />
-          ) : (
-            <StarIcon
-              key={n}
-              data-star="empty"
-              className="size-8 shrink-0 fill-none stroke-fg-muted [stroke-dasharray:7_3] [stroke-dashoffset:3.5] [stroke-linejoin:round]"
-            />
-          ),
-        )}
-      </span>
-      <p data-ops-stars={stars} className="text-2xl font-bold">
-        {GRADE_VI.stars(stars)}
-      </p>
-    </div>
-  );
 }
 
 /**
@@ -95,7 +67,7 @@ export function GradePanel({
       </h3>
       <p className="mt-1 text-sm text-fg-muted">{GRADE_VI.note}</p>
       <div className="mt-3 rounded-md bg-subtle p-4">
-        <StarLine stars={grade.stars} />
+        <StarLine stars={grade.stars} words={GRADE_VI.stars(grade.stars)} />
         {/* About the hidden nights, so beside the stars, not under the sample's diagnosis. */}
         {grade.stars === 3 && (
           <p data-ops-win="" className="mt-2">
