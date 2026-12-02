@@ -137,10 +137,9 @@ describe("the level route for a simulation level", () => {
     expect(screen.getByRole("link", { name: "Về danh sách màn" }).getAttribute("href")).toBe(
       "/play/library",
     );
-    // The page's chunk carries the whole cosine table (check-bundle measures it there).
-    expect(container.querySelector("[data-intake-page] [role=status]")?.textContent).toContain(
-      "cho 10 câu",
-    );
+    // The conveyor and the probe, which reads the cosine table from the page's own chunk.
+    expect(container.querySelectorAll("[data-intake-station]")).toHaveLength(7);
+    expect(container.querySelector("[data-intake-probe-button]")).not.toBeNull();
     expect(container.querySelector("main")?.className).toContain("max-w-6xl");
     expect(container.querySelector("[style]")).toBeNull();
     expect(readVisit()).toMatchObject({ zone: "library", level: "library-intake" });

@@ -41,7 +41,7 @@ describe("the librarian's diagnosis", () => {
         extra: 2,
         a: "tb-07",
         b: "tb-07b",
-        text: "Máy soi trùng đang tắt, nên lần chạy đầu cất 2 bản trùng nội dung, như tb-07 và tb-07b. Trợ lý có thể nhận cùng một tờ hai lần.",
+        text: "Máy soi trùng đang tắt, nên lần chạy đầu cất 2 bản trùng nội dung, như tb-07 và tb-07b. Kho giữ cùng một tờ dưới hai mã, nên cả hai có thể cùng vào thùng của một câu.",
       },
     ]);
   });
@@ -96,7 +96,12 @@ describe("the librarian's diagnosis", () => {
       upsert: "noi_them",
     });
     expect(appended.find((l) => l.kind === "dedupe_off")).toMatchObject({ extra: 2 });
-    expect(DIAGNOSIS_VI.dedupeOff(1, "tb-12", "tb-12")).toContain("như hai bản tb-12.");
+    // Retrieval collapses same-id copies, so the line about tb-12 speaks of the store only.
+    const sameId = DIAGNOSIS_VI.dedupeOff(1, "tb-12", "tb-12");
+    expect(sameId).toContain("như hai bản tb-12.");
+    expect(sameId).toContain("Kho giữ cùng một tờ nhiều lần");
+    expect(sameId).not.toMatch(/thùng|Trợ lý/u);
+    expect(sentences(sameId).length).toBeLessThanOrEqual(2);
     // Requiring hieu_luc_den drops tb-07, its twin and tb-12: no duplicate left, no line.
     const noTwin = withStation(withStation(REFERENCE, "dedupe", { on: false }), "required_fields", {
       fields: ["noi_dung", "ngay_ban_hanh", "hieu_luc_den"],
