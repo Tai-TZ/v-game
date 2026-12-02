@@ -1,18 +1,35 @@
-import { useCallback, useId, useState, type ReactElement } from "react";
+import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
+import { recordStars } from "~/features/progress/progress";
+import { useProjector } from "~/features/projector/projector";
 import type { SimulationLevel } from "~/features/workbench/api";
 import { BACK_TO_LEVELS, VIZ_STAMP } from "~/features/workbench/copy";
 
+import { Backside } from "./Backside";
 import { Board } from "./Board";
 import { SAMPLE_SEED, STARTER } from "./config";
-import { CARDS_VI, PAGE_VI, percent, seconds } from "./copy";
+import { BACKSIDE_VI, CARDS_VI, GRADE_VI, PAGE_VI, percent, seconds } from "./copy";
+import { GradePanel } from "./GradePanel";
+import { Hints } from "./Hints";
 import { configOf, knobsOf, sameConfig, type KnobState } from "./knobState";
 import { Knobs } from "./Knobs";
+import {
+  addGrade,
+  configKey,
+  emptyRecord,
+  gradedBefore,
+  look,
+  openHint,
+  variantRan,
+  type OpsRecord,
+} from "./ladder";
+import { gradeNights, runVariant, type NightsGrade, type VariantRun } from "./nights";
 import { Overlay } from "./Overlay";
 import { simulate, type SimResult } from "./simulate";
 import { StatCards } from "./StatCards";
+import { readOps, saveOps } from "./storage";
 
 interface Play {
   knobs: KnobState;
@@ -35,20 +52,87 @@ export function nextPlay(play: Play, knobs: KnobState): Play {
 }
 
 /**
+ * The level's record (`ladder.ts`): from this browser's storage, and saved on every change, except
+ * on the projector (`?chieu=1`), where it lives in memory only. A page that opened on the
+ * projector stays quiet even if the mode is left: its record is the room's demo.
+ */
+function useOpsRecord(levelId: string) {
+  const projector = useProjector().on;
+  const [startedQuiet] = useState(projector);
+  const quiet = projector || startedQuiet;
+  const [record, setRecord] = useState<OpsRecord>(() => (quiet ? emptyRecord() : readOps(levelId)));
+  const commit = (next: OpsRecord) => {
+    if (next === record) return;
+    setRecord(next);
+    if (!quiet) saveOps(levelId, next);
+  };
+  return { record, commit, quiet };
+}
+
+interface Graded {
+  view: NightsGrade;
+  repeat: boolean;
+  /** Counts the clicks, so re-grading the same config still moves focus to the result. */
+  n: number;
+}
+
+/**
  * Trạm vận hành · Giờ cao điểm (rush-hour.md), a lazy chunk of `/play/:zoneId/:levelId`. The
- * whole level runs in the browser on the sample seed, so it opens while the API sleeps and
- * stores nothing (the projector, `?chieu=1`, has nothing to skip).
+ * whole level runs in the browser, so it opens while the API sleeps.
  *
  * Top to bottom: the title with its "Mô phỏng" stamp, the story with anh Tùng's line, the
- * knobs, the stat cards, then the board: the per-minute table, and the d3 overlay beside it
- * from `lg` (below `lg` behind "Xem biểu đồ").
+ * knobs, the stat cards, the board (the per-minute table, and the d3 overlay beside it from `lg`,
+ * below `lg` behind "Xem biểu đồ"), then the grade on the hidden seeds with anh Tùng's
+ * diagnosis, the hint ladder with the variant night, and Lật mặt sau.
+ *
+ * Stars go to `recordStars` (best kept) and the ladder to `vg.ops.v1.<level>`; the projector
+ * writes neither and still grades in memory for a class demo.
  */
 export default function OpsLevelPage({ level }: { level: SimulationLevel }): ReactElement {
   const [play, setPlay] = useState(opening);
   const [chartOpen, setChartOpen] = useState(false);
-  const change = useCallback((knobs: KnobState) => setPlay((p) => nextPlay(p, knobs)), []);
+  const { record, commit, quiet } = useOpsRecord(level.id);
+  const [graded, setGraded] = useState<Graded | null>(null);
+  const [variant, setVariant] = useState<VariantRun | null>(null);
+  const [backOpen, setBackOpen] = useState(false);
+  const resultRef = useRef<HTMLHeadingElement>(null);
   const chartId = useId();
+  const backId = useId();
   const { stats } = play.result;
+  const config = configOf(play.knobs);
+
+  const change = (knobs: KnobState) => {
+    // A change the simulation can see re-runs the sample seed: a look for the hint ladder.
+    const rerun = !sameConfig(configOf(knobs), config);
+    setPlay((p) => nextPlay(p, knobs));
+    if (rerun) commit(look(record));
+  };
+
+  const grade = () => {
+    const view = gradeNights(config, play.result);
+    const { s1, s2, s3, stars } = view.grade;
+    const repeat = gradedBefore(record, view.key);
+    commit(addGrade(record, { configKey: view.key, s1, s2, s3, at: Date.now() }));
+    if (!quiet) {
+      try {
+        recordStars(level.zoneId, level.id, stars); // keeps the best; validates the ids
+      } catch (error) {
+        console.warn("Không lưu được số sao của màn.", error);
+      }
+    }
+    setGraded((last) => ({ view, repeat, n: (last?.n ?? 0) + 1 }));
+  };
+  const n = graded?.n ?? 0;
+  useEffect(() => {
+    if (n > 0) resultRef.current?.focus();
+  }, [n]);
+
+  const runVariantNight = () => {
+    if (!record.variant) return;
+    const run = runVariant(config, record.variant.star);
+    setVariant(run);
+    commit(variantRan(record, run.passed));
+  };
 
   return (
     <PageFrame back={`/play/${level.zoneId}`} backLabel={BACK_TO_LEVELS} width="6xl">
@@ -133,7 +217,7 @@ export default function OpsLevelPage({ level }: { level: SimulationLevel }): Rea
             </button>
           </div>
           <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
-            <Board result={play.result} />
+            <Board result={play.result} mark={record.hintsOpened >= 2} />
             {/* The overlay is the extra (spec §4 decision 9): always beside the table from `lg`,
                 below it only on request. Mounted either way, so the toggle is instant. */}
             <div id={chartId} className={chartOpen ? "block" : "hidden lg:block"}>
@@ -142,8 +226,55 @@ export default function OpsLevelPage({ level }: { level: SimulationLevel }): Rea
           </div>
         </section>
 
-        {/* Task 5 slot: the grade on the hidden seeds, the stars (recordStars), anh Tùng's
-            diagnosis, the hints and Lật mặt sau go here, after the board. */}
+        <section aria-labelledby={`${chartId}-grade`} className="mt-10">
+          <h2 id={`${chartId}-grade`} className="text-lg font-semibold">
+            {GRADE_VI.heading}
+          </h2>
+          <p className="mt-1 max-w-prose text-sm text-fg-muted">{GRADE_VI.lede}</p>
+          <button
+            type="button"
+            data-ops-grade-button=""
+            onClick={grade}
+            className={buttonClass("primary", "mt-3 motion-reduce:transition-none")}
+          >
+            {GRADE_VI.button}
+          </button>
+          {graded && (
+            <GradePanel
+              view={graded.view}
+              repeat={graded.repeat}
+              stale={graded.view.key !== configKey(config)}
+              quiet={quiet}
+              headingRef={resultRef}
+            />
+          )}
+        </section>
+
+        {record.grades.length > 0 && (
+          <>
+            <Hints
+              record={record}
+              variantRun={variant}
+              onOpen={() => commit(openHint(record))}
+              onVariant={runVariantNight}
+            />
+            <div className="mt-10">
+              <button
+                type="button"
+                data-ops-backside-toggle=""
+                aria-expanded={backOpen}
+                aria-controls={backId}
+                onClick={() => setBackOpen((open) => !open)}
+                className={buttonClass("secondary", "motion-reduce:transition-none")}
+              >
+                {backOpen ? BACKSIDE_VI.close : BACKSIDE_VI.open}
+              </button>
+              <div id={backId} hidden={!backOpen}>
+                <Backside id={`${backId}-side`} config={config} />
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </PageFrame>
   );

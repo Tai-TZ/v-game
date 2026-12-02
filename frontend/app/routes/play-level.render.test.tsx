@@ -1,17 +1,21 @@
 import { cleanup, screen, waitFor } from "@testing-library/react";
 import { createElement } from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { renderLesson } from "~/features/micro/test-render";
+import { readVisit } from "~/features/progress/visit";
 import type { LevelPageData } from "~/features/workbench/api";
 
 import PlayLevel from "./play-level";
 
 /** `/play/:zoneId/:levelId` as the route renders each thing its loader answers. */
-const show = (loaderData: LevelPageData) =>
+const show = (loaderData: LevelPageData, entry = "/") =>
   renderLesson(
     createElement(PlayLevel, { loaderData } as unknown as Parameters<typeof PlayLevel>[0]),
+    entry,
   );
+
+beforeEach(() => window.localStorage.clear());
 
 afterEach(cleanup);
 
@@ -43,6 +47,16 @@ describe("the level route for a simulation level", () => {
       "/play/operations",
     );
     expect(container.querySelector("[style]")).toBeNull();
+  });
+
+  it("records the visit, so Tiếp tục can point here, but never on the projector", async () => {
+    const { container, unmount } = show(simulation, "/?chieu=1");
+    await waitFor(() => expect(container.querySelector("[data-ops-page]")).not.toBeNull());
+    expect(readVisit()).toBeNull();
+    unmount();
+    const again = show(simulation);
+    await waitFor(() => expect(again.container.querySelector("[data-ops-page]")).not.toBeNull());
+    expect(readVisit()).toMatchObject({ zone: "operations", level: "ops-rush-hour" });
   });
 
   it("leaves every other answer to the workbench's level page", () => {

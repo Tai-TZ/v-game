@@ -52,4 +52,16 @@ describe("the per-minute board", () => {
     const { container } = render(<Board result={result} />);
     expect(container.querySelectorAll('[data-ops-col="retries"]')).toHaveLength(12);
   });
+
+  it("marks retries beside arrivals for hint 2, bold and tinted, and nothing without it", () => {
+    const { container, rerender } = render(<Board result={result} />);
+    expect(container.querySelector("[data-ops-hint]")).toBeNull();
+    rerender(<Board result={result} mark />);
+    const marked = [...container.querySelectorAll("[data-ops-hint]")];
+    expect(marked).toHaveLength(24);
+    expect(new Set(marked.map((n) => n.getAttribute("data-ops-col")))).toEqual(
+      new Set(["arrived", "retries"]),
+    );
+    for (const node of marked) expect(node.className).toContain("font-bold");
+  });
 });

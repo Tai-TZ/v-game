@@ -39,9 +39,10 @@ export function HydrateFallback() {
 
 export default function PlayLevel({ loaderData }: Route.ComponentProps) {
   const revalidator = useRevalidator();
-  // The place to come back to (Tiếp tục), once the level is playable.
+  // The place to come back to (Tiếp tục), once the level is playable; a simulation is at once.
+  const sim = loaderData.kind === "simulation" ? loaderData.level : null;
   const ready = loaderData.kind === "ready" ? loaderData : null;
-  useRecordVisit(ready?.zoneId ?? null, ready?.env.level.id ?? null);
+  useRecordVisit(sim?.zoneId ?? ready?.zoneId ?? null, sim?.id ?? ready?.env.level.id ?? null);
   // A simulation runs in the browser and has no bench: never the workbench. The placeholder
   // holds the title and brief while the station's chunk arrives.
   if (loaderData.kind === "simulation") {

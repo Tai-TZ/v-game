@@ -140,3 +140,135 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+/** The learner's own keys: stars, the visit, and the level's grade record. */
+const LEARNER_KEYS = ["vg-progress-v1", "vg.visit.v1", "vg.ops.v1.ops-rush-hour"];
+
+/** STARTER → REFERENCE (config.ts) with the keyboard only: Space on switches, arrows on sliders. */
+async function setReferenceByKeyboard(page: Page) {
+  const knob = (name: string) => page.locator(`[data-ops-knob="${name}"]`);
+  const press = async (name: string, key: string, times = 1) => {
+    await knob(name).focus();
+    for (let i = 0; i < times; i += 1) await page.keyboard.press(key);
+  };
+  await press("warmup", "Space");
+  await press("limit-on", "Space");
+  await press("limit", "ArrowLeft", 2); // 5 → 3 câu/phút
+  await press("retry-max", "ArrowLeft", 2); // 3 → 1 lần
+  await press("backoff", "ArrowRight"); // 0 → 1 s
+  await press("jitter", "Space");
+  await press("respect", "Space");
+  await press("breaker-on", "Space");
+  await press("breaker-after", "ArrowRight", 2); // 3 → 5 lỗi
+  await press("breaker-open", "ArrowRight", 2); // 20 → 30 s
+  await press("fallback-on", "Space"); // 15 s
+  await press("queue", "ArrowRight", 10); // 10 → 20 s
+  await expect(knob("limit")).toHaveAttribute("aria-valuetext", "3 câu/phút");
+  await expect(knob("queue")).toHaveAttribute("aria-valuetext", "20 s");
+  await expect(knob("min-time-left")).toHaveValue("15");
+}
+
+for (const viewport of VIEWPORTS) {
+  test.describe(`grading the rush hour at ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("fails the starter, earns 3 stars with the reference set by keyboard, and keeps them", async ({
+      page,
+      consoleErrors,
+    }) => {
+      await mockApi(page);
+      await page.goto(LEVEL);
+      const gradeButton = page.getByRole("button", { name: "Chấm trên 3 đêm ẩn" });
+      const result = page.getByRole("heading", { name: "Kết quả trên 3 đêm ẩn" });
+
+      await gradeButton.click();
+      await expect(result).toBeFocused();
+      await expect(page.locator("[data-ops-stars]")).toHaveText("0/3 sao");
+      await expect(page.locator('[data-ops-star="1"]')).toHaveAttribute("data-pass", "false");
+      await expect(page.locator('[data-ops-diagnosis-line="retry_storm"]')).toBeVisible();
+      await expect(page.getByRole("button", { name: "Mở gợi ý 1" })).toBeVisible();
+
+      await setReferenceByKeyboard(page);
+      await gradeButton.focus();
+      await page.keyboard.press("Enter");
+      await expect(result).toBeFocused();
+      await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
+      await expect(page.locator('[data-ops-diagnosis-line="win"]')).toBeVisible();
+      expect(await sideways(page)).toBe(0);
+
+      // The stars outlive a reload, and the zone's level list shows them.
+      await page.reload();
+      await expect(page.getByRole("heading", { level: 1, name: "Giờ cao điểm" })).toBeVisible();
+      await page.goto("/play/operations");
+      const card = page.locator('[data-level="ops-rush-hour"]');
+      await expect(card.locator("[data-stars]")).toHaveAttribute("data-stars", "3");
+      await expect(card.getByText("3/3 sao")).toBeAttached();
+      await expect(card.locator("[data-last-visited]")).toHaveText("Lần trước");
+      expect(consoleErrors).toEqual([]);
+    });
+
+    test("opens the hints and the backside, fits the width and has no serious axe violations", async ({
+      page,
+    }) => {
+      await mockApi(page);
+      await page.goto(LEVEL);
+      await page.getByRole("button", { name: "Chấm trên 3 đêm ẩn" }).click();
+      await page.getByRole("button", { name: "Mở gợi ý 1" }).click();
+      await expect(page.locator('[data-ops-hint="1"]')).toBeFocused();
+      await page.getByLabel("Đánh thức API trước 19:00").check();
+      await page.getByRole("button", { name: "Mở gợi ý 2" }).click();
+      await expect(page.locator("[data-ops-board] thead th[data-ops-hint]")).toHaveCount(2);
+      await expect(page.locator("[data-ops-hint-lock]")).toContainText("đang có 1/3");
+
+      const flip = page.locator("[data-ops-backside-toggle]");
+      await expect(flip).toHaveText("Lật mặt sau");
+      await flip.click();
+      await expect(flip).toHaveAttribute("aria-expanded", "true");
+      await expect(flip).toHaveText("Gập mặt sau");
+      await expect(page.getByRole("heading", { name: "Mặt sau: ngoài đời thật" })).toBeVisible();
+      await expect(page.locator("[data-ops-latency]")).toContainText("(tạm)");
+      await expect(page.locator("[data-ops-backside-row]")).toHaveCount(7);
+      expect(await sideways(page)).toBe(0);
+
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations
+          .filter((v) => v.impact === "serious" || v.impact === "critical")
+          .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+      ).toEqual([]);
+    });
+
+    test("grades on the projector for the room and writes nothing of the learner's", async ({
+      page,
+    }) => {
+      await page.addInitScript(() => {
+        const writes: string[] = [];
+        (window as unknown as { __writes: string[] }).__writes = writes;
+        const store = window.localStorage;
+        const set = store.setItem.bind(store);
+        store.setItem = (key: string, value: string) => {
+          writes.push(key);
+          set(key, value);
+        };
+      });
+      await mockApi(page);
+      await page.goto(`${LEVEL}?chieu=1`);
+      await setReferenceByKeyboard(page);
+      await page.getByRole("button", { name: "Chấm trên 3 đêm ẩn" }).click();
+      await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
+      await expect(page.locator("[data-ops-grade]")).toContainText("Chế độ chiếu");
+      await page.getByRole("button", { name: "Lật mặt sau" }).click();
+      const writes = await page.evaluate(
+        () => (window as unknown as { __writes: string[] }).__writes,
+      );
+      expect(
+        writes.filter((key) => LEARNER_KEYS.includes(key) || key.startsWith("vg.ops")),
+      ).toEqual([]);
+      const stored = await page.evaluate(
+        (keys) => keys.map((key) => localStorage.getItem(key)),
+        LEARNER_KEYS,
+      );
+      expect(stored).toEqual([null, null, null]);
+    });
+  });
+}
