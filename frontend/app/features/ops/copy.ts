@@ -179,7 +179,7 @@ export const GRADE_VI = {
   win: (respect: boolean) =>
     respect
       ? "Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Biết chờ đúng hẹn của 429 là việc khó nhất của người trực ca."
-      : "Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Không gọi dồn lúc máy còn nghẹt là việc khó nhất của người trực ca.",
+      : "Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Giữ số lần thử lại dưới mức bão là việc khó của người trực ca.",
   quiet:
     "Đêm mẫu không có dấu hiệu nào nổi lên. Đêm ẩn khác đêm mẫu, nên thử đổi một núm rồi chấm lại.",
 } as const;
@@ -269,7 +269,7 @@ export const BACKSIDE_VI = {
   ],
   jitterHeading: "Vì sao vẫn nên giãn cách và thêm jitter",
   jitter:
-    "Ở nhiều provider thật, giới hạn hồi lại theo từng khung thời gian, nên mọi máy khách bị 429 cùng lúc sẽ cùng thử lại vào đúng một khoảnh khắc sau đó: cả đàn gọi lại, và cả đàn lại nhận 429. Giãn cách nhân đôi kéo các đợt ra xa nhau, còn jitter rải mỗi máy khách lệch đi một chút để đợt sau không dồn vào cùng một giây. Mô phỏng này đếm từng lời gọi trong cửa sổ trượt 60 s, không có khoảnh khắc hồi lại chung, nên đàn không hiện ra ở đây, và giãn cách hay jitter không phải chìa khoá lấy sao ở đây: chìa khoá là chờ đúng hẹn của 429.",
+    "Ở nhiều provider thật, giới hạn hồi lại theo từng khung thời gian, nên mọi máy khách bị 429 cùng lúc sẽ cùng thử lại vào đúng một khoảnh khắc sau đó: cả đàn gọi lại, và cả đàn lại nhận 429. Giãn cách nhân đôi kéo các đợt ra xa nhau, còn jitter rải mỗi máy khách lệch đi một chút để đợt sau không dồn vào cùng một giây. Mô phỏng này đếm từng lời gọi trong cửa sổ trượt 60 s, không có khoảnh khắc hồi lại chung, nên đàn không hiện ra ở đây, và giãn cách hay jitter không được chấm riêng: sao chỉ nhìn kết quả, gồm tỉ lệ trả lời trong 20 s, số lần gọi và thử lại mỗi phút, và việc sinh viên thường không bị chặn.",
   latencyHeading: "Độ trễ trong mô phỏng (tạm)",
   latency: (pm: string, pmax: string, fm: string, fmax: string) =>
     `Chưa có log độ trễ thật của từng model, nên mô phỏng dùng số tạm: model chính trung vị ${pm} s, dài nhất ${pmax} s (tạm); model dự phòng trung vị ${fm} s, dài nhất ${fmax} s (tạm). Khi có log của engine, các số này sẽ được thay.`,

@@ -162,7 +162,7 @@ describe("grading on the hidden nights", () => {
     expect(panel().querySelector("[data-ops-stars]")?.textContent).toBe("3/3 sao");
     const win = panel().querySelector("[data-ops-win]")?.textContent ?? "";
     expect(win).toBe(
-      "Anh Tùng: Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Không gọi dồn lúc máy còn nghẹt là việc khó nhất của người trực ca.",
+      "Anh Tùng: Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Giữ số lần thử lại dưới mức bão là việc khó của người trực ca.",
     );
     expect(win).not.toContain("429");
   });
@@ -338,9 +338,9 @@ describe("Lật mặt sau", () => {
     const jitter = container.querySelector("[data-ops-jitter]")?.textContent ?? "";
     expect(jitter).toBe(BACKSIDE_VI.jitter);
     expect(jitter).toContain(
-      "không phải chìa khoá lấy sao ở đây: chìa khoá là chờ đúng hẹn của 429",
+      "giãn cách hay jitter không được chấm riêng: sao chỉ nhìn kết quả, gồm tỉ lệ trả lời trong 20 s, số lần gọi và thử lại mỗi phút, và việc sinh viên thường không bị chặn.",
     );
-    expect(jitter).not.toMatch(/đổi số sao|không đổi|được sao|thêm sao/);
+    expect(jitter).not.toMatch(/đổi số sao|không đổi|được sao|thêm sao|chìa khoá|hẹn của 429/);
     const latency = container.querySelector("[data-ops-latency]")?.textContent ?? "";
     expect(latency).toContain("trung vị 3 s, dài nhất 8 s (tạm)");
     expect(latency).toContain("trung vị 7 s, dài nhất 16 s (tạm)");
