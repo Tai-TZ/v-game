@@ -2,9 +2,10 @@
  * Vòm Sao's fixed retrieval (intake-gate.md §5): top 3 of the store by the precomputed e5 cosine
  * (design §3.5), each stored record read in the form the pipeline left it in.
  *
- * Every entry of the store is a candidate, so a record appended twice (`noi_them`) is two
- * candidates with one cosine: both copies come back side by side, the way an append-only vector
- * store returns them. That is how a doubled store crowds the top 3 with duplicates.
+ * Each record id is a candidate once (ruling 2026-12-02): when `noi_them` stores an id twice, the
+ * first stored copy stands for it. A doubled store therefore does not crowd the top 3; it fails
+ * star 2 (the store holds every valid record once) and the diagnosis names it. Two different ids
+ * with the same content, such as tb-07 and its NFD twin, stay two candidates.
  */
 
 import { COSINES, type Variant } from "./content";
@@ -16,23 +17,25 @@ export interface Hit {
   id: string;
   variant: Variant;
   cos: number;
-  /** The entry's index in the store (two copies of one id differ only here). */
+  /** The index in the store of the copy that stands for the id (its first). */
   index: number;
 }
 
-/** Cosine descending, then id ascending; equal ids keep their store order. */
+/** Each id once, by its first stored copy; cosine descending, then id ascending. */
 export function rank(caseId: string, store: readonly StoredRecord[]): Hit[] {
   const row = COSINES[caseId];
   if (!row) throw new Error(`Không có ca ${caseId} trong bảng cosine.`);
-  const hits = store.map((record, index): Hit => {
+  const seen = new Set<string>();
+  const hits: Hit[] = [];
+  store.forEach((record, index) => {
+    if (seen.has(record.id)) return;
+    seen.add(record.id);
     const variant = variantOf(record);
     const cos = row[record.id]?.[variant];
     if (cos === undefined) throw new Error(`Không có cosine cho ${record.id} (${variant}).`);
-    return { id: record.id, variant, cos, index };
+    hits.push({ id: record.id, variant, cos, index });
   });
-  return hits.sort(
-    (a, b) => b.cos - a.cos || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) || a.index - b.index,
-  );
+  return hits.sort((a, b) => b.cos - a.cos || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 export function top3(caseId: string, store: readonly StoredRecord[]): Hit[] {

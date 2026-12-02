@@ -40,7 +40,7 @@ describe("Vòm Sao's top 3", () => {
     const masked = top3("lib-n1-h02", refStore)[0];
     expect(masked).toMatchObject({ id: "tb-24", variant: "nfc_masked", cos: 0.8694 });
     const plain = top3("lib-n1-h02", [stored("tb-24", false, false)])[0];
-    expect(plain).toMatchObject({ variant: "raw", cos: 0.8726 });
+    expect(plain).toMatchObject({ variant: "raw", cos: 0.8719 });
     expect(top3("lib-n1-h02", [stored("tb-24", false, true)])[0]?.variant).toBe("masked");
     expect(top3("lib-n1-v03", [stored("tb-07b", false, false)])[0]?.cos).toBe(0.8919);
     expect(top3("lib-n1-v03", [stored("tb-07b", true, false)])[0]?.cos).toBe(0.9021);
@@ -53,11 +53,16 @@ describe("Vòm Sao's top 3", () => {
     expect(rank("lib-n1-v03", [...store].reverse()).map((h) => h.id)).toEqual(["tb-07", "tb-07b"]);
   });
 
-  it("returns every copy of a record appended twice, side by side", () => {
+  it("shows a record appended twice once, by its first copy, but two ids with one text twice", () => {
     const doubled = runTwice(NAIVE["I-N4"], RECORDS).second.store;
+    expect(doubled).toHaveLength(44);
     const top = top3("lib-n1-v03", doubled);
-    expect(top.map((h) => h.id)).toEqual(["tb-07", "tb-07", "tb-05"]);
-    expect(top[0]?.index).not.toBe(top[1]?.index);
+    expect(top.map((h) => h.id)).toEqual(["tb-07", "tb-05", "tb-20"]);
+    expect(top[0]?.index).toBe(doubled.findIndex((r) => r.id === "tb-07"));
+    expect(rank("lib-n1-v03", doubled)).toHaveLength(22);
+    // The NFD twin is another id: still its own candidate.
+    const twins = [stored("tb-07", true, false), stored("tb-07b", false, false)];
+    expect(rank("lib-n1-v03", [...twins, ...twins]).map((h) => h.id)).toEqual(["tb-07", "tb-07b"]);
   });
 
   it("refuses a case or a record the table does not hold", () => {

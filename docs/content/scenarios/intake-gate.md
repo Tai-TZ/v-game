@@ -48,7 +48,7 @@ Mỗi bản ghi là một thông báo hư cấu của Trường Đại học Sao
 | Hỏng mã hoá | 2 | "Há»c phÃ­ há»c ká»³ 1…" | Validity |
 | Hết hạn | 2 | `tb-03` mức học phí năm 2025–2026 (bẫy `t02`), `tb-04` lịch thi học kỳ 1 năm 2025–2026 (câu `v01`); cả hai có `hieu_luc_den` đã qua | Timeliness |
 | Thiếu trường | 2 | `noi_dung` rỗng; thiếu `ngay_ban_hanh` | Completeness |
-| Có PII | 1 | danh sách sinh viên nợ học phí kèm số điện thoại "09 12 34 56 78" | (Ngày 7: che trước khi embed) |
+| Có PII | 1 | danh sách sinh viên nợ học phí kèm số điện thoại "0912 345 678" (sửa 2026-12-02: trước là "09 12 34 56 78", dạng mà regex không phân biệt được với một dãy số hai chữ số) | (Ngày 7: che trước khi embed) |
 | **Ngắn mà sống còn** | 1 | `tb-09`, một câu: "Hạn cuối nộp học phí học kỳ 1 năm học 2026–2027 là ngày 15/10/2026." (khoảng 20 token) | bẫy của cổng quá chặt |
 
 Chiều thứ sáu, Accuracy (đúng với thực tế), cần đối chiếu nguồn gốc nên không có cổng trong level này; Lật mặt sau nói rõ.
@@ -63,7 +63,7 @@ Chiều thứ sáu, Accuracy (đúng với thực tế), cần đối chiếu ng
 | Cân | `quality_gate.min_tokens` | 0–60, bước 10 |
 | Tem hạn | `quality_gate.drop_expired` | bật/tắt (so `hieu_luc_den` với ngày trong truyện, 2026-10-08) |
 | Máy soi trùng | `quality_gate.dedupe` | băm `noi_dung` (sau Máy là chữ nếu Máy là chữ đứng trước) |
-| Kính PII | `quality_gate.pii` | `che` hoặc `chan`; regex theo đầu số và độ dài cho SĐT (chấp nhận dấu cách giữa các nhóm số), 12 chữ số với 3 số đầu là mã tỉnh hợp lệ cho CCCD, và email. SĐT và CCCD không có chữ số kiểm tra |
+| Kính PII | `quality_gate.pii` | `che` hoặc `chan`; regex theo đầu số và độ dài cho SĐT (chấp nhận dấu cách giữa các nhóm số; sửa 2026-12-02: chỉ nhóm 4-3-3 hoặc 3-3-4, có thể bắt đầu bằng +84), 12 chữ số với 3 số đầu là mã tỉnh hợp lệ cho CCCD (viết liền hoặc nhóm 3-3-3-3), và email. SĐT và CCCD không có chữ số kiểm tra |
 | Công tắc ghi | `upsert.mode` | `noi_them` hoặc `ghi_de_theo_ma` (khoá `id`) |
 | Thùng cách ly | (hình) | bản ghi bị loại nằm đây, mỗi bản một chip lý do |
 
@@ -136,6 +136,7 @@ Sao 2 và 3 chỉ tính khi đã có sao 1. Mọi bẫy đều tất định ([T
 ## 10. Engine và dữ liệu cần thêm
 
 - Khối `quality_gate`, `upsert`; chỉ mục con dựng bằng cách lọc 30 vector tính sẵn (không embed lúc chạy).
+- **Truy xuất hiện mỗi mã bản ghi một lần** (sửa 2026-12-02): khi `noi_them` cất một mã hai lần, bản cất trước đại diện cho mã đó. Kho nhân đôi vì thế không chiếm thùng của câu hỏi; nó trượt sao 2 (kho phải có mỗi bản ghi hợp lệ đúng một lần). Hai mã khác nhau cùng nội dung, như `tb-07` và `tb-07b`, vẫn là hai ứng viên.
 - **Xem trước** (bản ghi nào qua cổng nào, thùng của câu mẫu) chạy ở client trên file tĩnh do script build xuất (N21).
 - **Chấm sao** chạy ở client (sửa 2026-12-02 theo [thiết kế §3.3](../../superpowers/specs/2026-12-02-library-intake-design.md)) bằng bảng cosine tính sẵn (câu × biến thể bản ghi), không cần model embedding lúc chạy. `cosines.json` chứa cosine của mọi câu, kể cả câu ẩn và câu bẫy, và `content.json` mang mã đáp án của chúng; chữ của câu ẩn và câu bẫy thì không xuống trình duyệt. Bỏ D4 cho màn này.
 - Script build: embed 30 bản ghi × 3 dạng, lô biến thể 6 bản ghi (mục 8) và 10 câu bằng e5 cục bộ; ghi câu trả lời của cấu hình khởi đầu cho 3 câu thấy được (3 lời gọi một lần).

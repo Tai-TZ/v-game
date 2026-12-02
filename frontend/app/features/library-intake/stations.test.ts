@@ -39,7 +39,12 @@ const reason = (step: Step) => ("drop" in step ? step.drop.reason : null);
 
 describe("Kính PII", () => {
   it.each([
-    ["gọi 09 12 34 56 78 nhé", "gọi [đã che] nhé"],
+    ["gọi 0912 345 678 nhé", "gọi [đã che] nhé"],
+    ["gọi 091 234 5678 nhé", "gọi [đã che] nhé"],
+    ["gọi +84 912 345 678 nhé", "gọi [đã che] nhé"],
+    ["gọi +84912345678 nhé", "gọi [đã che] nhé"],
+    ["số 001 204 000 123", "số [đã che]"],
+    ["số 001.204.000.123", "số [đã che]"],
     ["gọi 0912345678 nhé", "gọi [đã che] nhé"],
     ["gọi 0912.345.678 nhé", "gọi [đã che] nhé"],
     ["số 0381234567, số 0561234567, số 0771234567", "số [đã che], số [đã che], số [đã che]"],
@@ -71,6 +76,13 @@ describe("Kính PII", () => {
     "hóa đơn 001504000123",
     "hóa đơn 0012045678901",
     "phòng 0123",
+    // A separator between any two digits reads like a list, not a phone number.
+    "gọi 09 12 34 56 78 nhé",
+    "phòng 03 05 07 09 11",
+    "ngày 09.10.2026 08 giờ",
+    "điểm 08 09 10 07 08",
+    "số 0912 345.678",
+    "số 001 204000123",
     // A student code, and an @ with nothing around it.
     "mã SM23CN0418",
     "Hà Nội @ 2026",
@@ -122,12 +134,12 @@ describe("Kính soi chữ", () => {
   });
 
   it.each([
-    ["Há»c phÃ­", "á»"],
+    ["Há»c phÃ\u00AD", "Ã\u00AD"],
     ["Ä‘Ã¡n", "Ä‘"],
     ["ngÆ°á»i", "Æ°"],
-    ["2026â€“2027", "â€"],
+    ["2026â€\u20132027", "â€\u2013"],
     ["NguyÃªn", "Ãª"],
-    ["tá»« 8 giá»", "á»"],
+    ["tá»\u00AB 8 giá»", "á»\u00AB"],
   ])("finds the mojibake in %s", (text, found) => {
     expect(brokenSample(text)).toBe(found);
   });
@@ -146,6 +158,10 @@ describe("Kính soi chữ", () => {
   it.each([
     "Hạn cuối nộp học phí học kỳ 1 năm học 2026–2027.",
     "XÃ HỘI, ÂM NHẠC, NGÃ BA",
+    "“XÃ”, ‘NGÃ’, «XÃ», XÃ…, XÃ–HỘI, XÃ\u2014HỘI, XÃ€, XÃ™",
+    "XÃ\u00A0HỘI, NGÃ\u00ADBA, ÂM°, ÂM·, XÃ•",
+    "cá» rồi, «cá»",
+    "ĐẠI HỌC SAO MAI: ĐĂNG KÝ, KHÁM SỨC KHỎE, HỌC PHÍ 2026–2027",
     "dòng 1\ndòng 2\tcột",
     "Thủ tục phúc khảo".normalize("NFD"),
     "giá 1.263.600 đồng, “trích dẫn” và …",

@@ -14,8 +14,10 @@ export type DiagnosisLine =
   | { kind: "expired_in_top"; n: number; id: string; until: string; text: string }
   /** Cân dropped the short notice that alone holds the fee deadline. */
   | { kind: "short_dropped"; id: string; words: number; text: string }
-  /** The second run appended records. */
-  | { kind: "doubled"; added: number; text: string }
+  /** The second run appended records: how many, and the store it left. */
+  | { kind: "doubled"; added: number; count: number; text: string }
+  /** Máy soi trùng off, and the first run stored records with the same content. */
+  | { kind: "dedupe_off"; extra: number; a: string; b: string; text: string }
   /** Two notices equal after NFC but not in bytes are both in the store, past Máy soi trùng. */
   | { kind: "nfd_twin"; a: string; b: string; text: string };
 
@@ -59,10 +61,26 @@ export function diagnose(
 
   if (run.second.added > 0) {
     const added = run.second.added;
-    lines.push({ kind: "doubled", added, text: DIAGNOSIS_VI.doubled(added) });
+    const count = run.second.store.length;
+    lines.push({ kind: "doubled", added, count, text: DIAGNOSIS_VI.doubled(added, count) });
   }
 
   const dedupeOn = p.order.some((s) => s.kind === "dedupe" && s.on);
+  if (!dedupeOn) {
+    // Same content after NFC within the first run's store: the copies past the first of each.
+    const groups = new Map<string, string[]>();
+    for (const r of run.first.store) {
+      const key = `${r.tieu_de}\n${r.noi_dung}`.normalize("NFC");
+      groups.set(key, [...(groups.get(key) ?? []), r.id]);
+    }
+    const extra = [...groups.values()].reduce((n, ids) => n + ids.length - 1, 0);
+    const pair = [...groups.values()].find((ids) => ids.length > 1);
+    const [a, b] = pair ?? [];
+    if (extra > 0 && a !== undefined && b !== undefined) {
+      lines.push({ kind: "dedupe_off", extra, a, b, text: DIAGNOSIS_VI.dedupeOff(extra, a, b) });
+    }
+  }
+
   const twin = grade.store.sameContent.find(([a, b]) => sourceText(a) !== sourceText(b));
   if (dedupeOn && twin) {
     const [a, b] = twin;

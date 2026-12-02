@@ -68,11 +68,20 @@ MASK: Final = "[đã che]"
 # Literal patterns only, written in the syntax Python and JavaScript read alike (ASCII classes,
 # no ``\d`` or ``\w``, whose meaning differs): the level's TypeScript mask uses these very
 # sources, and its parity test reads them from content.json.
-# A phone number: a mobile prefix and 10 digits, a space or a dot allowed between digits
-# ("09 12 34 56 78"); there is no check digit.
-_PHONE: Final = re.compile(r"(?<![0-9])0[35789](?:[ .]?[0-9]){8}(?![0-9])")
-# A CCCD: 12 digits, the first 3 a province code (001-096), the 4th the century and sex (0-3).
-_CCCD: Final = re.compile(r"(?<![0-9])0(?:0[1-9]|[1-8][0-9]|9[0-6])[0-3][0-9]{8}(?![0-9])")
+# A phone number: 0 or +84, a mobile prefix 3/5/7/8/9, then the rest whole or grouped 4-3-3 or
+# 3-3-4 with one kind of separator ("0912 345 678", "+84 912 345 678"); there is no check digit.
+# A separator between any two digits is not allowed: "09 12 34 56 78" reads like a list of
+# two-digit numbers ("điểm 08 09 10 07 08") and stays.
+_PHONE: Final = re.compile(
+    r"(?<![0-9+])(?:0|\+84[ .]?)[35789]"
+    r"(?:[0-9]{8}|[0-9]{2}([ .])[0-9]{3}\1[0-9]{3}|[0-9]([ .])[0-9]{3}\2[0-9]{4})(?![0-9])"
+)
+# A CCCD: 12 digits, the first 3 a province code (001-096), the 4th the century and sex (0-3),
+# written whole or in groups of 3 with one kind of separator ("001 204 000 123").
+_CCCD: Final = re.compile(
+    r"(?<![0-9])0(?:0[1-9]|[1-8][0-9]|9[0-6])"
+    r"(?:[0-3][0-9]{8}|([ .])[0-3][0-9]{2}\1[0-9]{3}\1[0-9]{3})(?![0-9])"
+)
 _EMAIL: Final = re.compile(r"[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
 #: The mask applies these in this order.
 MASK_PATTERNS: Final = {"email": _EMAIL, "cccd": _CCCD, "phone": _PHONE}
@@ -87,7 +96,7 @@ DECIMALS: Final = 4
 #: variants or the rounding, and the committed table is stale.
 RECIPE: Final = json.dumps(
     {
-        "v": 2,
+        "v": 3,
         "passage": PASSAGE_TEMPLATE,
         "prefixes": {"passage": E5_PASSAGE_PREFIX, "query": E5_QUERY_PREFIX},
         "prefixed_by": "the embedder, after the variant's text is made",

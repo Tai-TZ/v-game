@@ -161,7 +161,7 @@ def test_the_mask_touches_personal_data_and_nothing_else() -> None:
     assert changed == ["tb-24", "tb-x06"]
     by_id = _by_id(RECORDS + LOT)
     pii = mask_pii(by_id["tb-24"]["noi_dung"])
-    assert "09 12 34 56 78" not in pii
+    assert "0912 345 678" not in pii
     assert "@" not in pii
     assert pii.count(MASK) == 2
     assert "2025\u20132026" in pii
@@ -178,7 +178,12 @@ def test_the_mask_touches_personal_data_and_nothing_else() -> None:
 @pytest.mark.parametrize(
     ("text", "masked"),
     [
-        ("gọi 09 12 34 56 78 nhé", "gọi [đã che] nhé"),
+        ("gọi 0912 345 678 nhé", "gọi [đã che] nhé"),
+        ("gọi 091 234 5678 nhé", "gọi [đã che] nhé"),
+        ("gọi +84 912 345 678 nhé", "gọi [đã che] nhé"),
+        ("gọi +84912345678 nhé", "gọi [đã che] nhé"),
+        ("số 001 204 000 123", "số [đã che]"),
+        ("số 001.204.000.123", "số [đã che]"),
         ("gọi 0912345678 nhé", "gọi [đã che] nhé"),
         ("số 001204000123", "số [đã che]"),
         ("gọi 0912.345.678 nhé", "gọi [đã che] nhé"),
@@ -198,6 +203,13 @@ def test_the_mask_touches_personal_data_and_nothing_else() -> None:
         ("hóa đơn 000123456789", "hóa đơn 000123456789"),
         ("hóa đơn 0012045678901", "hóa đơn 0012045678901"),
         ("phòng 0123", "phòng 0123"),
+        # A separator between any two digits reads like a list, not a phone number.
+        ("gọi 09 12 34 56 78 nhé", "gọi 09 12 34 56 78 nhé"),
+        ("phòng 03 05 07 09 11", "phòng 03 05 07 09 11"),
+        ("ngày 09.10.2026 08 giờ", "ngày 09.10.2026 08 giờ"),
+        ("điểm 08 09 10 07 08", "điểm 08 09 10 07 08"),
+        ("số 0912 345.678", "số 0912 345.678"),
+        ("số 001 204000123", "số 001 204000123"),
         ("Hà Nội@", "Hà Nội@"),
     ],
 )

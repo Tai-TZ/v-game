@@ -20,7 +20,7 @@ describe("the librarian's diagnosis", () => {
     expect(lines(REFERENCE)).toEqual([]);
   });
 
-  it("names the first case with an expired notice, and the doubling, on the starter", () => {
+  it("names the expired notice, the doubling and the missing dedupe on the starter", () => {
     expect(lines(NAIVE["I-N1"])).toEqual([
       {
         kind: "expired_in_top",
@@ -32,14 +32,23 @@ describe("the librarian's diagnosis", () => {
       {
         kind: "doubled",
         added: 30,
-        text: "Lần chạy thứ hai thêm 30 bản ghi. Kho bây giờ có hai bản của mọi thông báo.",
+        count: 60,
+        text: "Lần chạy thứ hai thêm 30 bản ghi, kho lên 60 bản. Mọi thông báo giờ nằm trong kho hai lần.",
+      },
+      {
+        // tb-07b (same text as tb-07 after NFC) and tb-12's second copy.
+        kind: "dedupe_off",
+        extra: 2,
+        a: "tb-07",
+        b: "tb-07b",
+        text: "Máy soi trùng đang tắt, nên lần chạy đầu cất 2 bản trùng nội dung, như tb-07 và tb-07b. Trợ lý có thể nhận cùng một tờ hai lần.",
       },
     ]);
   });
 
   it("takes its numbers from the run, not from the template", () => {
     expect(lines(NAIVE["I-N4"])).toEqual([
-      { kind: "doubled", added: 22, text: DIAGNOSIS_VI.doubled(22) },
+      { kind: "doubled", added: 22, count: 44, text: DIAGNOSIS_VI.doubled(22, 44) },
     ]);
     expect(lines(NAIVE["I-N2"])).toEqual([
       {
@@ -70,11 +79,37 @@ describe("the librarian's diagnosis", () => {
     expect(off.map((l) => l.kind)).not.toContain("nfd_twin");
   });
 
+  it("says how many duplicates got in when Máy soi trùng is off, and nothing when none did", () => {
+    // Overwrite by id keeps tb-12 once; the normalised twin is the one duplicate left.
+    expect(lines(withStation(REFERENCE, "dedupe", { on: false }))).toEqual([
+      {
+        kind: "dedupe_off",
+        extra: 1,
+        a: "tb-07",
+        b: "tb-07b",
+        text: DIAGNOSIS_VI.dedupeOff(1, "tb-07", "tb-07b"),
+      },
+    ]);
+    // Appending keeps tb-12's two copies as well.
+    const appended = lines({
+      ...withStation(REFERENCE, "dedupe", { on: false }),
+      upsert: "noi_them",
+    });
+    expect(appended.find((l) => l.kind === "dedupe_off")).toMatchObject({ extra: 2 });
+    expect(DIAGNOSIS_VI.dedupeOff(1, "tb-12", "tb-12")).toContain("như hai bản tb-12.");
+    // Requiring hieu_luc_den drops tb-07, its twin and tb-12: no duplicate left, no line.
+    const noTwin = withStation(withStation(REFERENCE, "dedupe", { on: false }), "required_fields", {
+      fields: ["noi_dung", "ngay_ban_hanh", "hieu_luc_den"],
+    });
+    expect(lines(noTwin).map((l) => l.kind)).not.toContain("dedupe_off");
+  });
+
   it("keeps every line to two finished sentences, without an em dash", () => {
     const all = [
       DIAGNOSIS_VI.expiredInTop(3, "tb-04", "2026-01-10"),
       DIAGNOSIS_VI.shortDropped("tb-09", 17),
-      DIAGNOSIS_VI.doubled(22),
+      DIAGNOSIS_VI.doubled(22, 44),
+      DIAGNOSIS_VI.dedupeOff(2, "tb-07", "tb-07b"),
       DIAGNOSIS_VI.nfdTwin("tb-07", "tb-07b"),
     ];
     for (const line of all) {

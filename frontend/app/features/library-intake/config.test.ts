@@ -81,6 +81,11 @@ describe("the copy", () => {
     expect(text).toContain(UPSERT_VI[WORKED_EXAMPLE.upsert]);
   });
 
+  it("says what Máy soi trùng compares: the batch, and other ids already stored", () => {
+    expect(STATION_VI.dedupe.does).toContain("trong cùng lô");
+    expect(STATION_VI.dedupe.does).toContain("một mã khác đã có trong kho");
+  });
+
   it("writes chips and dates the way the notices do", () => {
     expect(dmy("2026-06-30")).toBe("30/06/2026");
     expect(chipVi({ reason: "expired", until: "2026-06-30" })).toBe("hết hạn 30/06/2026");

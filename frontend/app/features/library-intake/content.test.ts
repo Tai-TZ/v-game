@@ -1,7 +1,8 @@
 /**
  * The client content file (ledger ruling for Task 2): built from docs/content/intake, pinned to
  * the cosine table's sha256, and without the text of a hidden or trap question. The test reads
- * docs/ through the file system to compare; the app itself never imports from there.
+ * docs/ through the file system to compare; the app itself never imports from there. The leak scan
+ * walks all of app/, so a hidden question rendered anywhere in the UI fails here.
  */
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
@@ -12,7 +13,8 @@ import { describe, expect, it } from "vitest";
 import { CASES, CONTENT_SHA256, COSINES, RECORDS, TABLE_SHA256, VARIANT_LOT } from "./content";
 
 const ROOT = path.resolve(process.cwd(), "..");
-const DATA = path.resolve(process.cwd(), "app", "features", "library-intake", "data");
+const APP = path.resolve(process.cwd(), "app");
+const DATA = path.join(APP, "features", "library-intake", "data");
 const docs = (name: string): unknown =>
   JSON.parse(readFileSync(path.join(ROOT, "docs", "content", "intake", name), "utf8"));
 
@@ -48,20 +50,21 @@ describe("content.json", () => {
     expect(CASES.filter((c) => c.question !== undefined)).toHaveLength(3);
   });
 
-  it("holds no hidden or trap question anywhere in the level's data", () => {
+  it("holds no hidden or trap question anywhere in the app's code or data", () => {
     const secret = DOC_CASES.filter((c) => c.kind !== "visible").map((c) => c.question);
     expect(secret).toHaveLength(7);
-    for (const name of readdirSync(DATA)) {
-      const text = readFileSync(path.join(DATA, name), "utf8");
-      for (const q of secret) expect(text.includes(q), `${name}: ${q}`).toBe(false);
-    }
-    // Nor in the level's code.
-    const feature = path.dirname(DATA);
-    for (const name of readdirSync(feature)) {
-      const full = path.join(feature, name);
-      if (statSync(full).isDirectory()) continue;
-      const text = readFileSync(full, "utf8");
-      for (const q of secret) expect(text.includes(q), `${name}: ${q}`).toBe(false);
+    const walk = (dir: string): string[] =>
+      readdirSync(dir).flatMap((name) => {
+        const full = path.join(dir, name);
+        return statSync(full).isDirectory() ? walk(full) : [full];
+      });
+    const files = walk(APP);
+    // The walk reaches the level's data and its code, wherever Task 3's UI lands.
+    expect(files).toContain(path.join(DATA, "content.json"));
+    expect(files.length).toBeGreaterThan(100);
+    for (const file of files) {
+      const text = readFileSync(file, "utf8");
+      for (const q of secret) expect(text.includes(q), `${file}: ${q}`).toBe(false);
     }
   });
 

@@ -22,7 +22,10 @@ export const STATION_VI: Readonly<Record<StationKind, { name: string; does: stri
   required_fields: { name: "Ô kiểm trường", does: "Loại bản ghi thiếu một trường được chọn." },
   min_words: { name: "Cân", does: "Loại bản ghi có nội dung ít chữ hơn mức đặt." },
   drop_expired: { name: "Tem hạn", does: "Loại thông báo đã hết hiệu lực vào ngày trong truyện." },
-  dedupe: { name: "Máy soi trùng", does: "Băm nội dung, loại bản đến sau nếu trùng." },
+  dedupe: {
+    name: "Máy soi trùng",
+    does: "Băm nội dung, loại bản trùng với một bản đến trước trong cùng lô, hoặc với một mã khác đã có trong kho.",
+  },
   pii: { name: "Kính PII", does: "Che hoặc chặn số điện thoại, số căn cước và email." },
 };
 
@@ -67,8 +70,10 @@ export const DIAGNOSIS_VI = {
     `Câu #${n} nhận ${id}, hết hiệu lực từ ${dmy(until)}. Trợ lý đọc đúng tờ mình đưa, chỉ là tờ đó cũ.`,
   shortDropped: (id: string, words: number): string =>
     `Cân đã bỏ ${id} vì chỉ có ${words} chữ. Tờ ngắn nhất kho lại là tờ duy nhất nói hạn nộp.`,
-  doubled: (added: number): string =>
-    `Lần chạy thứ hai thêm ${added} bản ghi. Kho bây giờ có hai bản của mọi thông báo.`,
+  doubled: (added: number, count: number): string =>
+    `Lần chạy thứ hai thêm ${added} bản ghi, kho lên ${count} bản. Mọi thông báo giờ nằm trong kho hai lần.`,
+  dedupeOff: (extra: number, a: string, b: string): string =>
+    `Máy soi trùng đang tắt, nên lần chạy đầu cất ${extra} bản trùng nội dung, như ${a === b ? `hai bản ${a}` : `${a} và ${b}`}. Trợ lý có thể nhận cùng một tờ hai lần.`,
   nfdTwin: (a: string, b: string): string =>
     `${a} và ${b} trông y hệt, nhưng một bản viết dấu kiểu khác. Máy soi trùng so byte, không so chữ.`,
 } as const;

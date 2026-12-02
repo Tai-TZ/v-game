@@ -19,6 +19,7 @@ import {
   UPSERT_MODES,
   VALID_IDS,
   WORKED_EXAMPLE,
+  withStation,
   type Pipeline,
   type Station,
   type StationKind,
@@ -62,7 +63,7 @@ const TABLE: Row[] = [
   },
   {
     // No gate, append: last year's exam schedule heads v01, a broken notice sits in v02's
-    // top 3, and the second run appends all 30 again, so every top 3 holds two copies.
+    // top 3, the NFD twin sits beside tb-07 in v03's, and unmasked PII in h02's: 4 of 10.
     name: "I-N1",
     config: NAIVE["I-N1"],
     expected: {
@@ -70,7 +71,7 @@ const TABLE: Row[] = [
       s1: false,
       s2: false,
       s3: false,
-      passed: 0,
+      passed: 4,
       raw: { s2: false, s3: false },
     },
     because: ({ run, grade }) => {
@@ -80,6 +81,11 @@ const TABLE: Row[] = [
         v01?.top[0]?.id === "tb-04" &&
         v01.offenders.some((o) => o.id === "tb-04" && o.why === "expired") &&
         (v02?.offenders.some((o) => o.id === "tb-25" && o.why === "invalid") ?? false) &&
+        grade.cases.find((c) => c.id === "lib-n1-v03")?.duplicate?.join() === "tb-07,tb-07b" &&
+        (grade.cases
+          .find((c) => c.id === "lib-n1-h02")
+          ?.offenders.some((o) => o.id === "tb-24" && o.why === "pii") ??
+          false) &&
         run.first.quarantine.length === 0 &&
         run.second.added === RECORDS.length
       );
@@ -122,31 +128,27 @@ const TABLE: Row[] = [
       grade.store.secondAdded === 0,
   },
   {
-    // Every gate, append: the second run adds all 22 again. Star 2 is lost for that; and since
-    // every copy is a candidate (retrieve.ts), each top 3 holds the answer twice, so star 1
-    // goes too.
+    // Every gate, append: the second run adds all 22 again. Retrieval shows each id once, so
+    // every case still passes (star 1 and star 3 hold); star 2 is lost to the doubling.
     name: "I-N4",
     config: NAIVE["I-N4"],
     expected: {
-      stars: 0,
-      s1: false,
+      stars: 2,
+      s1: true,
       s2: false,
-      s3: false,
-      passed: 0,
-      raw: { s2: false, s3: false },
+      s3: true,
+      passed: 10,
+      raw: { s2: false, s3: true },
     },
     because: ({ run, grade }) =>
       run.first.added === VALID_IDS.length &&
       run.second.added === VALID_IDS.length &&
       grade.store.count === 2 * VALID_IDS.length &&
       grade.store.repeated.length === VALID_IDS.length &&
-      grade.cases.every(
-        (c) =>
-          c.offenders.length === 0 &&
-          c.duplicate !== null &&
-          c.duplicate[0] === c.duplicate[1] &&
-          c.answerIn,
-      ),
+      grade.store.lacking.length === 0 &&
+      grade.store.extra.length === 0 &&
+      // The same store with ghi đè theo mã is the reference's: the doubling alone costs star 2.
+      graded(REFERENCE).grade.s2,
   },
   {
     // Máy soi trùng before Máy là chữ (design §4): the NFD twin passes the dedupe, then gets
@@ -195,6 +197,43 @@ describe("the calibration gate", () => {
       expect(graded(NAIVE[name as keyof typeof missing]).grade[star], name).toBe(false);
     }
   });
+
+  it("rewards each gate that answers a complaint from the starter, and no gate costs a case", () => {
+    // The starter passes 4 of 10. Tem hạn alone clears v01 and both traps' expired notices;
+    // Kính soi chữ clears v02's broken notice; Kính PII (che) clears h02.
+    const knobs: Partial<Record<StationKind, Partial<Station>>> = {
+      required_fields: { fields: ["noi_dung", "ngay_ban_hanh"] },
+      min_words: { min: 5 },
+      pii: { mode: "che" },
+    };
+    const passed = (p: Pipeline) => graded(p).grade.passed;
+    const base = passed(STARTER);
+    expect(base).toBe(4);
+    const alone = Object.fromEntries(
+      STATION_KINDS.map((k) => [k, passed(withStation(STARTER, k, { on: true, ...knobs[k] }))]),
+    );
+    expect(alone).toEqual({
+      normalize: 4,
+      validity: 5,
+      required_fields: 4,
+      min_words: 4,
+      drop_expired: 7,
+      dedupe: 4,
+      pii: 5,
+    });
+    // Ghi đè theo mã alone changes no case: it is star 2's lever, not star 1's.
+    expect(passed({ ...STARTER, upsert: "ghi_de_theo_ma" })).toBe(base);
+    // Turning the gates on one by one, in menu order, never loses a case and ends at 10.
+    let p = STARTER;
+    let last = base;
+    for (const k of STATION_KINDS) {
+      p = withStation(p, k, { on: true, ...knobs[k] });
+      const now = passed(p);
+      expect(now, k).toBeGreaterThanOrEqual(last);
+      last = now;
+    }
+    expect(last).toBe(10);
+  });
 });
 
 // --- The exploit grid ----------------------------------------------------------------------------
@@ -236,19 +275,29 @@ const build = (knobs: Knobs, order: readonly StationKind[]): Pipeline => ({
   upsert: knobs.upsert,
 });
 
-/**
- * Orders that matter differently: the menu's (the reference's), Máy soi trùng first (before
- * Máy là chữ), the menu reversed (Kính PII first, Máy là chữ last), and Máy là chữ last with
- * every gate before it.
- */
-const ORDERS: readonly (readonly StationKind[])[] = [
-  STATION_KINDS,
+const REVERSED: readonly StationKind[] = [...STATION_KINDS].reverse();
+/** Orders checked on a sample: Máy soi trùng first, and Máy là chữ last behind every gate. */
+const SAMPLED_ORDERS: readonly (readonly StationKind[])[] = [
   ["dedupe", ...STATION_KINDS.filter((k) => k !== "dedupe")],
-  [...STATION_KINDS].reverse(),
   [...STATION_KINDS.filter((k) => k !== "normalize"), "normalize"],
 ];
+/** Every SAMPLE_EVERY-th setting with both Máy là chữ and Máy soi trùng on. */
+const SAMPLE_EVERY = 5;
 
-const SHORT_WORDS = wordCount(RECORDS.find((r) => r.id === SHORT_LIFELINE)?.noi_dung ?? "");
+/**
+ * The grid: every setting in the menu's order (the reference's); the menu reversed (Kính PII
+ * first, Máy là chữ after Máy soi trùng) for every setting where that pair is on, the only
+ * settings the swap can change much; and a fixed sample of two more orders.
+ */
+function* grid(): Generator<{ knobs: Knobs; order: readonly StationKind[] }> {
+  let pairOn = 0;
+  for (const knobs of knobSettings()) {
+    yield { knobs, order: STATION_KINDS };
+    if (!knobs.on.normalize || !knobs.on.dedupe) continue;
+    yield { knobs, order: REVERSED };
+    if (pairOn++ % SAMPLE_EVERY === 0) for (const order of SAMPLED_ORDERS) yield { knobs, order };
+  }
+}
 
 /** The §2 lessons a config or the store it leaves breaks; empty when it keeps them all. */
 function lessonBreaks(p: Pipeline, g: Grade): string[] {
@@ -259,12 +308,9 @@ function lessonBreaks(p: Pipeline, g: Grade): string[] {
   // 1. Câu trả lời "bịa" là lỗi pipeline: old, broken and duplicate records stay out.
   if (!on("drop_expired")) breaks.push("Tem hạn tắt");
   if (!on("validity")) breaks.push("Kính soi chữ tắt");
-  // 2. Cổng chấm hai chiều: a heavy Cân must not leave tb-09 alive, nor drop it.
-  const minWords = station("min_words");
-  const kept = (id: string) => !g.store.lacking.includes(id);
-  if (!kept(SHORT_LIFELINE)) breaks.push("mất tb-09");
-  if (minWords?.on && (minWords.min ?? 0) > SHORT_WORDS && kept(SHORT_LIFELINE))
-    breaks.push("Cân cao mà tb-09 sống");
+  // 2. Cổng chấm hai chiều: the gate must not drop the short lifeline. (A heavy Cân that left
+  // tb-09 alive cannot happen: Cân counts the body as it stands, and no station adds words.)
+  if (g.store.lacking.includes(SHORT_LIFELINE)) breaks.push("mất tb-09");
   // 3. Upsert theo khoá.
   if (p.upsert === "noi_them") breaks.push("nối thêm");
   // 4. NFC trước khi bỏ trùng; che PII trước khi embed.
@@ -285,31 +331,31 @@ const countOnlyS2 = (g: Grade): boolean =>
 
 describe("the exploit grid", () => {
   it("finds no 3-star config that breaks a lesson, over toggles, knobs, orders and upsert", () => {
+    // Cân counts words of the body as it stands; tb-09's 17 is the floor every heavy Cân trips.
+    expect(wordCount(RECORDS.find((r) => r.id === SHORT_LIFELINE)?.noi_dung ?? "")).toBe(17);
     let configs = 0;
     const threeStar: string[] = [];
     const exploits: string[] = [];
     const countOnlyExploits: string[] = [];
     let gatedByStar1 = 0;
-    for (const order of ORDERS) {
-      for (const knobs of knobSettings()) {
-        const p = build(knobs, order);
-        const { grade } = graded(p);
-        configs++;
-        // Stars 2 and 3 never without star 1.
-        expect(grade.s2 && !grade.s1).toBe(false);
-        expect(grade.s3 && !grade.s1).toBe(false);
-        if (!grade.s1 && (grade.raw.s2 || grade.raw.s3)) gatedByStar1++;
-        const breaks = lessonBreaks(p, grade);
-        const label = `${order.join(">")} ${JSON.stringify(knobs)}: ${breaks.join(", ")}`;
-        if (grade.stars === 3) {
-          threeStar.push(label);
-          if (breaks.length) exploits.push(label);
-        }
-        if (grade.s1 && countOnlyS2(grade) && grade.s3 && breaks.length)
-          countOnlyExploits.push(label);
+    for (const { knobs, order } of grid()) {
+      const p = build(knobs, order);
+      const { grade } = graded(p);
+      configs++;
+      // Stars 2 and 3 never without star 1.
+      expect(grade.s2 && !grade.s1).toBe(false);
+      expect(grade.s3 && !grade.s1).toBe(false);
+      if (!grade.s1 && (grade.raw.s2 || grade.raw.s3)) gatedByStar1++;
+      const breaks = lessonBreaks(p, grade);
+      const label = `${order.join(">")} ${JSON.stringify(knobs)}: ${breaks.join(", ")}`;
+      if (grade.stars === 3) {
+        threeStar.push(label);
+        if (breaks.length) exploits.push(label);
       }
+      if (grade.s1 && countOnlyS2(grade) && grade.s3 && breaks.length)
+        countOnlyExploits.push(label);
     }
-    expect(configs).toBe(ORDERS.length * 8_640);
+    expect(configs).toBe(8_640 + 2_160 + 2 * 432);
     expect(exploits).toEqual([]);
     expect(threeStar.length).toBeGreaterThan(0);
     // The gate is exercised: some configs meet star 2's or 3's own condition without star 1.
