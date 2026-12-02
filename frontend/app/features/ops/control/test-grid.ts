@@ -1,0 +1,203 @@
+/**
+ * The exploit grid for the calibration gate (tests only). Each rule pages on its own, so a rule
+ * set's night is the sum of its rules' nights: an incident's TTD is the least TTD of the rules on
+ * its metric, and false alarms add up. The grid scores every candidate rule once per seed, keeps
+ * the rules that could sit in a 3-star set (they catch their incident on every night, with at
+ * most one false alarm a night), folds each metric's singles and pairs into a Pareto front, and
+ * then tries every combination of at most 4 rules over the three incident metrics.
+ */
+
+import {
+  HOLDS,
+  INCIDENT_METRIC,
+  RATIO_DOMAIN,
+  WINDOWS,
+  type IncidentId,
+  type Metric,
+  type Rule,
+} from "./config";
+import { STAR_RULES, scoreNight } from "./grade";
+import { evaluate } from "./rules";
+import type { Series } from "./telemetry";
+
+export interface Scored {
+  rules: Rule[];
+  /** Per night: the TTD of the rules' incident (null if missed) and the false alarms. */
+  ttd: (number | null)[];
+  falses: number[];
+  /** Per night, the incidents the rules caught (any metric's). */
+  caught: IncidentId[][];
+}
+
+const range = (lo: number, hi: number, step: number): number[] => {
+  const out: number[] = [];
+  for (let i = 0; lo + i * step <= hi + 1e-9; i++)
+    out.push(Math.round((lo + i * step) * 100) / 100);
+  return out;
+};
+
+/** The thresholds the grid sweeps: the useful stretch of each slider, at its own step. */
+export const GRID_THRESHOLDS: Record<
+  "p95_ms" | "tu_choi" | "so_chuoi",
+  Record<Rule["kind"], number[]>
+> = {
+  p95_ms: { nguong: range(3_000, 5_000, 100), so_voi_nen: range(RATIO_DOMAIN.min, 1.6, 0.05) },
+  tu_choi: { nguong: range(6, 20, 1), so_voi_nen: range(RATIO_DOMAIN.min, 3, 0.05) },
+  so_chuoi: { nguong: range(1_200, 9_000, 100), so_voi_nen: range(RATIO_DOMAIN.min, 3, 0.05) },
+};
+
+export const GRID_METRICS = ["p95_ms", "tu_choi", "so_chuoi"] as const;
+const INCIDENT_OF: Record<(typeof GRID_METRICS)[number], IncidentId> = {
+  p95_ms: "A",
+  tu_choi: "B",
+  so_chuoi: "C",
+};
+
+/** The two metrics no incident of a graded night moves; their rules can only add false alarms. */
+export const OTHER_THRESHOLDS: Record<"luot_hoi" | "loi_5xx", Record<Rule["kind"], number[]>> = {
+  luot_hoi: { nguong: range(100, 600, 50), so_voi_nen: range(RATIO_DOMAIN.min, 3, 0.25) },
+  loi_5xx: { nguong: range(0.5, 10, 0.5), so_voi_nen: range(RATIO_DOMAIN.min, 3, 0.25) },
+};
+
+export function candidates(metric: Metric): Rule[] {
+  const table = { ...GRID_THRESHOLDS, ...OTHER_THRESHOLDS };
+  const out: Rule[] = [];
+  for (const kind of ["nguong", "so_voi_nen"] as const)
+    for (const threshold of table[metric][kind])
+      for (const window of WINDOWS)
+        for (const hold of HOLDS) out.push({ metric, kind, threshold, window, hold });
+  return out;
+}
+
+export function scoreRule(rule: Rule, nights: readonly Series[]): Scored {
+  const id = (INCIDENT_OF as Partial<Record<Metric, IncidentId>>)[rule.metric];
+  const ttd: (number | null)[] = [];
+  const falses: number[] = [];
+  const caught: IncidentId[][] = [];
+  for (const s of nights) {
+    const n = scoreNight(s, evaluate(s, [rule]).episodes);
+    ttd.push(id ? (n.ttdMinutes[id] ?? null) : null);
+    falses.push(n.falseAlarms);
+    caught.push(s.incidents.filter((i) => n.caught[i.id]).map((i) => i.id));
+  }
+  return { rules: [rule], ttd, falses, caught };
+}
+
+const viable = (s: Scored) =>
+  s.ttd.every((t) => t !== null) && s.falses.every((f) => f <= STAR_RULES.s3MaxFalse);
+
+function merge(a: Scored, b: Scored): Scored {
+  return {
+    rules: [...a.rules, ...b.rules],
+    ttd: a.ttd.map((t, i) => {
+      const u = b.ttd[i] ?? null;
+      return t === null ? u : u === null ? t : Math.min(t, u);
+    }),
+    falses: a.falses.map((f, i) => f + (b.falses[i] ?? 0)),
+    caught: a.caught.map((c, i) => [...new Set([...c, ...(b.caught[i] ?? [])])]),
+  };
+}
+
+/** Keeps the options no other option beats on every night (TTD and false alarms both). */
+function pareto(options: Scored[]): Scored[] {
+  const dominated = (x: Scored, y: Scored) =>
+    y.rules.length <= x.rules.length &&
+    y.ttd.every((t, i) => (t ?? Infinity) <= (x.ttd[i] ?? Infinity)) &&
+    y.falses.every((f, i) => f <= (x.falses[i] ?? 0)) &&
+    (y.ttd.some((t, i) => (t ?? Infinity) < (x.ttd[i] ?? Infinity)) ||
+      y.falses.some((f, i) => f < (x.falses[i] ?? 0)) ||
+      y.rules.length < x.rules.length);
+  const sorted = [...options].sort(
+    (a, b) => a.rules.length - b.rules.length || sumTtd(a) - sumTtd(b),
+  );
+  const keep: Scored[] = [];
+  for (const x of sorted) {
+    if (keep.some((y) => dominated(x, y))) continue;
+    // Equal on every count: keep the first (fewer rules, then the faster sum).
+    if (
+      keep.some(
+        (y) =>
+          y.rules.length <= x.rules.length &&
+          y.ttd.every((t, i) => t === x.ttd[i]) &&
+          y.falses.every((f, i) => f === x.falses[i]),
+      )
+    )
+      continue;
+    keep.push(x);
+  }
+  return keep;
+}
+
+const sumTtd = (s: Scored) => s.ttd.reduce<number>((acc, t) => acc + (t ?? 1e9), 0);
+
+/** A metric's options: its viable singles and pairs, on the Pareto front. */
+export function optionsFor(scored: Scored[]): Scored[] {
+  const singles = pareto(scored.filter(viable));
+  const pairs: Scored[] = [];
+  singles.forEach((a, i) => {
+    for (const b of singles.slice(i + 1)) {
+      const p = merge(a, b);
+      if (viable(p)) pairs.push(p);
+    }
+  });
+  return pareto([...singles, ...pairs]);
+}
+
+export interface GridResult {
+  /** 3-star rule sets found (each metric's option combined), at most `keep` of them kept. */
+  examples: Rule[][];
+  count: number;
+}
+
+/** Every 3-star set (≤ 4 rules) the options allow, on the nights scored. */
+export function threeStarSets(
+  options: Record<(typeof GRID_METRICS)[number], Scored[]>,
+  keep = 5,
+): GridResult {
+  const examples: Rule[][] = [];
+  let count = 0;
+  const nights = options.p95_ms[0]?.ttd.length ?? 0;
+  for (const a of options.p95_ms)
+    for (const b of options.tu_choi) {
+      if (a.rules.length + b.rules.length > 3) continue;
+      for (const c of options.so_chuoi) {
+        if (a.rules.length + b.rules.length + c.rules.length > 4) continue;
+        let ok = nights > 0;
+        for (let i = 0; ok && i < nights; i++) {
+          const f = (a.falses[i] ?? 0) + (b.falses[i] ?? 0) + (c.falses[i] ?? 0);
+          const mean = ((a.ttd[i] ?? 0) + (b.ttd[i] ?? 0) + (c.ttd[i] ?? 0)) / 3;
+          ok = f <= STAR_RULES.s3MaxFalse && mean <= STAR_RULES.s2MaxMeanTtdMinutes;
+        }
+        if (!ok) continue;
+        count++;
+        if (examples.length < keep) examples.push([...a.rules, ...b.rules, ...c.rules]);
+      }
+    }
+  return { examples, count };
+}
+
+/** Scores every candidate of the three incident metrics once, for filtering by lesson. */
+export function scoreAll(
+  nights: readonly Series[],
+): Record<(typeof GRID_METRICS)[number], Scored[]> {
+  return {
+    p95_ms: candidates("p95_ms").map((r) => scoreRule(r, nights)),
+    tu_choi: candidates("tu_choi").map((r) => scoreRule(r, nights)),
+    so_chuoi: candidates("so_chuoi").map((r) => scoreRule(r, nights)),
+  };
+}
+
+export function gridWhere(
+  all: Record<(typeof GRID_METRICS)[number], Scored[]>,
+  keepRule: (r: Rule) => boolean,
+  keep = 5,
+): GridResult {
+  const pick = (m: (typeof GRID_METRICS)[number]) =>
+    optionsFor(all[m].filter((s) => s.rules.every(keepRule)));
+  return threeStarSets(
+    { p95_ms: pick("p95_ms"), tu_choi: pick("tu_choi"), so_chuoi: pick("so_chuoi") },
+    keep,
+  );
+}
+
+export const metricOfIncident = (id: IncidentId): Metric => INCIDENT_METRIC[id];

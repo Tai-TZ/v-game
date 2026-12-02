@@ -1,0 +1,164 @@
+import { describe, expect, it } from "vitest";
+
+import { DAY, NAIVE, REFERENCE, SAMPLE_SEED, VARIANT_SEED, at, type Rule } from "./config";
+import * as COPY from "./copy";
+import {
+  DIAGNOSIS_VI,
+  bucketLabel,
+  decimal,
+  duration,
+  integer,
+  ruleText,
+  thresholdText,
+} from "./copy";
+import { diagnose } from "./diagnose";
+import { STAR_RULES, scoreNight } from "./grade";
+import { evaluate } from "./rules";
+import { telemetry, type Series } from "./telemetry";
+
+const run = (rules: readonly Rule[], s: Series = telemetry(SAMPLE_SEED)) => {
+  const night = scoreNight(s, evaluate(s, rules).episodes);
+  return { night, lines: diagnose(s, rules, night) };
+};
+
+/** Σ numerator / Σ requests over [from, to], in %, computed here independently. */
+const rate = (s: Series, num: Float64Array, from: number, to: number) => {
+  let n = 0;
+  let d = 0;
+  for (let t = from; t <= to; t++) {
+    n += num[t] ?? 0;
+    d += s.counts.requests[t] ?? 0;
+  }
+  return (100 * n) / d;
+};
+
+describe("diagnose", () => {
+  it("says nothing on the reference's sample night", () => {
+    expect(run(REFERENCE).lines).toEqual([]);
+  });
+
+  it("reads CR-N1's night: A late, false alarms, no rule on tu_choi, C's jump", () => {
+    const s = telemetry(SAMPLE_SEED);
+    const { night, lines } = run(NAIVE["CR-N1"], s);
+    expect(lines.map((l) => l.kind)).toEqual([
+      "late",
+      "false_alarms",
+      "no_refusal_rule",
+      "series_jump",
+    ]);
+    const late = lines[0];
+    expect(late).toMatchObject({
+      incident: "A",
+      start: s.plan.A.start,
+      ttdMinutes: night.ttdMinutes.A,
+    });
+    expect(night.meanTtd).toBeGreaterThan(STAR_RULES.s2MaxMeanTtdMinutes);
+    expect(late?.text).toBe(
+      `Sự cố A bắt đầu ngày 3, 10:00, luật đầu tiên kêu sau ${duration(night.ttdMinutes.A ?? 0)}.`,
+    );
+    expect(lines[1]).toMatchObject({ count: night.falseAlarms, night: night.nightFalse });
+    const c = s.plan.C.start;
+    expect(lines[3]).toMatchObject({ from: s.values.so_chuoi[c - 1], to: s.values.so_chuoi[c] });
+    expect(lines[3]?.text).toBe(
+      `Số chuỗi metric tăng từ ${integer(s.values.so_chuoi[c - 1] ?? 0)} lên ${integer(s.values.so_chuoi[c] ?? 0)} trong 5 phút: nhãn mới có bao nhiêu giá trị?`,
+    );
+  });
+
+  it("fills the no-tu_choi line with B's own numbers, and does not call B missed again", () => {
+    const s = telemetry(SAMPLE_SEED);
+    const { lines } = run(NAIVE["CR-N5"], s);
+    const line = lines.find((l) => l.kind === "no_refusal_rule");
+    const { B } = s.plan;
+    const ratio =
+      rate(s, s.counts.refusals, B.start, B.end) /
+      rate(s, s.counts.refusals, B.start - DAY, B.start - 1);
+    const errorPct = rate(s, s.counts.errors, B.start, B.end);
+    expect(line).toMatchObject({ kind: "no_refusal_rule" });
+    if (line?.kind !== "no_refusal_rule") return;
+    expect(line.ratio).toBeCloseTo(ratio, 9);
+    expect(line.errorPct).toBeCloseTo(errorPct, 9);
+    // The sample's B triples the refusals (6 % → 18 %), and 5xx stays near 0,5 %.
+    expect(line.ratio).toBeGreaterThan(2.5);
+    expect(line.ratio).toBeLessThan(3.5);
+    expect(line.errorPct).toBeLessThan(1);
+    expect(line.text).toBe(DIAGNOSIS_VI.noRefusalRule(ratio, errorPct));
+    expect(line.text).toContain(`gấp ${decimal(ratio)} lần`);
+    expect(lines.some((l) => l.kind === "missed" && l.incident === "B")).toBe(false);
+  });
+
+  it("names a missed incident when a rule watched its metric and never fired inside it", () => {
+    const rules: Rule[] = [
+      { metric: "p95_ms", kind: "nguong", threshold: 8_000, window: 60, hold: 60 },
+      { metric: "tu_choi", kind: "nguong", threshold: 40, window: 60, hold: 60 },
+      REFERENCE[2],
+    ];
+    const s = telemetry(SAMPLE_SEED);
+    const { lines } = run(rules, s);
+    // Only C is caught, in 15 minutes: no late line.
+    expect(lines.map((l) => l.kind)).toEqual(["missed", "missed"]);
+    expect(lines[0]).toMatchObject({ incident: "A", start: s.plan.A.start });
+    expect(lines[0]?.text).toBe(
+      "Sự cố A bắt đầu ngày 3, 10:00 mà chưa luật nào kêu trong lúc nó diễn ra.",
+    );
+    expect(lines[1]).toMatchObject({ incident: "B", start: s.plan.B.start });
+  });
+
+  it("counts CR-N3's false alarms and the ones at night, as the score has them", () => {
+    const { night, lines } = run(NAIVE["CR-N3"]);
+    const line = lines.find((l) => l.kind === "false_alarms");
+    expect(line).toMatchObject({ count: night.falseAlarms, night: night.nightFalse });
+    expect(night.nightFalse).toBeGreaterThan(0);
+    expect(line?.text).toBe(
+      `${night.falseAlarms} đợt báo động không trùng sự cố nào; ${night.nightFalse} đợt rơi vào ban đêm, khi ít lượt hỏi.`,
+    );
+  });
+
+  it("drops the night clause when no false alarm is at night", () => {
+    expect(DIAGNOSIS_VI.falseAlarms(2, 0)).toBe("2 đợt báo động không trùng sự cố nào.");
+  });
+
+  it("reads the variant's D like any incident", () => {
+    const variant = telemetry(VARIANT_SEED, "variant");
+    const rules = REFERENCE.filter((r) => r.metric !== "loi_5xx");
+    const { lines } = run(rules, variant);
+    const d = variant.incidents.find((i) => i.id === "D");
+    expect(lines).toContainEqual(
+      expect.objectContaining({ kind: "missed", incident: "D", start: d?.start }),
+    );
+  });
+
+  it("writes no em dash", () => {
+    for (const rules of [...Object.values(NAIVE), REFERENCE]) {
+      for (const l of run(rules).lines) expect(l.text).not.toContain("—");
+    }
+    const strings = JSON.stringify(COPY);
+    expect(strings).not.toContain("—");
+  });
+});
+
+describe("copy helpers", () => {
+  it("formats numbers, times and durations the Vietnamese way", () => {
+    expect(integer(9_044)).toBe("9.044");
+    expect(integer(1_200_000)).toBe("1.200.000");
+    expect(integer(999)).toBe("999");
+    expect(integer(0)).toBe("0");
+    expect(decimal(3.04)).toBe("3,0");
+    expect(bucketLabel(at(3, 10))).toBe("ngày 3, 10:00");
+    expect(bucketLabel(0)).toBe("ngày 1, 00:00");
+    expect(bucketLabel(at(14, 23, 55))).toBe("ngày 14, 23:55");
+    expect(duration(45)).toBe("45 phút");
+    expect(duration(545)).toBe("9 giờ 5 phút");
+    expect(duration(600)).toBe("10 giờ");
+    expect(duration(1_440)).toBe("1 ngày");
+    expect(duration(1_565)).toBe("1 ngày 2 giờ");
+  });
+
+  it("writes a rule in one line", () => {
+    expect(ruleText(REFERENCE[1])).toBe("Tỉ lệ từ chối > 12 %, cửa sổ 1 giờ, giữ 15 phút");
+    expect(ruleText(REFERENCE[0])).toBe(
+      "P95 thời gian trả lời > nền × 1,10, cửa sổ 1 giờ, giữ 1 giờ",
+    );
+    expect(thresholdText({ metric: "p95_ms", kind: "nguong", threshold: 4_000 })).toBe("4.000 ms");
+    expect(thresholdText({ metric: "loi_5xx", kind: "nguong", threshold: 2.5 })).toBe("2,5 %");
+  });
+});
