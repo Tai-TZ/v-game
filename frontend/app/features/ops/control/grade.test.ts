@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { DAY, HOUR, at } from "./config";
-import { STAR_RULES, grade, scoreNight, type NightScore } from "./grade";
+import { STAR_RULES, grade, nightPassesS2, scoreNight, type NightScore } from "./grade";
 import type { Incident } from "./telemetry";
 import { ep, flatSeries } from "./test-fixtures";
 
@@ -37,8 +37,21 @@ describe("scoreNight", () => {
     expect(s.ttdMinutes).toEqual({ A: null, B: null, C: null });
     expect(s.meanTtd).toBeNull();
     expect(s.allCaught).toBe(false);
-    // The p95 episode overlaps A: not false. The 5xx one and the one in B are.
-    expect(s.falseAlarms).toBe(2);
+    // All three are false (sửa 2026-12-02): the p95 one started before A, so it overlapping A
+    // does not make it a detection, and the other two are on the wrong metric.
+    expect(s.falseAlarms).toBe(3);
+  });
+
+  it("counts an alarm that never stops as false, though it overlaps the incident", () => {
+    // One p95 episode from bucket 0 to the end: it covers A but started 6 h before it.
+    const always = scoreNight(night, [ep(0, 3 * DAY - 1, "p95_ms")]);
+    expect(always.caught.A).toBe(false);
+    expect(always.falseAlarms).toBe(1);
+    // Starting inside A, or within 2 h after it ends, is not false, however long it lasts.
+    const end = INCIDENTS[0]?.end ?? 0;
+    expect(scoreNight(night, [ep(at(1, 6), 3 * DAY - 1, "p95_ms")]).falseAlarms).toBe(0);
+    expect(scoreNight(night, [ep(end + 2 * HOUR, 3 * DAY - 1, "p95_ms")]).falseAlarms).toBe(0);
+    expect(scoreNight(night, [ep(at(1, 6) - 1, at(1, 7), "p95_ms")]).falseAlarms).toBe(1);
   });
 
   it("takes the first episode for the TTD", () => {
@@ -102,7 +115,31 @@ describe("grade", () => {
       raw: { s2: true, s3: true },
       meanTtd: STAR_RULES.s2MaxMeanTtdMinutes,
       maxFalse: 1,
+      worstTtd: { A: 300, B: 30, C: 15 },
     });
+  });
+
+  it("holds each incident to its own cap on every night, as well as the mean", () => {
+    const caps = STAR_RULES.s2MaxTtdMinutes;
+    expect(caps).toEqual({ A: 16 * 60, B: 120, C: 60, D: 120 });
+    for (const [id, cap] of [
+      ["A", caps.A],
+      ["B", caps.B],
+      ["C", caps.C],
+    ] as const) {
+      const at = (t: number) => n({ ttdMinutes: { A: 300, B: 30, C: 15, [id]: t }, meanTtd: 100 });
+      expect(nightPassesS2(at(cap)), `${id} at its cap`).toBe(true);
+      expect(nightPassesS2(at(cap + 5)), `${id} past its cap`).toBe(false);
+      const g = grade([n({}), at(cap + 5)]);
+      expect(g).toMatchObject({ stars: 2, s2: false, s3: true });
+      expect(g.worstTtd[id]).toBe(cap + 5);
+    }
+    // The variant's D: 2 h.
+    const withD = n({ ttdMinutes: { A: 300, B: 30, C: 15, D: caps.D + 5 } });
+    expect(nightPassesS2(withD)).toBe(false);
+    // A missed incident is past any cap.
+    expect(nightPassesS2(n({ ttdMinutes: { A: 300, B: null, C: 15 } }))).toBe(false);
+    expect(grade([n({}), n({ ttdMinutes: { A: 300, B: null, C: 15 } })]).worstTtd.B).toBeNull();
   });
 
   it("tests star 2 on the slowest night and star 3 on the noisiest", () => {

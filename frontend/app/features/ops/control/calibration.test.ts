@@ -9,6 +9,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
+  DAY,
   HIDDEN_SEEDS,
   INCIDENT_METRIC,
   METRICS,
@@ -33,6 +34,22 @@ const gradeOn = (rules: readonly Rule[], series: Series[]): Grade => grade(night
 
 const withRule = (i: number, patch: Partial<Rule>): Rule[] =>
   REFERENCE.map((r, j) => (j === i ? { ...r, ...patch } : r));
+
+/** Review C1: lines at or under the normal, 1-day windows; the p95 one never stops paging. */
+const ALWAYS_ON: Rule[] = [
+  { metric: "p95_ms", kind: "nguong", threshold: 2_800, window: 1440, hold: 15 },
+  { metric: "p95_ms", kind: "nguong", threshold: 3_100, window: 1440, hold: 0 },
+  { metric: "tu_choi", kind: "nguong", threshold: 8, window: 1440, hold: 15 },
+  { metric: "so_chuoi", kind: "nguong", threshold: 1_300, window: 1440, hold: 0 },
+];
+
+/** The best only-1-day set the grid finds once the per-incident caps are lifted. */
+const ONLY_1D: Rule[] = [
+  { metric: "p95_ms", kind: "nguong", threshold: 3_100, window: 1440, hold: 0 },
+  { metric: "p95_ms", kind: "so_voi_nen", threshold: 1.05, window: 1440, hold: 0 },
+  { metric: "tu_choi", kind: "so_voi_nen", threshold: 1.35, window: 1440, hold: 0 },
+  { metric: "so_chuoi", kind: "so_voi_nen", threshold: 1.05, window: 1440, hold: 0 },
+];
 
 interface Row {
   name: string;
@@ -134,6 +151,30 @@ const TABLE: Row[] = [
     because: (ns) => ns.every((n) => !n.caught.B && n.caught.A === true && n.caught.C === true),
   },
   {
+    // Review C1: a line under the normal pages all 14 days as one episode. It overlaps A, but it
+    // started before A, so it is a false alarm, not a free pass: star 3 is lost.
+    name: "ALWAYS-ON (review C1)",
+    rules: ALWAYS_ON,
+    expected: { stars: 1, s1: true, raw: { s3: false } },
+    because: (ns) =>
+      ns.some((n) =>
+        n.falseEpisodes.some(
+          (e) => e.metric === "p95_ms" && e.end - e.start >= 12 * DAY && e.start < DAY,
+        ),
+      ),
+  },
+  {
+    // Lesson 3 with tight ratios: four 1-day rules catch all three quietly, and B's 3× and C's
+    // 7× steps show within hours even in a day's average. Only B's own cap (2 h, the 1-hour
+    // window's job) separates it: without the per-incident caps it grades 3 stars.
+    name: "ONLY-1D (review, lesson 3)",
+    rules: ONLY_1D,
+    expected: { stars: 2, s1: true, raw: { s2: false, s3: true } },
+    because: (ns) =>
+      ns.every((n) => (n.meanTtd ?? Infinity) <= STAR_RULES.s2MaxMeanTtdMinutes) &&
+      ns.some((n) => (n.ttdMinutes.B ?? Infinity) > STAR_RULES.s2MaxTtdMinutes.B),
+  },
+  {
     // The opening rules fail star 1, so the learner has something to fix.
     name: "STARTER",
     rules: STARTER,
@@ -230,12 +271,10 @@ describe("one knob from the reference", () => {
     });
   }
 
-  it("keeps 3 stars when the hold or the window moves within reason", () => {
-    for (const rules of [
-      withRule(0, { hold: 15 }),
-      withRule(0, { window: 360 }),
-      withRule(1, { hold: 0 }),
-    ]) {
+  it("keeps 3 stars when the hold moves within reason", () => {
+    // (A 6-hour window on P95 now finds A in 16 h 10 min on one night, 10 minutes past A's cap:
+    // task-2 report §9.)
+    for (const rules of [withRule(0, { hold: 15 }), withRule(1, { hold: 0 })]) {
       expect(gradeOn(rules, hidden()).stars).toBe(3);
     }
   });

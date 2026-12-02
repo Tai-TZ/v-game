@@ -12,6 +12,8 @@ import {
   thresholdText,
 } from "./copy";
 import { diagnose } from "./diagnose";
+import { ep, flatSeries } from "./test-fixtures";
+import type { Incident } from "./telemetry";
 import { STAR_RULES, scoreNight } from "./grade";
 import { evaluate } from "./rules";
 import { telemetry, type Series } from "./telemetry";
@@ -49,12 +51,13 @@ describe("diagnose", () => {
     const late = lines[0];
     expect(late).toMatchObject({
       incident: "A",
+      metric: "p95_ms",
       start: s.plan.A.start,
       ttdMinutes: night.ttdMinutes.A,
     });
     expect(night.meanTtd).toBeGreaterThan(STAR_RULES.s2MaxMeanTtdMinutes);
     expect(late?.text).toBe(
-      `Sự cố A bắt đầu ngày 3, 10:00, luật đầu tiên kêu sau ${duration(night.ttdMinutes.A ?? 0)}.`,
+      `Sự cố A bắt đầu ngày 3, 10:00, luật đầu tiên trên P95 thời gian trả lời kêu sau ${duration(night.ttdMinutes.A ?? 0)}.`,
     );
     expect(lines[1]).toMatchObject({ count: night.falseAlarms, night: night.nightFalse });
     const c = s.plan.C.start;
@@ -98,7 +101,7 @@ describe("diagnose", () => {
     expect(lines.map((l) => l.kind)).toEqual(["missed", "missed"]);
     expect(lines[0]).toMatchObject({ incident: "A", start: s.plan.A.start });
     expect(lines[0]?.text).toBe(
-      "Sự cố A bắt đầu ngày 3, 10:00 mà chưa luật nào kêu trong lúc nó diễn ra.",
+      "Sự cố A bắt đầu ngày 3, 10:00 mà chưa luật nào trên P95 thời gian trả lời bắt đầu kêu trong lúc nó diễn ra.",
     );
     expect(lines[1]).toMatchObject({ incident: "B", start: s.plan.B.start });
   });
@@ -109,12 +112,68 @@ describe("diagnose", () => {
     expect(line).toMatchObject({ count: night.falseAlarms, night: night.nightFalse });
     expect(night.nightFalse).toBeGreaterThan(0);
     expect(line?.text).toBe(
-      `${night.falseAlarms} đợt báo động không trùng sự cố nào; ${night.nightFalse} đợt rơi vào ban đêm, khi ít lượt hỏi.`,
+      `${night.falseAlarms} đợt báo động không ứng với sự cố nào trên đúng metric của nó; ${night.nightFalse} đợt rơi vào ban đêm, khi ít lượt hỏi.`,
+    );
+  });
+
+  it("names the metric when rules on other metrics went off inside the incident", () => {
+    // A on day 1 06:00–17:55, B on day 2 08:00–11:55. A 5xx rule and a tu_choi rule page inside
+    // A, the p95 rule never pages: A is missed ON P95, and the line must say so, not "no rule".
+    const incidents: Incident[] = [
+      { id: "A", start: at(1, 6), end: at(1, 18) - 1 },
+      { id: "B", start: at(2, 8), end: at(2, 12) - 1 },
+    ];
+    const s = flatSeries(3 * DAY, incidents);
+    const rules: Rule[] = [
+      { metric: "p95_ms", kind: "nguong", threshold: 8_000, window: 60, hold: 60 },
+      { metric: "loi_5xx", kind: "nguong", threshold: 2, window: 5, hold: 0 },
+      { metric: "tu_choi", kind: "nguong", threshold: 12, window: 60, hold: 15 },
+    ];
+    const episodes = [
+      ep(at(1, 7), at(1, 7), "loi_5xx", 1),
+      ep(at(1, 9), at(1, 10), "tu_choi", 2),
+      ep(at(2, 8) + 3, at(2, 9), "tu_choi", 2),
+    ];
+    const night = scoreNight(s, episodes);
+    expect(night.caught).toEqual({ A: false, B: true });
+    const lines = diagnose(s, rules, night);
+    expect(lines.map((l) => l.kind)).toEqual(["missed", "false_alarms"]);
+    expect(lines[0]).toMatchObject({ incident: "A", metric: "p95_ms" });
+    expect(lines[0]?.text).toBe(
+      "Sự cố A bắt đầu ngày 1, 06:00 mà chưa luật nào trên P95 thời gian trả lời bắt đầu kêu trong lúc nó diễn ra.",
+    );
+    // The 5xx and tu_choi pages inside A are false: they fit no incident on their own metric.
+    expect(lines[1]).toMatchObject({ count: 2 });
+    expect(lines[1]?.text).toContain("không ứng với sự cố nào trên đúng metric của nó");
+  });
+
+  it("names the metric whose first rule was late, and the incident most past its cap", () => {
+    // A caught in 3 h (cap 16 h), B in 3 h (cap 2 h): the mean is 3 h, star 2 fails on B's cap.
+    const incidents: Incident[] = [
+      { id: "A", start: at(1, 6), end: at(1, 18) - 1 },
+      { id: "B", start: at(2, 8), end: at(2, 12) - 1 },
+    ];
+    const s = flatSeries(3 * DAY, incidents);
+    const night = scoreNight(s, [
+      ep(at(1, 9), at(1, 9), "p95_ms"),
+      ep(at(2, 11), at(2, 11), "tu_choi"),
+    ]);
+    const lines = diagnose(s, [], night);
+    expect(lines[0]).toMatchObject({
+      kind: "late",
+      incident: "B",
+      metric: "tu_choi",
+      overCap: true,
+    });
+    expect(lines[0]?.text).toBe(
+      "Sự cố B bắt đầu ngày 2, 08:00, luật đầu tiên trên tỉ lệ từ chối kêu sau 3 giờ.",
     );
   });
 
   it("drops the night clause when no false alarm is at night", () => {
-    expect(DIAGNOSIS_VI.falseAlarms(2, 0)).toBe("2 đợt báo động không trùng sự cố nào.");
+    expect(DIAGNOSIS_VI.falseAlarms(2, 0)).toBe(
+      "2 đợt báo động không ứng với sự cố nào trên đúng metric của nó.",
+    );
   });
 
   it("reads the variant's D like any incident", () => {

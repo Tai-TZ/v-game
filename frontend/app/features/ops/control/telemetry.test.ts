@@ -59,6 +59,26 @@ describe("telemetry", () => {
     expect(telemetry(VARIANT_SEED, "variant")).not.toBe(telemetry(VARIANT_SEED));
   });
 
+  it("freezes the cached series' wrappers; the typed arrays are read-only by contract", () => {
+    const s = telemetry(SAMPLE_SEED);
+    expect(Object.isFrozen(s)).toBe(true);
+    expect(() => {
+      (s as { buckets: number }).buckets = 1;
+    }).toThrow(TypeError);
+    expect(() => {
+      (s.values as Record<string, Float64Array>).p95_ms = new Float64Array(1);
+    }).toThrow(TypeError);
+    expect(() => {
+      (s.incidents as unknown[]).push({ id: "D", start: 0, end: 0 });
+    }).toThrow(TypeError);
+    expect(() => {
+      (s.plan.A as { magnitude: number }).magnitude = 2;
+    }).toThrow(TypeError);
+    expect(Object.isFrozen(s.counts) && Object.isFrozen(s.blips) && Object.isFrozen(s.normal)).toBe(
+      true,
+    );
+  });
+
   it("never touches Math.random or Date", () => {
     const random = vi.spyOn(Math, "random");
     const now = vi.spyOn(Date, "now");

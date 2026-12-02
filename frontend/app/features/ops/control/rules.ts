@@ -7,9 +7,12 @@
  *   `tu_choi` and `loi_5xx` take Σ numerator / Σ lượt hỏi over the window, weighted by requests,
  *   and 0 % when nobody asked.
  * - **Nền (baseline):** at bucket t, the median of the same windowed value at t − 1 day, t − 2
- *   days, … t − 7 days, over the days that exist. Day 1 has none, so a `so_voi_nen` rule is
- *   silent on day 1; day 2 compares with day 1 alone, day 3 with the median of days 1–2 (the mean
- *   of the two), and so on up to 7 days.
+ *   days, … t − 7 days, over the days that exist AND whose window was full there (sửa
+ *   2026-12-02: a window cut short by the series start is not a baseline). Day 1 has none, so a
+ *   `so_voi_nen` rule is silent on day 1; with a 1-hour window, day 2 compares with day 1 alone
+ *   (from 00:55), day 3 with the mean of days 1–2, and so on up to 7 days. A 1-day window has
+ *   its first baseline at the last bucket of day 2; a 6-hour one at day 2 05:55. Where no full
+ *   previous window exists the baseline is NaN and the rule stays silent.
  * - **Condition:** `nguong`: value > threshold. `so_voi_nen`: value > threshold × nền (a product,
  *   never a division, so a 0 nền needs only any value above 0, and nothing is ever NaN).
  * - **Hold:** the rule fires at t when its condition held at every bucket of [t − hold/5, t];
@@ -77,7 +80,10 @@ function prefixOf(series: Series, name: string, values: Float64Array): Float64Ar
   return p;
 }
 
-/** The metric's windowed value at every bucket. Cached per series; read-only. */
+/**
+ * The metric's windowed value at every bucket. Cached per series and shared: read-only (typed
+ * arrays cannot be frozen; nothing in the app writes to them).
+ */
 export function windowed(series: Series, metric: Metric, window: WindowMin): Float64Array {
   const d = derivedOf(series);
   const key = `${metric}|${window}`;
@@ -120,10 +126,12 @@ export function baseline(series: Series, metric: Metric, window: WindowMin): Flo
   const w = windowed(series, metric, window);
   const n = series.buckets;
   const out = new Float64Array(n);
+  const span = window / BUCKET_MIN;
   const scratch = new Float64Array(BASELINE_DAYS);
   for (let t = 0; t < n; t++) {
-    const days = Math.min(BASELINE_DAYS, Math.floor(t / DAY));
-    if (days === 0) {
+    // The previous days whose window at this bucket was full: t − j·DAY − span + 1 ≥ 0.
+    const days = Math.min(BASELINE_DAYS, Math.floor((t - span + 1) / DAY));
+    if (days <= 0) {
       out[t] = Number.NaN;
       continue;
     }
@@ -154,7 +162,10 @@ export function condition(series: Series, rule: Rule): Uint8Array {
     for (let t = 0; t < n; t++) out[t] = (w[t] ?? 0) > rule.threshold ? 1 : 0;
   } else {
     const b = baseline(series, rule.metric, rule.window);
-    for (let t = DAY; t < n; t++) out[t] = (w[t] ?? 0) > rule.threshold * (b[t] ?? 0) ? 1 : 0;
+    for (let t = DAY; t < n; t++) {
+      const base = b[t] ?? Number.NaN;
+      out[t] = !Number.isNaN(base) && (w[t] ?? 0) > rule.threshold * base ? 1 : 0;
+    }
   }
   return out;
 }

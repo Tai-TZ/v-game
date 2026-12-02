@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   BUCKETS,
   DAY,
+  HIDDEN_SEEDS,
   HOLDS,
   KINDS,
   METRICS,
@@ -24,7 +25,7 @@ import {
   firingOf,
   windowed,
 } from "./rules";
-import { generate } from "./telemetry";
+import { generate, telemetry } from "./telemetry";
 import { flatSeries } from "./test-fixtures";
 
 const rule = (patch: Partial<Rule>): Rule => ({
@@ -95,15 +96,52 @@ describe("the baseline", () => {
     expect(cond.slice(DAY, 2 * DAY).some((x) => x === 1)).toBe(true);
   });
 
-  it("is day 1 alone on day 2, the median (mean) of days 1–2 on day 3, never the current day", () => {
-    for (const window of WINDOWS) {
+  it("uses only previous days whose window was full, never the current day", () => {
+    // 5 min and 1 h: day 2 is day 1 alone (from the first bucket whose day-1 window is full),
+    // day 3 the mean of days 1–2.
+    for (const window of [5, 60] as const) {
+      const span = window / 5;
       const w = windowed(s, "p95_ms", window);
       const b = baseline(s, "p95_ms", window);
-      for (const t of [DAY, DAY + 120, 2 * DAY - 1]) expect(b[t]).toBe(w[t - DAY]);
-      for (const t of [2 * DAY, 2 * DAY + 120, 3 * DAY - 1]) {
+      for (let t = DAY; t < DAY + span - 1; t++) expect(Number.isNaN(b[t])).toBe(true);
+      for (const t of [DAY + span - 1, DAY + 120, 2 * DAY - 1]) expect(b[t]).toBe(w[t - DAY]);
+      for (const t of [2 * DAY + span - 1, 2 * DAY + 120, 3 * DAY - 1]) {
         expect(b[t]).toBeCloseTo(((w[t - DAY] ?? 0) + (w[t - 2 * DAY] ?? 0)) / 2, 9);
       }
     }
+  });
+
+  it("gives a 6-hour window its first baseline at day 2 05:55, and a 1-day one at day 2 23:55", () => {
+    for (const [window, first] of [
+      [360, DAY + 71],
+      [1440, 2 * DAY - 1],
+    ] as const) {
+      const w = windowed(s, "p95_ms", window);
+      const b = baseline(s, "p95_ms", window);
+      for (let t = 0; t < first; t++) expect(Number.isNaN(b[t]), `${window} at ${t}`).toBe(true);
+      expect(b[first]).toBe(w[first - DAY]);
+      // Day 3 for a 1-day window: day 2 only until day 1's window is full again at 23:55.
+      if (window === 1440) {
+        expect(b[2 * DAY]).toBe(w[DAY]);
+        expect(b[3 * DAY - 1]).toBeCloseTo(((w[2 * DAY - 1] ?? 0) + (w[DAY - 1] ?? 0)) / 2, 9);
+      }
+    }
+  });
+
+  it("keeps the lowest 1-day and 6-hour ratio rules quiet on day 2 of every graded night", () => {
+    // Before (review I2) the day-2 baseline was day 1's window cut short by the series start,
+    // night only, against a full 24 h: ×1,05 paged at day 2 00:00 on every hidden night.
+    const nights = [telemetry(SAMPLE_SEED), ...HIDDEN_SEEDS.map((x) => telemetry(x))];
+    for (const night of nights)
+      for (const metric of ["p95_ms", "luot_hoi", "tu_choi"] as const)
+        for (const window of [360, 1440] as const) {
+          const f = firingOf(night, rule({ metric, kind: "so_voi_nen", threshold: 1.05, window }));
+          const day2 = Array.from(f.slice(DAY, DAY + 6 * 12));
+          expect(
+            day2.every((x) => x === 0),
+            `${night.seed} ${metric} ${window}`,
+          ).toBe(true);
+        }
   });
 
   it("is the median of the same bucket on the 7 previous days from day 8 on", () => {
@@ -253,12 +291,12 @@ describe("the edges", () => {
     expect(runs).toBe(5 * 2 * 4 * 3 * 2);
   });
 
-  it("keeps a 1-day window finite from bucket 0", () => {
+  it("keeps a 1-day window finite from bucket 0, and its baseline from its first full day", () => {
     for (const metric of METRICS) {
       const w = windowed(s, metric, 1440);
       expect(w.every((x) => Number.isFinite(x))).toBe(true);
       const b = baseline(s, metric, 1440);
-      for (let t = DAY; t < BUCKETS; t++) expect(Number.isFinite(b[t])).toBe(true);
+      for (let t = 2 * DAY - 1; t < BUCKETS; t++) expect(Number.isFinite(b[t])).toBe(true);
     }
   });
 });

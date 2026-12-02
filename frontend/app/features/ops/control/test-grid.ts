@@ -2,9 +2,11 @@
  * The exploit grid for the calibration gate (tests only). Each rule pages on its own, so a rule
  * set's night is the sum of its rules' nights: an incident's TTD is the least TTD of the rules on
  * its metric, and false alarms add up. The grid scores every candidate rule once per seed, keeps
- * the rules that could sit in a 3-star set (they catch their incident on every night, with at
- * most one false alarm a night), folds each metric's singles and pairs into a Pareto front, and
- * then tries every combination of at most 4 rules over the three incident metrics.
+ * the quiet ones (at most one false alarm a night), pairs every quiet single with every other on
+ * the same metric (review C1: a rule that catches nothing alone can still cover another's gap),
+ * folds the singles and pairs that catch on every night into a Pareto front, and then tries
+ * every combination of at most 4 rules over the three incident metrics against star 2 (mean and
+ * per-incident caps) and star 3. A count of 0 means no set in the grid reaches 3 stars.
  */
 
 import {
@@ -130,9 +132,17 @@ function pareto(options: Scored[]): Scored[] {
 
 const sumTtd = (s: Scored) => s.ttd.reduce<number>((acc, t) => acc + (t ?? 1e9), 0);
 
-/** A metric's options: its viable singles and pairs, on the Pareto front. */
+const quiet = (s: Scored) => s.falses.every((f) => f <= STAR_RULES.s3MaxFalse);
+
+/**
+ * A metric's options: its singles and pairs that catch on every night within star 3, on the
+ * Pareto front. Pairs are built from EVERY quiet single (≤ 1 false alarm a night), not only
+ * from singles that catch alone: a rule that never catches can still cover a night the other
+ * rule misses. Folding the quiet singles to their front first is exact, because a pair's TTD
+ * (a minimum) and false alarms (a sum) only get better with a better member.
+ */
 export function optionsFor(scored: Scored[]): Scored[] {
-  const singles = pareto(scored.filter(viable));
+  const singles = pareto(scored.filter(quiet));
   const pairs: Scored[] = [];
   singles.forEach((a, i) => {
     for (const b of singles.slice(i + 1)) {
@@ -140,7 +150,7 @@ export function optionsFor(scored: Scored[]): Scored[] {
       if (viable(p)) pairs.push(p);
     }
   });
-  return pareto([...singles, ...pairs]);
+  return pareto([...singles.filter(viable), ...pairs]);
 }
 
 export interface GridResult {
@@ -163,10 +173,18 @@ export function threeStarSets(
       for (const c of options.so_chuoi) {
         if (a.rules.length + b.rules.length + c.rules.length > 4) continue;
         let ok = nights > 0;
+        const caps = STAR_RULES.s2MaxTtdMinutes;
         for (let i = 0; ok && i < nights; i++) {
           const f = (a.falses[i] ?? 0) + (b.falses[i] ?? 0) + (c.falses[i] ?? 0);
-          const mean = ((a.ttd[i] ?? 0) + (b.ttd[i] ?? 0) + (c.ttd[i] ?? 0)) / 3;
-          ok = f <= STAR_RULES.s3MaxFalse && mean <= STAR_RULES.s2MaxMeanTtdMinutes;
+          const ta = a.ttd[i] ?? Infinity;
+          const tb = b.ttd[i] ?? Infinity;
+          const tc = c.ttd[i] ?? Infinity;
+          ok =
+            f <= STAR_RULES.s3MaxFalse &&
+            (ta + tb + tc) / 3 <= STAR_RULES.s2MaxMeanTtdMinutes &&
+            ta <= caps.A &&
+            tb <= caps.B &&
+            tc <= caps.C;
         }
         if (!ok) continue;
         count++;

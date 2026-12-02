@@ -58,6 +58,15 @@ export const METRIC_VI: Record<Metric, { name: string; unit: string }> = {
   so_chuoi: { name: "Số chuỗi metric", unit: "chuỗi" },
 };
 
+/** The metrics inside a sentence: "trên tỉ lệ từ chối". */
+export const METRIC_INLINE_VI: Record<Metric, string> = {
+  luot_hoi: "lượt hỏi",
+  p95_ms: "P95 thời gian trả lời",
+  tu_choi: "tỉ lệ từ chối",
+  loi_5xx: "lỗi 5xx",
+  so_chuoi: "số chuỗi metric",
+};
+
 export const KIND_VI: Record<RuleKind, string> = {
   nguong: "Ngưỡng tĩnh",
   so_voi_nen: "So với nền",
@@ -108,14 +117,16 @@ export const ruleText = (rule: Rule): string => {
  * NPC's name lives in the theme pack, never here.
  */
 export const DIAGNOSIS_VI = {
-  late: (id: IncidentId, start: number, ttdMinutes: number): string =>
-    `Sự cố ${id} bắt đầu ${bucketLabel(start)}, luật đầu tiên kêu sau ${duration(ttdMinutes)}.`,
-  missed: (id: IncidentId, start: number): string =>
-    `Sự cố ${id} bắt đầu ${bucketLabel(start)} mà chưa luật nào kêu trong lúc nó diễn ra.`,
+  // Scoring is per metric (grade.ts), so every line names the metric it is about: a rule on
+  // another metric may well have gone off during the incident.
+  late: (id: IncidentId, metric: Metric, start: number, ttdMinutes: number): string =>
+    `Sự cố ${id} bắt đầu ${bucketLabel(start)}, luật đầu tiên trên ${METRIC_INLINE_VI[metric]} kêu sau ${duration(ttdMinutes)}.`,
+  missed: (id: IncidentId, metric: Metric, start: number): string =>
+    `Sự cố ${id} bắt đầu ${bucketLabel(start)} mà chưa luật nào trên ${METRIC_INLINE_VI[metric]} bắt đầu kêu trong lúc nó diễn ra.`,
   falseAlarms: (n: number, night: number): string =>
     night > 0
-      ? `${n} đợt báo động không trùng sự cố nào; ${night} đợt rơi vào ban đêm, khi ít lượt hỏi.`
-      : `${n} đợt báo động không trùng sự cố nào.`,
+      ? `${n} đợt báo động không ứng với sự cố nào trên đúng metric của nó; ${night} đợt rơi vào ban đêm, khi ít lượt hỏi.`
+      : `${n} đợt báo động không ứng với sự cố nào trên đúng metric của nó.`,
   noRefusalRule: (ratio: number, errorPct: number): string =>
     `Không luật nào nhìn vào tỉ lệ từ chối; trong sự cố B, trợ lý từ chối gấp ${decimal(ratio)} lần so với ngày trước đó, mà lỗi 5xx vẫn chỉ ${decimal(errorPct)} %.`,
   seriesJump: (from: number, to: number): string =>

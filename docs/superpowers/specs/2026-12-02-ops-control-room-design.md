@@ -65,7 +65,7 @@ Hàm `telemetry(seed) → Series` sinh 14 ngày, mỗi điểm 5 phút (4.032 đ
 | Trường | Giá trị |
 |---|---|
 | Metric | 5 metric ở bảng trên |
-| Kiểu | `nguong` (giá trị > X), hoặc `so_voi_nen` (giá trị / nền > k, với nền là trung vị cùng giờ của 7 ngày trước; 7 ngày đầu dùng trung vị cùng giờ của các ngày đã có) |
+| Kiểu | `nguong` (giá trị > X), hoặc `so_voi_nen` (giá trị / nền > k, với nền là trung vị cùng giờ của 7 ngày trước; 7 ngày đầu dùng trung vị cùng giờ của các ngày đã có; sửa 2026-12-02: chỉ lấy những ngày mà cửa sổ ở giờ đó đã đủ dài, nên luật cửa sổ 1 ngày có nền đầu tiên lúc 23:55 ngày 2, và im khi chưa có nền) |
 | Cửa sổ | 5 phút, 1 giờ, 6 giờ, 1 ngày (trung bình trượt; với `tu_choi` và `loi_5xx` thì tính theo tổng lượt) |
 | Giữ | 0, 15 phút, 1 giờ (điều kiện phải đúng liên tục chừng đó mới kêu) |
 | Ngưỡng | Thanh kéo theo từng metric và kiểu; miền chốt ở Task 2 |
@@ -76,6 +76,7 @@ Hàm `telemetry(seed) → Series` sinh 14 ngày, mỗi điểm 5 phút (4.032 đ
 - *Bắt được* sự cố X khi có một đợt bắt đầu trong [lúc X bắt đầu, lúc X kết thúc].
 - *Thời gian phát hiện* (TTD) = lúc đợt đầu tiên bắt đầu trừ lúc X bắt đầu.
 - *Báo động giả* là một đợt không chồng lên sự cố nào. Có cộng 2 giờ ân hạn sau khi sự cố kết thúc.
+- *Xét theo lúc bắt đầu* (sửa 2026-12-02): một đợt không phải báo động giả chỉ khi nó bắt đầu trong một sự cố cùng metric, hoặc trong 2 giờ ân hạn sau đó. Một đợt đã kêu từ trước khi sự cố bắt đầu, kể cả một luật kêu liền 14 ngày, vẫn là báo động giả dù nó chồng lên sự cố.
 - *Theo metric* (sửa 2026-12-02): một đợt chỉ bắt được sự cố X khi luật của nó nhìn đúng metric của X (A: `p95_ms`, B: `tu_choi`, C: `so_chuoi`, D: `loi_5xx`), và báo động giả cũng xét theo metric của luật. Một luật nhiễu trên metric khác tình cờ kêu giữa lúc sự cố diễn ra thì không tính là bắt được.
 
 ## 5. Sao (chấm trên 3 seed ẩn, chỉ hiện tổng; sao 2 và 3 chỉ tính khi có sao 1)
@@ -83,7 +84,7 @@ Hàm `telemetry(seed) → Series` sinh 14 ngày, mỗi điểm 5 phút (4.032 đ
 | Sao | Điều kiện trên cả 3 đêm ẩn |
 |---|---|
 | 1 | Bắt được cả A, B, C |
-| 2 | TTD trung bình của ba sự cố ≤ 6 giờ (chốt ở cổng hiệu chỉnh; A là sự cố chậm nên kéo trung bình) |
+| 2 | TTD trung bình của ba sự cố ≤ 6 giờ (chốt ở cổng hiệu chỉnh; A là sự cố chậm nên kéo trung bình). Sửa 2026-12-02: đồng thời mỗi sự cố còn có hạn riêng theo cột "bắt tốt bằng": A ≤ 16 giờ, B ≤ 2 giờ, C ≤ 1 giờ, D ≤ 2 giờ. Hạn riêng chặn bộ luật toàn cửa sổ 1 ngày: ngưỡng sát nền vẫn thấy bước nhảy của B và C trong vài giờ, nhưng không trong 2 giờ |
 | 3 | Không quá 1 báo động giả trong 14 ngày |
 
 **Cấu hình ngây thơ phải trượt** (cổng hiệu chỉnh: mỗi cấu hình trượt đúng sao và đúng lý do):

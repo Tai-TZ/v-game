@@ -205,6 +205,23 @@ export function aFactor(plan: IncidentPlan, t: number): number {
   return 1 + (magnitude * (t - start)) / (rampEnd - start);
 }
 
+/**
+ * Freezes a series' wrappers: the series, `values`, `counts`, the incidents, the plan, the
+ * normal and the blips. The typed arrays inside cannot be frozen (a TypedArray with elements
+ * rejects Object.freeze): they are shared and read-only by contract.
+ */
+function freezeSeries(s: Series): Series {
+  for (const x of [...s.incidents, ...s.blips]) Object.freeze(x);
+  Object.freeze(s.incidents);
+  Object.freeze(s.blips);
+  for (const part of Object.values(s.plan)) if (part) Object.freeze(part);
+  Object.freeze(s.plan);
+  Object.freeze(s.normal);
+  Object.freeze(s.values);
+  Object.freeze(s.counts);
+  return Object.freeze(s);
+}
+
 /** Generates a night without the cache (tests time and compare this). */
 export function generate(seed: number, shape: Shape | null = null): Series {
   const plan = planFor(seed, shape);
@@ -286,7 +303,7 @@ export function generate(seed: number, shape: Shape | null = null): Series {
         : Math.round(MODEL.seriesBase + MODEL.seriesSd * rSer.normal());
   }
 
-  return {
+  return freezeSeries({
     seed,
     shape,
     buckets: n,
@@ -302,7 +319,7 @@ export function generate(seed: number, shape: Shape | null = null): Series {
     plan,
     normal,
     blips,
-  };
+  });
 }
 
 /** A few nights at most are ever live (the sample, three hidden, the variant). */
