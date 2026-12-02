@@ -29,12 +29,14 @@ describe("diagnose", () => {
         ev({ question: q, minute: 2, retry: 1, outcome: "429", model: "primary" }),
       ),
       ev({ question: 13, minute: 1, retry: 1, outcome: "429" }),
-      // Minute 3: the rider (user 30) sends 6 of the minute's 8 calls; minute 4: 2 of 2.
+      // Minute 3: the rider (user 30) sends 6 of the minute's 8 calls; minute 4: 4 of 4;
+      // minute 5: 2 of 2 (a full share, but no more calls than 3 answers would take).
       ...Array.from({ length: 6 }, () => ev({ who: "rider", user: 30, minute: 3 })),
       ev({ minute: 3 }),
       ev({ minute: 3 }),
-      ev({ who: "rider", user: 30, minute: 4 }),
-      ev({ who: "rider", user: 30, minute: 4 }),
+      ...Array.from({ length: 4 }, () => ev({ who: "rider", user: 30, minute: 4 })),
+      ev({ who: "rider", user: 30, minute: 5 }),
+      ev({ who: "rider", user: 30, minute: 5 }),
     ];
     const result = fakeResult(
       {
@@ -46,7 +48,13 @@ describe("diagnose", () => {
       },
       {
         events,
-        perMinute: rows({ 1: { retries: 1 }, 2: { retries: 7 }, 3: { calls: 8 }, 4: { calls: 2 } }),
+        perMinute: rows({
+          1: { retries: 1 },
+          2: { retries: 7 },
+          3: { calls: 8 },
+          4: { calls: 4 },
+          5: { calls: 2 },
+        }),
       },
     );
     const lines = diagnose(result);
@@ -60,10 +68,10 @@ describe("diagnose", () => {
     expect(lines[0]?.text).toBe(
       "Phút 19:02 có 7 lần thử lại cho 3 câu. Cứ mỗi đợt 429 là một đợt gọi lại đúng lúc máy còn đang nghẹt.",
     );
-    // The most salient minute is the biggest share: 2 of 2 in minute 4 beats 6 of 8.
-    expect(lines[1]).toMatchObject({ minute: 4, riderCalls: 2, calls: 2 });
+    // The most salient minute is the biggest share: 4 of 4 in minute 4 beats 6 of 8.
+    expect(lines[1]).toMatchObject({ minute: 4, riderCalls: 4, calls: 4 });
     expect(lines[1]?.text).toBe(
-      "Một người dùng chiếm 2 trong 2 lời gọi của phút 19:04. Ba mươi người còn lại xếp hàng sau anh ta.",
+      "Một người dùng chiếm 4 trong 4 lời gọi của phút 19:04. Ba mươi người còn lại xếp hàng sau anh ta.",
     );
     expect(lines[2]?.text).toBe(
       "4 câu được trả lời sau 20 s. Model dự phòng có trả lời, chỉ là lúc đó người hỏi đã đi rồi.",
@@ -78,6 +86,27 @@ describe("diagnose", () => {
     expect(
       diagnose(fakeResult({ maxRetriesPerMinute: 5, riderMaxPerMinute: 3, p99: 20_000 })),
     ).toEqual([]);
+  });
+
+  it("calls a rider a hog only with more than 3 calls and a third of the minute", () => {
+    const minute = (rider: number, others: number) =>
+      fakeResult(
+        { riderMaxPerMinute: rider },
+        {
+          events: [
+            ...Array.from({ length: rider }, () => ev({ who: "rider", user: 30, minute: 2 })),
+            ...Array.from({ length: others }, () => ev({ minute: 2 })),
+          ],
+          perMinute: rows({ 2: { calls: rider + others } }),
+        },
+      );
+    const kinds = (r: ReturnType<typeof minute>) => diagnose(r).map((l) => l.kind);
+    expect(kinds(minute(4, 16))).toEqual([]); // 4 of 20: mild
+    expect(kinds(minute(3, 3))).toEqual([]); // 3 of 6: no more than star 3 allows
+    expect(kinds(minute(5, 10))).toEqual(["rider_hog"]); // 5 of 15: a third
+    expect(diagnose(minute(8, 12))[0]).toMatchObject({ riderCalls: 8, calls: 20, minute: 2 });
+    // The unit is calls, so the answers stat alone does not trigger it.
+    expect(kinds(fakeResult({ riderMaxPerMinute: 9 }))).toEqual([]);
   });
 
   it("does not call a bad mean a nice one", () => {

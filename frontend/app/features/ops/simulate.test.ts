@@ -9,6 +9,7 @@ import {
   SAMPLE_SEED,
   STARTER,
   VARIANT_SEED,
+  loadShape,
   type OpsConfig,
 } from "./config";
 import { simulate, simulateShape, windowCount, type ModelId, type SimResult } from "./simulate";
@@ -28,6 +29,19 @@ function maxAcceptedPerWindow(r: SimResult, model: ModelId): number {
     best = Math.max(best, hi - lo + 1);
   }
   return best;
+}
+
+/** Every created question has one final event, riders included, and the loop ran to the end. */
+function settledAll(r: SimResult, seed: number): boolean {
+  const finals = r.events.filter((e) => e.final);
+  const riders = loadShape(seed).riderStartsMs.length;
+  return (
+    !r.stats.truncated &&
+    finals.length === r.stats.questions &&
+    new Set(finals.map((e) => e.question)).size === r.stats.questions &&
+    finals.filter((e) => e.who === "rider").length === 90 * riders &&
+    new Set(finals.filter((e) => e.who === "regular").map((e) => e.user)).size === MODEL.regulars
+  );
 }
 
 describe("simulate", () => {
@@ -53,13 +67,12 @@ describe("simulate", () => {
     expect(firsts(simulate(STARTER, SAMPLE_SEED))).toBe(firsts(simulate(REFERENCE, SAMPLE_SEED)));
   });
 
-  it("settles every question exactly once", () => {
+  it("settles every question exactly once, with the guard never hit", () => {
     for (const c of [REFERENCE, STARTER, ...Object.values(NAIVE)]) {
-      const r = simulate(c, SAMPLE_SEED);
-      const ids = new Set(r.events.map((e) => e.question));
-      const finals = r.events.filter((e) => e.final).map((e) => e.question);
-      expect(finals.length).toBe(ids.size);
-      expect(new Set(finals).size).toBe(ids.size);
+      for (const seed of [SAMPLE_SEED, VARIANT_SEED]) {
+        const r = simulate(c, seed);
+        expect(settledAll(r, seed)).toBe(true);
+      }
     }
   });
 
@@ -144,38 +157,45 @@ describe("simulate", () => {
     expect(after429).toHaveLength(0);
   });
 
-  it("resends at once with backoff 0, and spreads resends when jitter is on", () => {
-    const at = (c: OpsConfig) => {
-      const r = simulate(c, SAMPLE_SEED);
-      const byQ = new Map<number, typeof r.events>();
-      for (const e of calls(r)) byQ.set(e.question, [...(byQ.get(e.question) ?? []), e]);
-      const gaps: number[] = [];
-      for (const evs of byQ.values()) {
-        for (let i = 1; i < evs.length; i++) {
-          const prev = evs[i - 1];
-          const cur = evs[i];
-          if (prev && cur && cur.retry > 0 && cur.model === prev.model && prev.outcome === "503") {
-            gaps.push(cur.t_sent - prev.t_done);
+  it("waits the doubling backoff, and with jitter half to all of it, never longer", () => {
+    /** [retry index, wait] for each resend after a 429 or 503 on the same model. */
+    const waits = (c: OpsConfig) => {
+      const out: [number, number][] = [];
+      for (const seed of [SAMPLE_SEED, VARIANT_SEED, ...HIDDEN_SEEDS]) {
+        const r = simulate(c, seed);
+        const byQ = new Map<number, SimResult["events"]>();
+        for (const e of calls(r)) byQ.set(e.question, [...(byQ.get(e.question) ?? []), e]);
+        for (const evs of byQ.values()) {
+          for (let i = 1; i < evs.length; i++) {
+            const prev = evs[i - 1];
+            const cur = evs[i];
+            if (prev && cur && cur.retry > 0 && cur.model === prev.model && prev.outcome !== "ok") {
+              out.push([cur.retry, cur.t_sent - prev.t_done]);
+            }
           }
         }
       }
-      return gaps;
+      return out;
     };
     const base: OpsConfig = {
       ...REFERENCE,
       breaker: null,
-      retry: { max: 3, backoff_s: 2, jitter: false, respect_retry_after: true },
+      // Retry-after off: no queue, so a resend leaves exactly when its backoff ends.
+      retry: { max: 3, backoff_s: 2, jitter: false, respect_retry_after: false },
     };
-    const fixed = at(base);
-    expect(fixed.length).toBeGreaterThan(0);
-    for (const g of fixed) expect([2_000, 4_000, 8_000]).toContain(g);
-    const jittered = at({ ...base, retry: { ...base.retry, jitter: true } });
+    const backoff = (k: number) => 2_000 * 2 ** (k - 1);
+    const fixed = waits(base);
+    expect(fixed.length).toBeGreaterThanOrEqual(10);
+    for (const [k, w] of fixed) expect(w).toBe(backoff(k));
+    const jittered = waits({ ...base, retry: { ...base.retry, jitter: true } });
     expect(jittered.length).toBeGreaterThan(0);
-    for (const g of jittered) {
-      expect(g).toBeGreaterThanOrEqual(1_000);
-      expect(g).toBeLessThanOrEqual(12_000);
+    for (const [k, w] of jittered) {
+      expect(w).toBeGreaterThanOrEqual(backoff(k) / 2);
+      expect(w).toBeLessThanOrEqual(backoff(k));
     }
-    expect(jittered.some((g) => ![2_000, 4_000, 8_000].includes(g))).toBe(true);
+    expect(jittered.some(([k, w]) => w !== backoff(k))).toBe(true);
+    const zero = waits({ ...base, retry: { ...base.retry, backoff_s: 0, jitter: true } });
+    for (const [, w] of zero) expect(w).toBe(0);
   });
 
   it("holds every question until 19:01 without the bell, and none with it", () => {
@@ -204,15 +224,25 @@ describe("simulate", () => {
     expect(tight.stats.riderMaxPerMinute).toBeLessThanOrEqual(1);
   });
 
-  it("opens the breaker after N failures and fails fast while it is open", () => {
-    const r = simulate(NAIVE["G-N4"], SAMPLE_SEED);
-    const firstFail = calls(r).find((e) => e.outcome === "429" || e.outcome === "503");
-    expect(firstFail).toBeDefined();
-    const opened = firstFail?.t_done ?? 0;
-    const during = r.events.filter((e) => e.t_sent >= opened && e.t_sent < opened + 60_000);
-    expect(during.length).toBeGreaterThan(0);
-    expect(during.every((e) => e.model === null)).toBe(true);
-    expect(during.some((e) => e.outcome === "breaker")).toBe(true);
+  it("opens the breaker on a 503, never on a 429, and fails fast while it is open", () => {
+    for (const seed of [...HIDDEN_SEEDS, SAMPLE_SEED]) {
+      const r = simulate(NAIVE["G-N4"], seed);
+      const opened = r.stats.breakerOpenedAt[0];
+      expect(opened).toBeDefined();
+      const at = opened ?? 0;
+      // It opened on the arrival of a 503 …
+      expect(calls(r).some((e) => e.outcome === "503" && e.t_done === at)).toBe(true);
+      // … and nothing failed fast before it.
+      expect(r.events.some((e) => e.outcome === "breaker" && e.t_sent < at)).toBe(false);
+      const during = r.events.filter((e) => e.t_sent >= at && e.t_sent < at + 60_000);
+      expect(during.length).toBeGreaterThan(0);
+      expect(during.every((e) => e.model === null)).toBe(true);
+      expect(during.some((e) => e.outcome === "breaker")).toBe(true);
+    }
+    // 429s arrive long before the first 503 on this seed, and none of them trips it.
+    const r = simulate(NAIVE["G-N4"], HIDDEN_SEEDS[2]);
+    const first429 = calls(r).find((e) => e.outcome === "429");
+    expect(first429?.t_done ?? Infinity).toBeLessThan(r.stats.breakerOpenedAt[0] ?? 0);
   });
 
   it("stops at the daily cap of 500 provider calls", () => {
@@ -302,6 +332,7 @@ describe("simulate's time budget", () => {
     ];
     let runs = 0;
     let worst = 0;
+    let unsettled = 0;
     for (const warmup of toggles)
       for (const per_user_limit of [null, 1, 10])
         for (const max of [0, 5] as const)
@@ -323,11 +354,11 @@ describe("simulate's time budget", () => {
                       const r = simulate(c, VARIANT_SEED);
                       worst = Math.max(worst, performance.now() - t0);
                       runs++;
-                      const finals = r.events.filter((e) => e.final).length;
-                      expect(finals).toBe(new Set(r.events.map((e) => e.question)).size);
+                      if (!settledAll(r, VARIANT_SEED)) unsettled++;
                       expect(r.stats.providerCalls).toBeLessThanOrEqual(MODEL.dailyCap);
                     }
     expect(runs).toBe(2 * 3 * 2 * 2 * 2 * 2 * 5 * 3 * 2);
+    expect(unsettled).toBe(0);
     expect(worst).toBeLessThan(BUDGET_MS);
   }, 60_000);
 });

@@ -11,7 +11,10 @@ import type { SimResult } from "./simulate";
 export type DiagnosisLine =
   /** Bão thử lại: the minute with the most retries, and how many questions they were for. */
   | { kind: "retry_storm"; minute: number; retries: number; questions: number; text: string }
-  /** Người chạy loạn chiếm chỗ: the minute one rider's calls were the biggest share. */
+  /**
+   * Người chạy loạn chiếm chỗ: one rider sent more than 3 of a minute's calls and at least a
+   * third of them; the minute with the biggest share.
+   */
   | { kind: "rider_hog"; minute: number; riderCalls: number; calls: number; text: string }
   /** Trả lời trễ qua model dự phòng. */
   | { kind: "late_fallback"; late: number; text: string }
@@ -25,6 +28,9 @@ function firstMax(values: number[]): number {
   });
   return best;
 }
+
+/** A rider holds a real share of a minute from 1 call in HOG_SHARE_DEN on. */
+const HOG_SHARE_DEN = 3;
 
 export function diagnose(result: SimResult): DiagnosisLine[] {
   const { stats, perMinute, events } = result;
@@ -44,7 +50,9 @@ export function diagnose(result: SimResult): DiagnosisLine[] {
     });
   }
 
-  if (stats.riderMaxPerMinute > STAR_RULES.s3RiderMaxPerMinute) {
+  {
+    // One unit throughout: provider calls. A rider hogs a minute when one rider sent more calls
+    // than star 3 allows answers (3) and at least a third of all the minute's calls.
     let best: { minute: number; riderCalls: number; calls: number } | null = null;
     for (const row of perMinute) {
       if (row.calls === 0) continue;
@@ -55,8 +63,10 @@ export function diagnose(result: SimResult): DiagnosisLine[] {
         }
       }
       const riderCalls = Math.max(0, ...byRider.values());
+      const hogs =
+        riderCalls > STAR_RULES.s3RiderMaxPerMinute && riderCalls * HOG_SHARE_DEN >= row.calls;
       // The most salient minute: the largest share of the minute's calls.
-      if (riderCalls > 0 && (!best || riderCalls * best.calls > best.riderCalls * row.calls)) {
+      if (hogs && (!best || riderCalls * best.calls > best.riderCalls * row.calls)) {
         best = { minute: row.minute, riderCalls, calls: row.calls };
       }
     }

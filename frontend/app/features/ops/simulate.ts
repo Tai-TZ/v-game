@@ -14,7 +14,9 @@
  *    sampled latency (config LATENCY, provisional).
  * 4. A retry is a resend of a question to a model it was already sent to; switching to the
  *    fallback is not a retry. `retry.max` caps resends per question. The k-th retry waits
- *    backoff_s × 2^(k-1), times a uniform 0.5–1.5 when `jitter` is on.
+ *    backoff_s × 2^(k-1). With `jitter` it is "equal jitter": half that delay plus a uniform
+ *    share of the other half, so jitter spreads resends but never waits longer than the
+ *    same config without it.
  * 5. `respect_retry_after` on: a 429 makes that model rest until its retry-after, and the
  *    question is never resent to the model that refused it (no 429 retries; 503 retries
  *    still follow the hourglass). Every question goes through the gateway queue (Quầy chờ)
@@ -26,8 +28,9 @@
  * 6. Ray dự phòng: when the primary refused and no primary retry is left (or the primary
  *    rests), the question goes to the fallback, only with at least `min_time_left_s` left
  *    before its 20 s deadline. Answers that land after 20 s count as answered and as SLO misses.
- * 7. Cầu dao: N consecutive failed calls (429 or 503, either model) open it for `open_s`;
- *    while open every send fails fast ("breaker"). It closes by itself after `open_s`.
+ * 7. Cầu dao: N consecutive server errors (503, either model) open it for `open_s`; while
+ *    open every send fails fast ("breaker"). It closes by itself after `open_s`. A 429 is a
+ *    rate limit, not a fault: it neither counts nor resets the run; a success resets it.
  * 8. The daily cap: from the 500th provider call on, sends fail fast ("cap").
  * 9. Regular students: 30, 2–4 questions each. First questions are spread over 19:00–19:03,
  *    one student per 6 s slot at a random point in it; each next question comes 20–60 s
@@ -99,6 +102,12 @@ export interface SimStats {
   regularQuestions: number;
   retries: number;
   r429: number;
+  /** Questions created, every user: each one has exactly one final event. */
+  questions: number;
+  /** When the breaker opened (each time on a 503's arrival). */
+  breakerOpenedAt: number[];
+  /** True only if the MAX_STEPS guard stopped the loop early (never in range). */
+  truncated: boolean;
 }
 
 export interface SimResult {
@@ -208,7 +217,7 @@ function sampleLatency(rng: Rng, model: ModelId): number {
 }
 
 /** Hard ceiling on processed events: a guard, never reached by any config in range. */
-const MAX_STEPS = 200_000;
+export const MAX_STEPS = 200_000;
 
 export function simulate(config: OpsConfig, seed: number): SimResult {
   return simulateShape(config, seed, loadShape(seed));
@@ -234,6 +243,7 @@ export function simulateShape(config: OpsConfig, seed: number, shape: LoadShape)
   const callsPerMinute = new Array<number>(MODEL.minutes).fill(0);
   let providerCalls = 0;
   let consecutiveFailures = 0;
+  const breakerOpenedAt: number[] = [];
   let breakerOpenUntil = -1;
   let queue: Question[] = [];
   let queueSerial = 0;
@@ -325,7 +335,7 @@ export function simulateShape(config: OpsConfig, seed: number, shape: LoadShape)
   const backoff = (k: number): number => {
     const base = config.retry.backoff_s * 1_000 * 2 ** k;
     if (base === 0) return 0;
-    return config.retry.jitter ? Math.round(base * (0.5 + calls.next())) : base;
+    return config.retry.jitter ? Math.round(base / 2 + (calls.next() * base) / 2) : base;
   };
 
   const sendCall = (q: Question, m: ModelId, t: number): void => {
@@ -517,10 +527,13 @@ export function simulateShape(config: OpsConfig, seed: number, shape: LoadShape)
           next(q, t);
           break;
         }
-        consecutiveFailures++;
-        if (config.breaker && consecutiveFailures >= config.breaker.after) {
-          breakerOpenUntil = t + config.breaker.open_s * 1_000;
-          consecutiveFailures = 0;
+        if (ev.outcome === "503") {
+          consecutiveFailures++;
+          if (config.breaker && consecutiveFailures >= config.breaker.after) {
+            breakerOpenUntil = t + config.breaker.open_s * 1_000;
+            breakerOpenedAt.push(t);
+            consecutiveFailures = 0;
+          }
         }
         if (ev.outcome === "429") q.got429[model] = true;
         if (respect && ev.outcome === "429") {
@@ -539,6 +552,9 @@ export function simulateShape(config: OpsConfig, seed: number, shape: LoadShape)
     fallbacksPerMinute,
     callsPerMinute,
     providerCalls,
+    questions: nextId,
+    breakerOpenedAt,
+    truncated: heap.size > 0,
   });
 }
 
@@ -548,6 +564,9 @@ interface Tallies {
   fallbacksPerMinute: number[];
   callsPerMinute: number[];
   providerCalls: number;
+  questions: number;
+  breakerOpenedAt: number[];
+  truncated: boolean;
 }
 
 function percentile(sorted: number[], p: number): number {
@@ -624,6 +643,9 @@ function summarise(events: SimEvent[], tally: Tallies): SimResult {
       regularQuestions,
       retries: tally.retriesPerMinute.reduce((s, x) => s + x, 0),
       r429: tally.r429PerMinute.reduce((s, x) => s + x, 0),
+      questions: tally.questions,
+      breakerOpenedAt: tally.breakerOpenedAt,
+      truncated: tally.truncated,
     },
   };
 }

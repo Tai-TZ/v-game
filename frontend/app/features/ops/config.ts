@@ -107,7 +107,16 @@ export function loadShape(seed: number): LoadShape {
   return seed === VARIANT_SEED ? VARIANT_SHAPE : DEFAULT_SHAPE;
 }
 
-/** §7 lời giải mẫu. */
+/**
+ * §7 lời giải mẫu.
+ *
+ * Ruling (Task 3 review): the hourglass fix the grade rewards is "tôn trọng thời gian chờ của
+ * 429": respect retry-after, so a 429 is never resent to the model that refused it. Backoff
+ * and jitter earn no star here: the provider window is a sliding 60 s count with no
+ * synchronised herd, so spreading resends changes no grade. Jitter is taught on the backside
+ * (Task 5). It is equal jitter (simulate.ts rule 4), so it never costs a star either: over a
+ * 2,880-config grid on the hidden seeds, jitter on and off grade the same.
+ */
 export const REFERENCE: OpsConfig = {
   warmup: true,
   per_user_limit: 3,

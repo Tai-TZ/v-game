@@ -34,6 +34,9 @@ export function fakeResult(
       regularQuestions: 90,
       retries: 0,
       r429: 0,
+      questions: 100,
+      breakerOpenedAt: [],
+      truncated: false,
       ...stats,
     },
   };
