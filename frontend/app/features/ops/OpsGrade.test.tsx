@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen } from "@testing-library/react";
 import axe from "axe-core";
 import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,8 +7,17 @@ import { renderLesson } from "~/features/micro/test-render";
 import { PROGRESS_KEY, levelStars, readProgress } from "~/features/progress/progress";
 import type { SimulationLevel } from "~/features/workbench/api";
 
-import { HIDDEN_SEEDS, NAIVE, RANGES, REFERENCE, STARTER, type OpsConfig } from "./config";
-import { percent } from "./copy";
+import {
+  HIDDEN_SEEDS,
+  NAIVE,
+  RANGES,
+  REFERENCE,
+  SAMPLE_SEED,
+  STARTER,
+  type OpsConfig,
+} from "./config";
+import { BACKSIDE_VI, percent } from "./copy";
+import { diagnose } from "./diagnose";
 import { configKey } from "./ladder";
 import OpsLevelPage from "./OpsLevelPage";
 import { simulate } from "./simulate";
@@ -121,7 +130,14 @@ describe("grading on the hidden nights", () => {
     setConfig(REFERENCE);
     grade();
     expect(panel().querySelector("[data-ops-stars]")?.textContent).toBe("3/3 sao");
-    expect(panel().querySelector('[data-ops-diagnosis-line="win"]')).not.toBeNull();
+    // The praise is about the hidden nights: beside the stars, not in the sample's diagnosis.
+    expect(panel().querySelector("[data-ops-win]")?.textContent).toBe(
+      "Anh Tùng: Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Biết chờ đúng hẹn của 429 là việc khó nhất của người trực ca.",
+    );
+    expect(panel().querySelector("[data-ops-diagnosis] [data-ops-win]")).toBeNull();
+    // The reference's sample night has nothing to diagnose: no empty box under the stars.
+    expect(diagnose(simulate(REFERENCE, SAMPLE_SEED))).toEqual([]);
+    expect(panel().querySelector("[data-ops-diagnosis]")).toBeNull();
     expect(levelStars(readProgress(), "operations", "ops-rush-hour")).toBe(3);
     expect(progressWrites()).toBe(1);
     setConfig(STARTER);
@@ -133,6 +149,35 @@ describe("grading on the hidden nights", () => {
       configKey(REFERENCE),
       configKey(STARTER),
     ]);
+  });
+
+  it("praises only what the 3-star config did: no retry-after line when it never waits for one", () => {
+    show();
+    // 3 stars with no retries at all and retry-after ignored: the fallback carries it.
+    setConfig({
+      ...REFERENCE,
+      retry: { max: 0, backoff_s: 0, jitter: false, respect_retry_after: false },
+    });
+    grade();
+    expect(panel().querySelector("[data-ops-stars]")?.textContent).toBe("3/3 sao");
+    const win = panel().querySelector("[data-ops-win]")?.textContent ?? "";
+    expect(win).toBe(
+      "Anh Tùng: Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Không gọi dồn lúc máy còn nghẹt là việc khó nhất của người trực ca.",
+    );
+    expect(win).not.toContain("429");
+  });
+
+  it("keeps the late-fallback line at 3 stars (G-N3), the praise above it beside the stars", () => {
+    show();
+    setConfig(NAIVE["G-N3"]);
+    grade();
+    expect(panel().querySelector("[data-ops-stars]")?.textContent).toBe("3/3 sao");
+    const diagnosis = panel().querySelector("[data-ops-diagnosis]");
+    expect(diagnosis?.querySelector('[data-ops-diagnosis-line="late_fallback"]')).not.toBeNull();
+    expect(diagnosis?.querySelector("[data-ops-win]")).toBeNull();
+    const win = panel().querySelector("[data-ops-win]");
+    expect(win).not.toBeNull();
+    expect((win as Node).compareDocumentPosition(diagnosis as Node) & 4).toBe(4);
   });
 
   it("says when the sample night is fine and the hidden nights are not", () => {
@@ -200,6 +245,18 @@ describe("the hint ladder on the page", () => {
       ),
     ).toEqual(["arrived", "retries"]);
     expect(readOps(LEVEL.id).hintsOpened).toBe(2);
+  });
+
+  it("counts a knob change made in the same tick as opening a hint as a look after it", () => {
+    show();
+    grade();
+    // One batch: the second handler still sees the render from before hint 1 opened.
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Mở gợi ý 1" }));
+      fireEvent.click(knob("warmup"));
+    });
+    expect(readOps(LEVEL.id)).toMatchObject({ hintsOpened: 1, lookedAfterHint1: true });
+    expect(screen.getByRole("button", { name: "Mở gợi ý 2" })).toBeTruthy();
   });
 
   it("keeps hint 3 shut on three grades of the same config, and opens it on three configs", () => {
@@ -276,9 +333,14 @@ describe("Lật mặt sau", () => {
     );
     const text = side?.textContent ?? "";
     expect(text).toContain("1 − 0,99¹⁰ ≈ 9,6 %");
-    expect(container.querySelector("[data-ops-jitter]")?.textContent).toContain(
-      "giãn cách và jitter không đổi số sao",
+    // Spacing and jitter can move a grade in this model (equal jitter shortens the wait), so the
+    // copy neither says they change nothing nor that they earn a star.
+    const jitter = container.querySelector("[data-ops-jitter]")?.textContent ?? "";
+    expect(jitter).toBe(BACKSIDE_VI.jitter);
+    expect(jitter).toContain(
+      "không phải chìa khoá lấy sao ở đây: chìa khoá là chờ đúng hẹn của 429",
     );
+    expect(jitter).not.toMatch(/đổi số sao|không đổi|được sao|thêm sao/);
     const latency = container.querySelector("[data-ops-latency]")?.textContent ?? "";
     expect(latency).toContain("trung vị 3 s, dài nhất 8 s (tạm)");
     expect(latency).toContain("trung vị 7 s, dài nhất 16 s (tạm)");
@@ -315,6 +377,11 @@ describe("the projector", () => {
     openHint(2);
     fireEvent.click(screen.getByRole("button", { name: "Lật mặt sau" }));
     expect(container.querySelector('[data-ops-hint="2"]')).not.toBeNull();
+    // R3: the hints, the variant with them, are the pairs' to open; app.css hides `chieu:` on
+    // the projector (jsdom applies no CSS, so the class is the contract; e2e checks it shows).
+    expect(container.querySelector("[data-ops-hints]")?.className.split(" ")).toContain(
+      "chieu:hidden",
+    );
     expect(setItem).not.toHaveBeenCalled();
     expect(getItem.mock.calls.filter(([key]) => key === KEY || key === PROGRESS_KEY)).toEqual([]);
     expect(levelStars(readProgress(), "operations", "ops-rush-hour")).toBe(0);

@@ -64,6 +64,8 @@ export const starOf = (g: Pick<Grade, "s1" | "s2" | "s3">, star: StarNo): boolea
 
 export interface NightsGrade {
   key: string;
+  /** The graded config waits out a 429's retry-after: what the 3-star praise may name. */
+  respect: boolean;
   grade: Grade;
   totals: Totals;
   /** Stars the sample seed earns but the hidden nights do not. */
@@ -83,6 +85,7 @@ export function gradeNights(config: OpsConfig, sample: SimResult): NightsGrade {
   const onSample = grade([sample]);
   return {
     key: configKey(config),
+    respect: config.retry.respect_retry_after,
     grade: hidden,
     totals: totalsOf(results),
     sampleOnly: ([1, 2, 3] as const).filter((s) => starOf(onSample, s) && !starOf(hidden, s)),

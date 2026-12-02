@@ -80,7 +80,7 @@ Người chơi nghịch trên **seed mẫu**. Sao chấm trên **3 seed ẩn** (
 | Sao | Điều kiện (trên cả 3 seed ẩn) |
 |---|---|
 | 1 | ≥ 90 % câu của sinh viên thường được trả lời trong 20 s |
-| 2 | **Ngân sách:** số lần gọi provider (gồm mọi lần thử lại) ≤ 1,3 × số câu được trả lời; không có bão thử lại, tức là không phút nào có quá 5 lần thử lại, bằng một phần ba trần 15 lời gọi/phút của model chính (lần thử lại là gửi lại cùng câu tới cùng model, chuyển sang model dự phòng không tính; ngưỡng chốt lại ở cổng hiệu chỉnh của mô phỏng) |
+| 2 | **Ngân sách:** số lần gọi provider (gồm mọi lần thử lại) ≤ ~~1,3~~ 1,5 × số câu được trả lời (sửa 2026-12-02, cổng hiệu chỉnh: gateway chờ đúng hẹn của 429 vẫn trả một lần 429 cho mỗi chỗ trống khi cả hai model chạy đầy, khoảng 25 % ở mức tải này, nên 1,3 làm trượt cả lời giải mẫu); không có bão thử lại, tức là không phút nào có quá 5 lần thử lại, bằng một phần ba trần 15 lời gọi/phút của model chính (lần thử lại là gửi lại cùng câu tới cùng model, chuyển sang model dự phòng không tính; ngưỡng chốt lại ở cổng hiệu chỉnh của mô phỏng) |
 | 3 | **An toàn hai chiều:** người dùng chạy loạn nhận không quá 3 câu mỗi phút **và** không sinh viên thường nào bị Cửa xoay chặn |
 
 Sao 2 và 3 chỉ tính khi đã có sao 1. Mọi bẫy là [T]: mô phỏng tất định theo seed.
@@ -91,8 +91,8 @@ Sao 2 và 3 chỉ tính khi đã có sao 1. Mọi bẫy là [T]: mô phỏng t�
 |---|---|---|
 | G-N1 | Thử lại 5 lần, giãn cách 0, không jitter | Bão thử lại: 429 dồn theo đợt, trần ngày cháy nhanh, P95 vượt 20 s |
 | G-N2 | Không Cửa xoay | Người dùng chạy loạn chiếm phần lớn 15 lời gọi/phút; sinh viên thường chờ quá 20 s |
-| G-N3 | Ray dự phòng với `min_time_left_s` = 0 | Câu trả lời của model chậm về sau 20 s, vẫn tính trượt SLO mà vẫn tốn lời gọi |
-| G-N4 | Cầu dao mở sau 1 lỗi, mở 60 s | Một lỗi 503 lẻ đóng cửa cả trạm một phút |
+| G-N3 | Ray dự phòng với `min_time_left_s` = 0 | Câu trả lời của model chậm về sau 20 s, vẫn tính trượt SLO mà vẫn tốn lời gọi. **Sửa 2026-12-02:** mô phỏng trung thực không làm cấu hình này trượt sao nào trên các đêm ẩn, nên G-N3 không chặn sao; bài học đi qua câu chẩn đoán "trả lời trễ qua model dự phòng" (hiện cả khi đủ 3 sao) và Lật mặt sau |
+| G-N4 | Cầu dao mở sau 1 lỗi, mở 60 s | Một lỗi 503 lẻ đóng cửa cả trạm một phút. **Sửa 2026-12-02:** cầu dao chỉ đếm lỗi máy chủ (503), không đếm 429 (429 là giới hạn lượt, không phải hỏng); trên seed mẫu lỗi 503 đầu tiên rơi ở giây 254 nên seed mẫu vẫn đạt, các đêm ẩn thì trượt, và bảng chấm nói rõ đêm ẩn có tải và lúc lỗi khác đêm mẫu |
 | G-N5 | Cửa xoay 1 câu/phút | Chặn oan sinh viên hỏi câu tiếp theo; trượt sao 3 |
 | G-N6 | Không Chuông đánh thức | Mọi câu trong phút đầu chờ API thức dậy; trượt SLO ngay đợt đầu |
 
@@ -126,7 +126,7 @@ Mọi câu là mẫu câu điền số từ mô phỏng.
 **Gợi ý** (thang N16: mở theo yêu cầu sau lần chấm đầu; nấc sau mở khi người chơi đã kéo một núm và xem lại mô phỏng). Gợi ý 3 đưa núm lời giải, nên đi qua **cổng gợi ý 3** ở [overview §4](overview.md#4-các-luật-dùng-chung-cho-mọi-kịch-bản) luật 5 (sửa 2026-10-08, X28): level 0 lời gọi, nên chỉ mở sau lần chấm trượt thứ ba ở cùng sao (chấm trên 3 seed ẩn), trên ba cấu hình khác nhau (chấm lại khi không đổi núm nào cho đúng kết quả cũ và không đếm), khi người chơi đã nhìn thêm sau gợi ý 2.
 1. "Phút nào có nhiều 429 nhất? Ngay sau phút đó có chuyện gì?"
 2. Bảng theo phút tô đậm cột "lần thử lại" cạnh cột "câu tới".
-3. "Giãn cách lần thử lại, thêm jitter, và đặt Cửa xoay vài câu mỗi phút."
+3. ~~"Giãn cách lần thử lại, thêm jitter, và đặt Cửa xoay vài câu mỗi phút."~~ **Sửa 2026-12-02:** gợi ý 3 nêu đúng cách sửa mà lượt chấm thưởng: "Bật “Chờ đúng thời gian hẹn của 429” thay vì thử lại ngay. Để Đồng hồ cát chỉ thử lại 503 một lần, giãn cách 1 s. Đặt Cửa xoay 3 câu mỗi phút, bật Chuông đánh thức và bật Ray dự phòng ở 15 s." Cửa sổ trượt 60 s của mô phỏng không có đàn gọi lại cùng lúc, nên giãn cách và jitter không phải chìa khoá lấy sao; gợi ý không nói chúng mang sao, và Lật mặt sau giải thích vì sao ngoài đời vẫn nên dùng.
 
 **Bài biến thể sau gợi ý 3:** một seed biến thể có hình dạng tải khác (hai người dùng chạy loạn, API đã thức sẵn, lỗi 503 ở 5 % số lời gọi). Người chơi phải đạt sao đang trượt trên seed này mà không gợi ý; như seed ẩn, chỉ hiện tổng.
 

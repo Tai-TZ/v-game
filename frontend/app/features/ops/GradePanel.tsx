@@ -81,7 +81,7 @@ export function GradePanel({
   quiet: boolean;
   headingRef: Ref<HTMLHeadingElement>;
 }): ReactElement {
-  const { grade, totals, sampleOnly, diagnosis } = view;
+  const { grade, totals, sampleOnly, diagnosis, respect } = view;
   const raw = { 1: grade.s1, 2: grade.raw.s2, 3: grade.raw.s3 } as const;
   return (
     <div data-ops-grade="" className="mt-6 max-w-prose">
@@ -96,6 +96,12 @@ export function GradePanel({
       <p className="mt-1 text-sm text-fg-muted">{GRADE_VI.note}</p>
       <div className="mt-3 rounded-md bg-subtle p-4">
         <StarLine stars={grade.stars} />
+        {/* About the hidden nights, so beside the stars, not under the sample's diagnosis. */}
+        {grade.stars === 3 && (
+          <p data-ops-win="" className="mt-2">
+            <span className="font-semibold">{PAGE_VI.npc.name}:</span> {GRADE_VI.win(respect)}
+          </p>
+        )}
       </div>
 
       <ol className="mt-4 space-y-3">
@@ -144,25 +150,24 @@ export function GradePanel({
       )}
       {quiet && <p className="mt-3 text-sm text-fg-muted">{GRADE_VI.projector}</p>}
 
-      <figure data-ops-diagnosis="" className="mt-6 rounded-md border border-line bg-surface p-4">
-        <figcaption className="text-sm">
-          <span className="font-bold">{GRADE_VI.diagnosisHeading}</span>{" "}
-          <span className="text-fg-muted">· {PAGE_VI.npc.role}</span>
-        </figcaption>
-        <ul className="mt-2 space-y-2">
-          {grade.stars === 3 && <li data-ops-diagnosis-line="win">{GRADE_VI.win}</li>}
-          {/* At 3 stars too: a late fallback answer costs no star (ruling, Task 3) and is
-              taught here instead. */}
-          {diagnosis.map((line) => (
-            <li key={line.kind} data-ops-diagnosis-line={line.kind}>
-              {line.text}
-            </li>
-          ))}
-          {grade.stars < 3 && diagnosis.length === 0 && (
-            <li data-ops-diagnosis-line="quiet">{GRADE_VI.quiet}</li>
-          )}
-        </ul>
-      </figure>
+      {(grade.stars < 3 || diagnosis.length > 0) && (
+        <figure data-ops-diagnosis="" className="mt-6 rounded-md border border-line bg-surface p-4">
+          <figcaption className="text-sm">
+            <span className="font-bold">{GRADE_VI.diagnosisHeading}</span>{" "}
+            <span className="text-fg-muted">· {PAGE_VI.npc.role}</span>
+          </figcaption>
+          <ul className="mt-2 space-y-2">
+            {/* At 3 stars too: a late fallback answer costs no star (ruling, Task 3) and is
+                taught here instead. */}
+            {diagnosis.map((line) => (
+              <li key={line.kind} data-ops-diagnosis-line={line.kind}>
+                {line.text}
+              </li>
+            ))}
+            {diagnosis.length === 0 && <li data-ops-diagnosis-line="quiet">{GRADE_VI.quiet}</li>}
+          </ul>
+        </figure>
+      )}
     </div>
   );
 }

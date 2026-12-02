@@ -12,6 +12,8 @@ import type { VariantRun } from "./nights";
  * next one waits for a knob change that re-ran the sample seed, and hint 3, the worked example,
  * also for three failed grades at the target star on three different configurations (overview
  * §4 rule 5). The variant night follows hint 3. Each lock says what opens it.
+ *
+ * Hidden on the projector (lesson plan R3), the variant with it: hints are the pairs' to open.
  */
 export function Hints({
   record,
@@ -48,7 +50,7 @@ export function Hints({
     <section
       aria-labelledby="ops-hints"
       data-ops-hints=""
-      className="mt-8 max-w-prose rounded-md border border-line p-4"
+      className="mt-8 max-w-prose rounded-md border border-line p-4 chieu:hidden"
     >
       <h2 id="ops-hints" className="text-lg font-semibold">
         {HINTS_VI.heading}

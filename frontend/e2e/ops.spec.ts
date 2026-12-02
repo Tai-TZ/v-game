@@ -193,7 +193,7 @@ for (const viewport of VIEWPORTS) {
       await page.keyboard.press("Enter");
       await expect(result).toBeFocused();
       await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
-      await expect(page.locator('[data-ops-diagnosis-line="win"]')).toBeVisible();
+      await expect(page.locator("[data-ops-win]")).toBeVisible();
       expect(await sideways(page)).toBe(0);
 
       // The stars outlive a reload, and the zone's level list shows them.
@@ -257,6 +257,9 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole("button", { name: "Chấm trên 3 đêm ẩn" }).click();
       await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
       await expect(page.locator("[data-ops-grade]")).toContainText("Chế độ chiếu");
+      // R3: no hints on the room's screen, the variant included; the grade still shows.
+      await expect(page.locator("[data-ops-hints]")).toBeHidden();
+      await expect(page.getByRole("button", { name: "Mở gợi ý 1" })).toBeHidden();
       await page.getByRole("button", { name: "Lật mặt sau" }).click();
       const writes = await page.evaluate(
         () => (window as unknown as { __writes: string[] }).__writes,

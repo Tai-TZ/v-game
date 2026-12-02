@@ -61,8 +61,13 @@ function useOpsRecord(levelId: string) {
   const [startedQuiet] = useState(projector);
   const quiet = projector || startedQuiet;
   const [record, setRecord] = useState<OpsRecord>(() => (quiet ? emptyRecord() : readOps(levelId)));
-  const commit = (next: OpsRecord) => {
-    if (next === record) return;
+  // The latest record, so an update never builds on a stale render's copy (two changes in one
+  // tick); saving stays in the event, out of React's (possibly repeated) state updater.
+  const latest = useRef(record);
+  const commit = (update: (current: OpsRecord) => OpsRecord) => {
+    const next = update(latest.current);
+    if (next === latest.current) return;
+    latest.current = next;
     setRecord(next);
     if (!quiet) saveOps(levelId, next);
   };
@@ -105,14 +110,17 @@ export default function OpsLevelPage({ level }: { level: SimulationLevel }): Rea
     // A change the simulation can see re-runs the sample seed: a look for the hint ladder.
     const rerun = !sameConfig(configOf(knobs), config);
     setPlay((p) => nextPlay(p, knobs));
-    if (rerun) commit(look(record));
+    if (rerun) commit(look);
   };
 
   const grade = () => {
     const view = gradeNights(config, play.result);
     const { s1, s2, s3, stars } = view.grade;
-    const repeat = gradedBefore(record, view.key);
-    commit(addGrade(record, { configKey: view.key, s1, s2, s3, at: Date.now() }));
+    let repeat = false;
+    commit((current) => {
+      repeat = gradedBefore(current, view.key);
+      return addGrade(current, { configKey: view.key, s1, s2, s3, at: Date.now() });
+    });
     if (!quiet) {
       try {
         recordStars(level.zoneId, level.id, stars); // keeps the best; validates the ids
@@ -131,7 +139,7 @@ export default function OpsLevelPage({ level }: { level: SimulationLevel }): Rea
     if (!record.variant) return;
     const run = runVariant(config, record.variant.star);
     setVariant(run);
-    commit(variantRan(record, run.passed));
+    commit((current) => variantRan(current, run.passed));
   };
 
   return (
@@ -255,7 +263,7 @@ export default function OpsLevelPage({ level }: { level: SimulationLevel }): Rea
             <Hints
               record={record}
               variantRun={variant}
-              onOpen={() => commit(openHint(record))}
+              onOpen={() => commit(openHint)}
               onVariant={runVariantNight}
             />
             <div className="mt-10">
