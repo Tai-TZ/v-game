@@ -50,6 +50,24 @@ def test_the_control_room_answers_metadata_and_never_runs(client: TestClient) ->
     assert response.json() == NOT_FOUND
 
 
+def test_the_library_intake_answers_metadata_in_its_zone_and_never_runs(
+    client: TestClient,
+) -> None:
+    """Cổng nạp liệu is a simulation in an engine zone (library-intake design §3.1): the same
+    branch answers it, with the Library as its zone, and no engine run reaches it."""
+    body = client.get("/api/levels/library-intake").json()
+
+    assert (body["zone"], body["kind"], body["title"]) == (
+        "library",
+        "simulation",
+        "Cổng nạp liệu",
+    )
+    assert "visible_cases" not in body
+    response = client.post("/api/runs?level=library-intake", content=reference(), headers=JSON)
+    assert response.status_code == 404
+    assert response.json() == NOT_FOUND
+
+
 def test_engine_levels_still_answer_their_public_level(client: TestClient) -> None:
     """The simulation branch must not catch an engine level: L1 keeps its graph and cases."""
     body = client.get(f"/api/levels/{L1}").json()

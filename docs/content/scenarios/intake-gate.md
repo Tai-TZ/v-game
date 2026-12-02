@@ -1,4 +1,4 @@
-> **Trạng thái:** kịch bản v0.1 (2026-10-08), chưa xây ([roadmap-v0.4](../../design/roadmap-v0.4.md) N25; xây ở T20). Phòng phụ của Thư viện, không phải một khu.
+> **Trạng thái:** kịch bản v0.1 (2026-10-08), đang xây từ 2026-12-02 theo [thiết kế library-intake](../../superpowers/specs/2026-12-02-library-intake-design.md): màn `library-intake` thứ tự 4 của Thư viện, loại `simulation`, chấm ở client trên bảng cosine e5 tính sẵn. Thiết kế thắng kịch bản ở chỗ hai bên khác nhau (không lượt đã ghi, Cân tính bằng chữ, mở ngay). Dữ liệu ở [`docs/content/intake/`](../intake/). Phòng phụ của Thư viện, không phải một khu.
 > **Nguồn:** Ngày 10, slide 10/28 (upsert idempotent), 12/28 (chuẩn hoá Unicode NFC/NFD), 15/28 (6 chiều chất lượng dữ liệu), 17/28 ("nhiều lỗi nhìn giống model hallucination nhưng gốc rễ là data pipeline bug"), 25/28 (chạy lại pipeline hai lần phải cho kết quả như chạy một lần); Ngày 7, slide 13/60 (che PII trước khi embed).
 > **Liên quan:** [Thư viện](library.md) · [L2](library-l2-chunk-tuning.md) (Kính lọc hiệu lực) · [Nhân vật](npc-cast.md) · [Bản đồ phủ](../course-coverage.md) (Ngày 10 chưa có màn nào trước kịch bản này)
 

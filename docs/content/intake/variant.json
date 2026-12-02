@@ -1,0 +1,52 @@
+{
+  "records": [
+    {
+      "id": "tb-x01",
+      "tieu_de": "Ngày hội việc làm năm 2026",
+      "noi_dung": "Ngày hội việc làm năm 2026 diễn ra ngày 14/11/2026 tại sân trường với hơn 40 doanh nghiệp tham gia tuyển thực tập sinh và nhân viên. Sinh viên năm ba, năm cuối mang theo hồ sơ xin việc để phỏng vấn ngay tại gian hàng. Buổi sáng có hội thảo viết hồ sơ và chuẩn bị phỏng vấn ở hội trường lớn.",
+      "ngay_ban_hanh": "2026-10-07",
+      "hieu_luc_den": "2026-11-14",
+      "nguon": "Phòng Công tác sinh viên"
+    },
+    {
+      "id": "tb-x02",
+      "tieu_de": "Phòng Đào tạo nghỉ chiều 20/10",
+      "noi_dung": "Phòng Đào tạo không tiếp sinh viên chiều 20/10/2026; hồ sơ nộp chiều đó chuyển sang sáng 21/10.",
+      "ngay_ban_hanh": "2026-10-07",
+      "hieu_luc_den": "2026-10-21",
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-x03",
+      "tieu_de": "Lịch nghỉ lễ Quốc khánh năm 2026",
+      "noi_dung": "Sinh viên toàn trường được nghỉ lễ Quốc khánh từ ngày 01/09/2026 đến hết ngày 02/09/2026 và học bù theo lịch của từng khoa. Ký túc xá vẫn mở cửa trong kỳ nghỉ, nhà ăn chỉ phục vụ bữa trưa. Sinh viên về quê đăng ký với ban quản lý ký túc xá trước ngày 28/08/2026 để tiện kiểm tra phòng.",
+      "ngay_ban_hanh": "2026-08-20",
+      "hieu_luc_den": "2026-09-02",
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-x04",
+      "tieu_de": "Nháº­n há»“ sÆ¡ miá»…n giáº£m há»c phÃ­ há»c ká»³ 2",
+      "noi_dung": "Sinh viÃªn thuá»™c diá»‡n miá»…n, giáº£m há»c phÃ­ ná»™p há»“ sÆ¡ cho há»c ká»³ 2 nÄƒm há»c 2026â€“2027 táº¡i phÃ²ng CÃ´ng tÃ¡c sinh viÃªn tá»« ngÃ y 02/11/2026 Ä‘áº¿n ngÃ y 20/11/2026. Há»“ sÆ¡ gá»“m Ä‘Æ¡n theo máº«u, báº£n sao giáº¥y tá» chá»©ng minh thuá»™c diá»‡n Æ°u tiÃªn vÃ  báº£n sao tháº» sinh viÃªn. Há»“ sÆ¡ ná»™p trá»… Ä‘Æ°á»£c xÃ©t vÃ o há»c ká»³ sau.",
+      "ngay_ban_hanh": "2026-10-07",
+      "hieu_luc_den": "2026-11-20",
+      "nguon": "Phòng Công tác sinh viên"
+    },
+    {
+      "id": "tb-x05",
+      "tieu_de": "Khám sức khỏe đầu khóa cho tân sinh viên khóa 2026",
+      "noi_dung": "Tân sinh viên khóa 2026 khám sức khỏe đầu khóa tại Trạm Y tế của trường từ ngày 12/10/2026 đến ngày 24/10/2026 theo lịch của từng khoa. Sinh viên nhịn ăn sáng để xét nghiệm máu, mang theo căn cước và giấy báo nhập học. Sinh viên không khám đúng lịch phải tự khám tại bệnh viện tuyến quận trở lên và nộp kết quả trước ngày 15/11/2026.",
+      "ngay_ban_hanh": "2026-09-30",
+      "hieu_luc_den": "2026-11-15",
+      "nguon": "Trạm Y tế"
+    },
+    {
+      "id": "tb-x06",
+      "tieu_de": "Danh sách nhận học bổng doanh nghiệp tài trợ",
+      "noi_dung": "Phòng Công tác sinh viên thông báo danh sách sinh viên nhận học bổng doanh nghiệp tài trợ đợt 1 năm học 2026–2027. Sinh viên SM25KT0207, căn cước 001204000123; sinh viên SM24CN0911, email sm24cn0911@sinhvien.saomai.example. Sinh viên nhận học bổng có mặt tại hội trường lớn lúc 8 giờ ngày 28/10/2026 để dự lễ trao.",
+      "ngay_ban_hanh": "2026-10-07",
+      "hieu_luc_den": "2026-10-28",
+      "nguon": "Phòng Công tác sinh viên"
+    }
+  ]
+}

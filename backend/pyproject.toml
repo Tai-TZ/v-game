@@ -30,6 +30,10 @@ vgame-export-recorded-runs = "vgame.engine.recorded:main"
 # into <level>.red-blue.json (watchtower.md §3.8); W1's file is never touched.
 vgame-score-guards = "vgame.engine.guard_scores:main"
 vgame-export-static-viz = "vgame.engine.static_viz:main"
+# Precompute Cổng nạp liệu's e5 cosines (cases x record variants) into
+# frontend/app/features/library-intake/data/cosines.json. Local model files only, never a
+# download: --models-dir or VGAME_E5_MODELS_DIR names the cache (engine/intake_cosines.py).
+vgame-build-intake-cosines = "vgame.engine.intake_cosines:main"
 
 [dependency-groups]
 # Offline only (vgame-build-index, slow tests): e5 + jina through onnxruntime. The server

@@ -12,6 +12,9 @@
 //     on its own: Giờ cao điểm and Phòng điều khiển), and holds d3; no /play
 //     chunk and no workbench chunk holds d3, and no ops chunk holds three.js (ops spec §4
 //     decisions 1 and 2);
+//   - the Library's Cổng nạp liệu (app/features/library-intake/, library-intake design §3.11) is
+//     a simulation page under the same rule: its lazy entry, cosine table included, adds at most
+//     60 kB, and the table is in that entry's chunks alone, never in /play or the workbench;
 //   - the campus scene keeps the R3F catalogue diet: its chunks hold the scene's own catalogue
 //     and no /play chunk holds a class only the full three.js catalogue brings.
 // Writes build/bundle-report.json (read by the e2e suite) and removes the manifest from the
@@ -24,11 +27,17 @@ import { gzipSync } from "node:zlib";
 const PLAY_BUDGET_BYTES = 300_000;
 const WORKBENCH_BUDGET_BYTES = 120_000;
 const OPS_BUDGET_BYTES = 60_000;
-// The lazy pages of the ops zone's levels: each one is its own entry under app/features/ops/.
+// The lazy pages of the simulation levels: each one is its own entry with its own budget, under
+// app/features/ops/ (Trạm vận hành) or app/features/library-intake/ (Cổng nạp liệu).
+const SIM_DIRS = ["app/features/ops/", "app/features/library-intake/"];
 const OPS_ENTRIES = [
   "app/features/ops/OpsLevelPage.tsx",
   "app/features/ops/control/ControlRoomPage.tsx",
+  "app/features/library-intake/IntakePage.tsx",
 ];
+// Cổng nạp liệu's precomputed cosines: the intake page's own data.
+const INTAKE_ENTRY = "app/features/library-intake/IntakePage.tsx";
+const INTAKE_TABLE = "app/features/library-intake/data/cosines.json";
 // Strings only three.js itself prints; used to prove where three ended up.
 const THREE_SIGNATURE = "THREE.WebGLRenderer";
 
@@ -73,9 +82,10 @@ const play = closure(
 );
 const playOnly = [...play].filter((file) => !shell.has(file)).sort();
 
-// The level route lazily loads the ops page for a simulation level. That page and d3 have their
-// own budget below, so the workbench's closure stops at it rather than counting it.
-const isOpsEntry = (key) => key.startsWith("app/features/ops/") && manifest[key]?.isDynamicEntry;
+// The level route lazily loads a simulation level's page (ops or intake). Those pages and d3
+// have their own budget below, so the workbench's closure stops at them rather than counting them.
+const isOpsEntry = (key) =>
+  SIM_DIRS.some((dir) => key.startsWith(dir)) && manifest[key]?.isDynamicEntry;
 const workbench = closure(
   keysWhere((key) => key.startsWith("app/routes/play-level.tsx")),
   { dynamic: true, stop: isOpsEntry },
@@ -179,7 +189,9 @@ if (opsOnly.length === 0)
 // entry: what that page loads on top of the shell and the workbench, shared ops chunks and d3
 // included. Both levels must be there, so a renamed or dropped entry cannot slip past unchecked.
 for (const entry of OPS_ENTRIES) {
-  if (!opsKeys.includes(entry)) problems.push(`Ops page entry ${entry} not found in the manifest.`);
+  if (!opsKeys.includes(entry)) {
+    problems.push(`Simulation page entry ${entry} not found in the manifest.`);
+  }
 }
 const opsEntrySizes = {};
 for (const key of opsKeys) {
@@ -189,7 +201,24 @@ for (const key of opsKeys) {
   const bytes = (await Promise.all(own.map(gzipBytes))).reduce((sum, size) => sum + size, 0);
   opsEntrySizes[key] = bytes;
   if (bytes > OPS_BUDGET_BYTES) {
-    problems.push(`Ops page ${key} adds ${bytes} B gzip, over the ${OPS_BUDGET_BYTES} B budget.`);
+    problems.push(
+      `Simulation page ${key} adds ${bytes} B gzip, over the ${OPS_BUDGET_BYTES} B budget.`,
+    );
+  }
+}
+// The intake page carries its cosine table (the hidden answers with it): only its own chunks.
+const intakeFiles = manifest[INTAKE_ENTRY] ? closure([INTAKE_ENTRY], { dynamic: true }) : new Set();
+if (![...intakeFiles].some((file) => modulesOf(file).includes(INTAKE_TABLE))) {
+  problems.push(`${INTAKE_TABLE} not found in the intake page's chunks; update check-bundle.mjs.`);
+}
+for (const [where, files] of [
+  ["/play", play],
+  ["Workbench", workbench],
+]) {
+  for (const file of files) {
+    if (modulesOf(file).includes(INTAKE_TABLE)) {
+      problems.push(`${where} chunk ${file} holds ${INTAKE_TABLE}.`);
+    }
   }
 }
 if (![...ops].some((file) => modulesOf(file).some((id) => id.startsWith(D3_MODULE)))) {
@@ -268,7 +297,7 @@ await writeFile(
 await rm(path.join(clientDir, ".vite"), { recursive: true, force: true });
 
 console.warn(
-  `Bundle: /play adds ${(playGzip / 1000).toFixed(1)} kB gzip (budget ${PLAY_BUDGET_BYTES / 1000} kB); workbench adds ${(workbenchGzip / 1000).toFixed(1)} kB (budget ${WORKBENCH_BUDGET_BYTES / 1000} kB); ops pages add ${(opsGzip / 1000).toFixed(1)} kB in all, ${Object.entries(
+  `Bundle: /play adds ${(playGzip / 1000).toFixed(1)} kB gzip (budget ${PLAY_BUDGET_BYTES / 1000} kB); workbench adds ${(workbenchGzip / 1000).toFixed(1)} kB (budget ${WORKBENCH_BUDGET_BYTES / 1000} kB); simulation pages add ${(opsGzip / 1000).toFixed(1)} kB in all, ${Object.entries(
     opsEntrySizes,
   )
     .map(([key, bytes]) => `${path.basename(key, ".tsx")} ${(bytes / 1000).toFixed(1)} kB`)

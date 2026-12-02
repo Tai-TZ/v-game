@@ -72,6 +72,16 @@ describe("the level route's loader", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it("opens the Library's intake level without the API too, in its own zone only", async () => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("API asleep"));
+    expect(await load("library", "library-intake")).toMatchObject({
+      kind: "simulation",
+      level: { id: "library-intake", zoneId: "library", title: "Cổng nạp liệu" },
+    });
+    expect(fetch).not.toHaveBeenCalled();
+    expect((await load("operations", "library-intake")).kind).toBe("error");
+  });
+
   it("asks the API for every other level, a simulation it does not know included", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("API asleep"));
     expect((await load("library", "grounded-citation")).kind).toBe("error");

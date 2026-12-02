@@ -171,12 +171,18 @@ describe("ZonePage", () => {
     const titles = within(list)
       .getAllByRole("heading", { level: 2 })
       .map((h) => h.textContent);
-    expect(titles).toEqual(["Thôi bịa điều luật", "Lược dao chunk", "Hỏi bằng số điều"]);
+    expect(titles).toEqual([
+      "Thôi bịa điều luật",
+      "Lược dao chunk",
+      "Hỏi bằng số điều",
+      "Cổng nạp liệu",
+    ]);
     const enter = screen.getAllByRole("link", { name: /^Vào màn / });
     expect(enter.map((link) => link.getAttribute("href"))).toEqual([
       "/play/library/grounded-citation",
       "/play/library/chunk-tuning",
       "/play/library/article-number-lookup",
+      "/play/library/library-intake",
     ]);
     expect(screen.queryByRole("button", { name: "Đang xây" })).toBeNull();
     expect(screen.getAllByText("Sự cố")).toHaveLength(1);
@@ -332,7 +338,7 @@ describe("ZonePage", () => {
       recordStars("library", "grounded-citation", 2);
       recordVisit("library", "chunk-tuning");
       renderPage({ kind: "open", zone: zone("library") }, vi.fn(), "/play/library?chieu=1");
-      expect(document.querySelectorAll("[data-level]")).toHaveLength(3);
+      expect(document.querySelectorAll("[data-level]")).toHaveLength(4);
       expect(document.querySelector("[data-stars]")).toBeNull();
       expect(document.querySelector("[data-last-visited]")).toBeNull();
       expect(screen.queryByRole("link", { name: "Mở sổ ôn" })).toBeNull();

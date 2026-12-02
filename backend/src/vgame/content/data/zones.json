@@ -31,6 +31,19 @@
           "brief": "Sự cố: người dùng hỏi theo số hiệu điều luật và tìm theo nghĩa trả về sai điều. Kết hợp tìm theo từ khóa với tìm theo nghĩa, rồi xếp hạng lại kết quả.",
           "concepts": ["Tìm kiếm lai", "Tìm theo từ khóa", "Xếp hạng lại"],
           "kind": "incident"
+        },
+        {
+          "id": "library-intake",
+          "order": 4,
+          "title": "Cổng nạp liệu",
+          "brief": "30 thông báo của năm học 2026–2027 được nạp vội vào kho, và trợ lý bắt đầu trích lịch thi năm ngoái. Dựng dây chuyền kiểm chất lượng để kho chỉ nhận tờ còn hiệu lực, không trùng, không hỏng chữ và đã che thông tin cá nhân.",
+          "concepts": [
+            "Chất lượng dữ liệu",
+            "Chuẩn hóa Unicode NFC",
+            "Upsert theo khóa",
+            "Che PII trước khi embed"
+          ],
+          "kind": "simulation"
         }
       ]
     },

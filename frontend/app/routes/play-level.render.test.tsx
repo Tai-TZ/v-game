@@ -116,6 +116,36 @@ describe("the level route for a simulation level", () => {
     expect(readVisit()).toMatchObject({ zone: "operations", level: "ops-control-room" });
   });
 
+  it("opens Cổng nạp liệu's own lazy page in the Library, behind the same placeholder", async () => {
+    const intake: LevelPageData = {
+      kind: "simulation",
+      level: {
+        id: "library-intake",
+        zoneId: "library",
+        title: "Cổng nạp liệu",
+        brief: "30 thông báo.",
+        concepts: [],
+      },
+    };
+    const { container } = show(intake);
+    expect(container.querySelector("[data-ops-placeholder]")).not.toBeNull();
+    await waitFor(() => expect(container.querySelector("[data-intake-page]")).not.toBeNull());
+    expect(container.querySelector("[data-ops-placeholder]")).toBeNull();
+    expect(container.querySelector("[data-ops-page]")).toBeNull();
+    expect(container.querySelector("[data-ops-control-page]")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Cổng nạp liệu");
+    expect(screen.getByRole("link", { name: "Về danh sách màn" }).getAttribute("href")).toBe(
+      "/play/library",
+    );
+    // The page's chunk carries the whole cosine table (check-bundle measures it there).
+    expect(container.querySelector("[data-intake-page] [role=status]")?.textContent).toContain(
+      "cho 10 câu",
+    );
+    expect(container.querySelector("main")?.className).toContain("max-w-6xl");
+    expect(container.querySelector("[style]")).toBeNull();
+    expect(readVisit()).toMatchObject({ zone: "library", level: "library-intake" });
+  });
+
   it("leaves every other answer to the workbench's level page", () => {
     const { container } = show({ kind: "not-found", zoneId: "library" });
     expect(container.querySelector("[data-ops-placeholder]")).toBeNull();

@@ -191,11 +191,15 @@ RERANK_MAX_TOKENS = 512
 class FastEmbedder:
     """multilingual-e5 via fastembed; adds the e5 ``query: ``/``passage: `` prefixes."""
 
-    def __init__(self, model_id: str, cache_dir: Path) -> None:
+    def __init__(self, model_id: str, cache_dir: Path, *, local_files_only: bool = False) -> None:
+        """``local_files_only``: load from ``cache_dir`` or fail, never download (the intake
+        cosine build points it at a checkout's cache)."""
         from fastembed import TextEmbedding
 
         self._model_id = model_id
-        self._model = TextEmbedding(model_id, cache_dir=str(cache_dir))
+        self._model = TextEmbedding(
+            model_id, cache_dir=str(cache_dir), local_files_only=local_files_only
+        )
 
     @property
     def model_id(self) -> str:
