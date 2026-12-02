@@ -209,8 +209,14 @@ export function aFactor(plan: IncidentPlan, t: number): number {
  * Freezes a series' wrappers: the series, `values`, `counts`, the incidents, the plan, the
  * normal and the blips. The typed arrays inside cannot be frozen (a TypedArray with elements
  * rejects Object.freeze): they are shared and read-only by contract.
+ *
+ * The plan and the normal are copied first: the sample night's are config's exported
+ * SAMPLE_PLAN and SAMPLE_NORMAL, which must stay as writable as any other export, so a test
+ * that patches them never fails on whether some earlier test generated the sample night.
  */
 function freezeSeries(s: Series): Series {
+  s.plan = structuredClone(s.plan);
+  s.normal = { ...s.normal };
   for (const x of [...s.incidents, ...s.blips]) Object.freeze(x);
   Object.freeze(s.incidents);
   Object.freeze(s.blips);

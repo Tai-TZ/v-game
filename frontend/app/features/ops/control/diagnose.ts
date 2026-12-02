@@ -4,8 +4,8 @@
  * happened. Lines come in this order:
  *
  * 1. `late`: a caught incident makes star 2 fail on this night (the mean past the target, or
- *    an incident past its own cap). The line names the incident most past its cap (or, with none past, the slowest), its
- *    start, its TTD and the metric whose first rule fired.
+ *    an incident past its own cap). The line names the incident most past its cap (or, with none
+ *    past, the slowest), its start, its TTD, its cap and the metric whose first rule fired.
  * 2. `missed`: an incident no episode of its metric started inside, unless line 4 or 5 already
  *    speaks for it (B with no rule on tu_choi; C, always).
  * 3. `false_alarms`: the episodes that start inside no incident of their metric (nor its grace),
@@ -28,6 +28,8 @@ export type DiagnosisLine =
       metric: Metric;
       start: number;
       ttdMinutes: number;
+      /** The incident's own star-2 cap, in minutes (STAR_RULES.s2MaxTtdMinutes). */
+      capMinutes: number;
       overCap: boolean;
       text: string;
     }
@@ -97,8 +99,16 @@ export function diagnose(
         metric,
         start: pick.start,
         ttdMinutes: pick.ttd,
+        capMinutes: caps[pick.id],
         overCap: pick.over > 1,
-        text: DIAGNOSIS_VI.late(pick.id, metric, pick.start, pick.ttd),
+        text: DIAGNOSIS_VI.late(
+          pick.id,
+          metric,
+          pick.start,
+          pick.ttd,
+          caps[pick.id],
+          STAR_RULES.s2MaxMeanTtdMinutes,
+        ),
       });
     }
   }

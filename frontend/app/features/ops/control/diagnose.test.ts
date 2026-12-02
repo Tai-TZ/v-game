@@ -56,8 +56,10 @@ describe("diagnose", () => {
       ttdMinutes: night.ttdMinutes.A,
     });
     expect(night.meanTtd).toBeGreaterThan(STAR_RULES.s2MaxMeanTtdMinutes);
+    // 16 h 10 min against A's 16 h cap: the line says the cap, so the reader sees why A.
+    expect(late).toMatchObject({ capMinutes: 16 * 60, overCap: true });
     expect(late?.text).toBe(
-      `Sự cố A bắt đầu ngày 3, 10:00, luật đầu tiên trên P95 thời gian trả lời kêu sau ${duration(night.ttdMinutes.A ?? 0)}.`,
+      `Sự cố A bắt đầu ngày 3, 10:00, luật đầu tiên trên P95 thời gian trả lời bắt đầu kêu sau ${duration(night.ttdMinutes.A ?? 0)}, quá hạn 16 giờ của sự cố này.`,
     );
     expect(lines[1]).toMatchObject({ count: night.falseAlarms, night: night.nightFalse });
     const c = s.plan.C.start;
@@ -166,7 +168,35 @@ describe("diagnose", () => {
       overCap: true,
     });
     expect(lines[0]?.text).toBe(
-      "Sự cố B bắt đầu ngày 2, 08:00, luật đầu tiên trên tỉ lệ từ chối kêu sau 3 giờ.",
+      "Sự cố B bắt đầu ngày 2, 08:00, luật đầu tiên trên tỉ lệ từ chối bắt đầu kêu sau 3 giờ, quá hạn 2 giờ của sự cố này.",
+    );
+  });
+
+  it("says the cap was kept when only the night's mean is past the target", () => {
+    // A in 15 h 50 min (cap 16 h), B in 1 h 55 min (cap 2 h), C in 55 min (cap 1 h): every
+    // incident within its cap, the mean 6 h 13 min past 6 h. The slowest, A, is named.
+    const incidents: Incident[] = [
+      { id: "A", start: at(1, 0), end: at(1, 23, 55) },
+      { id: "B", start: at(2, 0), end: at(2, 6) - 1 },
+      { id: "C", start: at(3, 0), end: 3 * DAY - 1 },
+    ];
+    const s = flatSeries(3 * DAY, incidents);
+    const night = scoreNight(s, [
+      ep(at(1, 15, 50), at(1, 15, 50), "p95_ms"),
+      ep(at(2, 1, 55), at(2, 1, 55), "tu_choi"),
+      ep(at(3, 0, 55), at(3, 0, 55), "so_chuoi"),
+    ]);
+    expect(night.meanTtd).toBeGreaterThan(STAR_RULES.s2MaxMeanTtdMinutes);
+    const lines = diagnose(s, [], night);
+    expect(lines[0]).toMatchObject({
+      kind: "late",
+      incident: "A",
+      ttdMinutes: 950,
+      capMinutes: 960,
+      overCap: false,
+    });
+    expect(lines[0]?.text).toBe(
+      "Sự cố A bắt đầu ngày 1, 00:00, luật đầu tiên trên P95 thời gian trả lời bắt đầu kêu sau 15 giờ 50 phút, trong hạn 16 giờ của sự cố này nhưng kéo trung bình quá 6 giờ.",
     );
   });
 

@@ -119,8 +119,21 @@ export const ruleText = (rule: Rule): string => {
 export const DIAGNOSIS_VI = {
   // Scoring is per metric (grade.ts), so every line names the metric it is about: a rule on
   // another metric may well have gone off during the incident.
-  late: (id: IncidentId, metric: Metric, start: number, ttdMinutes: number): string =>
-    `Sự cố ${id} bắt đầu ${bucketLabel(start)}, luật đầu tiên trên ${METRIC_INLINE_VI[metric]} kêu sau ${duration(ttdMinutes)}.`,
+  // The incident's own cap is named, so the reader sees why this one (task-2 review): past its
+  // cap, or within it while the night's mean is past the target.
+  late: (
+    id: IncidentId,
+    metric: Metric,
+    start: number,
+    ttdMinutes: number,
+    capMinutes: number,
+    meanTargetMinutes: number,
+  ): string => {
+    const head = `Sự cố ${id} bắt đầu ${bucketLabel(start)}, luật đầu tiên trên ${METRIC_INLINE_VI[metric]} bắt đầu kêu sau ${duration(ttdMinutes)}`;
+    return ttdMinutes > capMinutes
+      ? `${head}, quá hạn ${duration(capMinutes)} của sự cố này.`
+      : `${head}, trong hạn ${duration(capMinutes)} của sự cố này nhưng kéo trung bình quá ${duration(meanTargetMinutes)}.`;
+  },
   missed: (id: IncidentId, metric: Metric, start: number): string =>
     `Sự cố ${id} bắt đầu ${bucketLabel(start)} mà chưa luật nào trên ${METRIC_INLINE_VI[metric]} bắt đầu kêu trong lúc nó diễn ra.`,
   falseAlarms: (n: number, night: number): string =>
@@ -131,4 +144,94 @@ export const DIAGNOSIS_VI = {
     `Không luật nào nhìn vào tỉ lệ từ chối; trong sự cố B, trợ lý từ chối gấp ${decimal(ratio)} lần so với ngày trước đó, mà lỗi 5xx vẫn chỉ ${decimal(errorPct)} %.`,
   seriesJump: (from: number, to: number): string =>
     `Số chuỗi metric tăng từ ${integer(from)} lên ${integer(to)} trong 5 phút: nhãn mới có bao nhiêu giá trị?`,
+} as const;
+
+/** Day 1 is a Monday (config): the weekday of a 0-based day, as the table names it. */
+export const WEEKDAY_VI = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const;
+export const weekdayOf = (day: number): string => WEEKDAY_VI[day % 7] ?? "";
+
+/**
+ * The page around the builder (control-room.md §3, §6). The operator speaks through her role:
+ * her name belongs to the theme pack, never to the app's code.
+ */
+export const CONTROL_PAGE_VI = {
+  stampNote: "0 lời gọi AI: mọi con số đến từ một mô phỏng có seed chạy ngay trong trình duyệt.",
+  sceneHeading: "Hiện trường",
+  story:
+    "Sáng thứ Hai, cô trực trạm vận hành đặt lên bàn một xấp in: 14 ngày số liệu giám sát của trợ lý tra cứu quy chế. Trong 14 ngày đó có ba chuyện không ai báo kịp: độ trễ phình dần, trợ lý bỗng từ chối nhiều sau một lần nạp quy chế mới, và hoá đơn giám sát cuối tháng tăng gấp mấy lần.",
+  npcRole: "Cô trực trạm vận hành",
+  npcLine: "Máy không hỏng lúc nó sập. Máy hỏng từ lúc nó bắt đầu chậm mà không ai biết.",
+  rulesHeading: "Bộ dựng luật",
+  rulesLede:
+    "Sửa một luật là 14 ngày của đêm mẫu được phát lại ngay, 0 lời gọi. Mỗi luật kêu riêng; tối đa 4 luật.",
+  summaryHeading: "Kết quả trên đêm mẫu",
+  boardHeading: "Bảng 14 ngày",
+  showChart: "Xem biểu đồ",
+  hideChart: "Ẩn biểu đồ",
+} as const;
+
+/** The rule cards (control-room.md §4 "Luật báo động"). */
+export const RULES_VI = {
+  card: (index: number) => `Luật ${index + 1}`,
+  metric: "Metric",
+  kind: "Kiểu",
+  threshold: { nguong: "Ngưỡng", so_voi_nen: "Hệ số so với nền" } as Record<RuleKind, string>,
+  window: "Cửa sổ",
+  hold: "Thời gian giữ",
+  baselineNote: "Nền là trung vị cùng giờ của 7 ngày trước.",
+  add: "Thêm luật",
+  remove: "Bỏ luật",
+  removeLabel: (index: number) => `Bỏ luật ${index + 1}`,
+  full: "Đã đủ 4 luật. Bỏ một luật để thêm luật khác.",
+  empty: "Chưa có luật nào, nên 14 ngày trôi qua không một tiếng chuông.",
+} as const;
+
+/** How many start times a rule lists before it sums up the rest. */
+export const SUMMARY_TIMES = 6;
+
+/** The live result on the sample (control-room.md §6, "Kết quả lên ngay"). */
+export const SUMMARY_VI = {
+  count: (n: number) => `${integer(n)} đợt báo động trên đêm mẫu`,
+  rule: (index: number) => `Luật ${index + 1}`,
+  silent: "Không kêu lần nào.",
+  episodes: (n: number) => `${integer(n)} đợt, bắt đầu lúc:`,
+  more: (n: number) => `và ${integer(n)} đợt nữa (cột Đợt báo động trong bảng đếm theo ngày).`,
+  noRules: "Chưa có luật nào để phát lại.",
+  /** For a reader who cannot see the result change: one sentence per edit. */
+  live: (n: number) => `Đã phát lại 14 ngày: ${integer(n)} đợt báo động.`,
+} as const;
+
+/** The daily table (control-room.md §6 "Bảng chính ở 375 px"). */
+export const TABLE_VI = {
+  caption:
+    "Mỗi ngày một hàng. Lượt hỏi là tổng cả ngày; số lớn nhất là của giá trị theo giờ, như đường trên biểu đồ.",
+  day: "Ngày",
+  luot_hoi: "Lượt hỏi",
+  p95_ms: "P95 lớn nhất (ms)",
+  tu_choi: "Từ chối lớn nhất (%)",
+  loi_5xx: "5xx lớn nhất (%)",
+  so_chuoi: "Số chuỗi lớn nhất",
+  episodes: "Đợt báo động",
+} as const;
+
+/** The d3 strips (control-room.md §6 "Biểu đồ d3"). */
+export const STRIPS_VI = {
+  title: "Năm dải số liệu của 14 ngày trên đêm mẫu, theo giờ, với các luật và các đợt báo động",
+  region: "Biểu đồ 14 ngày",
+  legend: "Chú giải biểu đồ",
+  hourly: "Giá trị theo giờ",
+  spread: "Các điểm 5 phút trong giờ",
+  threshold: "Ngưỡng của luật",
+  baseline: "Nền nhân hệ số của luật",
+  episode: "Đợt báo động",
+  weekend: "Cuối tuần",
+  incident: "Sự cố",
+  lane: "Đợt báo động",
+  row: (index: number) => `Luật ${index + 1}`,
+  mark: (index: number) => `L${index + 1}`,
+  noRules: "Chưa có luật",
+  day: "Ngày",
+  strip: (metric: Metric) => `${METRIC_VI[metric].name} (${METRIC_VI[metric].unit})`,
+  caption:
+    "Đường là giá trị theo giờ, như bảng; vùng nhạt là khoảng các điểm 5 phút trong giờ đó, thứ một luật cửa sổ 5 phút nhìn thấy. Vạch đứt là ngưỡng, đường chấm là nền nhân hệ số; mỗi luật ghi số của nó.",
 } as const;

@@ -9,6 +9,7 @@ import {
   METRICS,
   MODEL,
   NORMAL_RANGE,
+  SAMPLE_NORMAL,
   SAMPLE_PLAN,
   SAMPLE_SEED,
   VARIANT_SEED,
@@ -79,6 +80,29 @@ describe("telemetry", () => {
     );
   });
 
+  it("freezes its own copy of the plan and the normal, never config's exports", () => {
+    // A test that patches SAMPLE_PLAN must not fail because another one generated the sample
+    // night first.
+    const s = generate(SAMPLE_SEED);
+    expect(telemetry(SAMPLE_SEED).plan).toEqual(SAMPLE_PLAN);
+    expect(Object.isFrozen(s.plan) && Object.isFrozen(s.plan.A) && Object.isFrozen(s.normal)).toBe(
+      true,
+    );
+    expect(s.plan).not.toBe(SAMPLE_PLAN);
+    expect(s.normal).not.toBe(SAMPLE_NORMAL);
+    for (const part of [SAMPLE_PLAN, SAMPLE_PLAN.A, SAMPLE_PLAN.B, SAMPLE_PLAN.C, SAMPLE_NORMAL])
+      expect(Object.isFrozen(part)).toBe(false);
+    const magnitude = SAMPLE_PLAN.A.magnitude;
+    try {
+      SAMPLE_PLAN.A.magnitude = 0.7;
+      expect(SAMPLE_PLAN.A.magnitude).toBe(0.7);
+      // The night already generated keeps its own numbers.
+      expect(s.plan.A.magnitude).toBe(magnitude);
+    } finally {
+      SAMPLE_PLAN.A.magnitude = magnitude;
+    }
+  });
+
   it("never touches Math.random or Date", () => {
     const random = vi.spyOn(Math, "random");
     const now = vi.spyOn(Date, "now");
@@ -109,7 +133,7 @@ describe("telemetry", () => {
     expect(SAMPLE_PLAN.B.end + 1).toBe(at(10, 10));
     expect(SAMPLE_PLAN.C).toMatchObject({ start: at(11, 8), level: 9_000 });
     const s = generate(SAMPLE_SEED);
-    expect(s.plan).toBe(SAMPLE_PLAN);
+    expect(s.plan).toEqual(SAMPLE_PLAN);
     expect(s.incidents).toEqual([
       { id: "A", start: at(3, 10), end: at(8, 18) - 1 },
       { id: "B", start: at(9, 14), end: at(10, 10) - 1 },
@@ -121,7 +145,7 @@ describe("telemetry", () => {
     const gap = JITTER.gapHours * HOUR;
     for (const s of graded().slice(1)) {
       const { A, B, C, D } = s.plan;
-      expect(s.plan).not.toBe(SAMPLE_PLAN);
+      expect(s.plan).not.toEqual(SAMPLE_PLAN);
       const day = (t: number) => dayOf(t) + 1;
       expect(day(A.start)).toBeGreaterThanOrEqual(JITTER.A.days[0]);
       expect(day(A.start)).toBeLessThanOrEqual(JITTER.A.days[1]);
