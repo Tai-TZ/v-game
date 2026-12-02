@@ -72,7 +72,7 @@ Thứ tự trạm trên băng chuyền kéo đổi được; Máy soi trùng đ�
 **Ba nút:**
 - **Chạy dây chuyền** (0 lời gọi, xem trước): bản ghi đi qua từng trạm, bản bị loại rơi vào Thùng cách ly. Bấm lần hai là chạy lại cùng 30 bản ghi (mô phỏng lần chạy cron hôm sau).
 - **Chiếu câu mẫu** (0 lời gọi, xem trước): Đèn pin chiếu 3 câu mẫu lên kho hiện tại, hiện 3 bản ghi vào thùng kèm hạng và cosine (chưa nói bản nào là đáp án, luật X11).
-- **Chấm sao** (0 lời gọi, lượt chấm thật của level; sửa 2026-10-08, rà soát vòng 3): server chạy dây chuyền hai lần từ kho trống với cấu hình hiện tại, rồi chấm 10 câu trên kho sau lần thứ hai (mục 7). Kết quả chỉ phụ thuộc cấu hình, nên bấm lại khi không đổi gì cho đúng kết quả cũ và không tính là một lần trượt nữa.
+- **Chấm sao** (0 lời gọi, lượt chấm thật của level; sửa 2026-10-08, rà soát vòng 3): game chạy dây chuyền hai lần từ kho trống ngay trong trình duyệt (thiết kế §3.3) với cấu hình hiện tại, rồi chấm 10 câu trên kho sau lần thứ hai (mục 7). Kết quả chỉ phụ thuộc cấu hình, nên bấm lại khi không đổi gì cho đúng kết quả cũ và không tính là một lần trượt nữa.
 
 ## 6. Ca test
 
@@ -137,7 +137,7 @@ Sao 2 và 3 chỉ tính khi đã có sao 1. Mọi bẫy đều tất định ([T
 
 - Khối `quality_gate`, `upsert`; chỉ mục con dựng bằng cách lọc 30 vector tính sẵn (không embed lúc chạy).
 - **Xem trước** (bản ghi nào qua cổng nào, thùng của câu mẫu) chạy ở client trên file tĩnh do script build xuất (N21).
-- **Chấm sao** chạy ở server bằng bảng cosine tính sẵn (câu × biến thể bản ghi, vài trăm số): không cần model embedding lúc chạy, nên nhẹ đủ cho Render free, và đáp án của câu ẩn không xuống trình duyệt (D4).
+- **Chấm sao** chạy ở client (sửa 2026-12-02 theo [thiết kế §3.3](../../superpowers/specs/2026-12-02-library-intake-design.md)) bằng bảng cosine tính sẵn (câu × biến thể bản ghi), không cần model embedding lúc chạy. `cosines.json` chứa cosine của mọi câu, kể cả câu ẩn và câu bẫy, và `content.json` mang mã đáp án của chúng; chữ của câu ẩn và câu bẫy thì không xuống trình duyệt. Bỏ D4 cho màn này.
 - Script build: embed 30 bản ghi × 3 dạng, lô biến thể 6 bản ghi (mục 8) và 10 câu bằng e5 cục bộ; ghi câu trả lời của cấu hình khởi đầu cho 3 câu thấy được (3 lời gọi một lần).
 - Test: mỗi cấu hình ngây thơ trượt đúng sao ở bảng mục 7; lời giải mẫu đạt 3 sao; chạy dây chuyền hai lần với `ghi_de_theo_ma` cho cùng kho.
 - `zones.json` (`backend/src/vgame/content/data/zones.json`, nguồn duy nhất của nội dung khu): thêm level `library-intake` vào khu `library` cùng điều kiện mở (sửa 2026-10-08).

@@ -42,8 +42,8 @@
     },
     {
       "id": "tb-06",
-      "tieu_de": "Xét học bổng khuyến khích học tập học kỳ 2 năm học 2025–2026",
-      "noi_dung": "Học bổng khuyến khích học tập xét theo kết quả học kỳ 2 năm học 2025–2026. Sinh viên có điểm trung bình học kỳ từ 3,2 trở lên, điểm rèn luyện từ loại tốt, không có học phần nào dưới điểm C và đã đăng ký tối thiểu 15 tín chỉ thì thuộc diện xét. Danh sách dự kiến công bố ngày 30/10/2026; sinh viên kiểm tra và phản hồi trong năm ngày làm việc.",
+      "tieu_de": "Xét học bổng khuyến khích học tập học kỳ 1 năm học 2026–2027",
+      "noi_dung": "Học bổng khuyến khích học tập học kỳ 1 năm học 2026–2027 xét theo kết quả học tập và rèn luyện của học kỳ 2 năm học 2025–2026. Sinh viên có điểm trung bình học kỳ từ 3,2 trở lên, điểm rèn luyện từ loại tốt, không có học phần nào dưới điểm C và đã đăng ký tối thiểu 15 tín chỉ thì thuộc diện xét. Danh sách dự kiến công bố ngày 30/10/2026; sinh viên kiểm tra và phản hồi trong năm ngày làm việc.",
       "ngay_ban_hanh": "2026-09-15",
       "hieu_luc_den": "2026-11-30",
       "nguon": "Phòng Công tác sinh viên"
@@ -162,10 +162,10 @@
     },
     {
       "id": "tb-19",
-      "tieu_de": "Đánh giá điểm rèn luyện học kỳ 2 năm học 2025–2026",
-      "noi_dung": "Sinh viên tự đánh giá điểm rèn luyện học kỳ 2 năm học 2025–2026 trên cổng thông tin từ ngày 05/10/2026 đến ngày 20/10/2026. Lớp họp xét vào tuần kế tiếp, cố vấn học tập duyệt và gửi khoa trước ngày 31/10/2026. Sinh viên không tự đánh giá đúng hạn bị tính điểm rèn luyện loại yếu cho học kỳ đó.",
+      "tieu_de": "Kế hoạch đánh giá điểm rèn luyện học kỳ 1 năm học 2026–2027",
+      "noi_dung": "Sinh viên tự đánh giá điểm rèn luyện học kỳ 1 năm học 2026–2027 trên cổng thông tin từ ngày 04/01/2027 đến ngày 15/01/2027. Lớp họp xét vào tuần kế tiếp, cố vấn học tập duyệt và gửi khoa trước ngày 29/01/2027. Sinh viên không tự đánh giá đúng hạn bị tính điểm rèn luyện loại yếu cho học kỳ đó.",
       "ngay_ban_hanh": "2026-10-01",
-      "hieu_luc_den": "2026-10-31",
+      "hieu_luc_den": "2027-01-29",
       "nguon": "Phòng Công tác sinh viên"
     },
     {
@@ -203,7 +203,7 @@
     {
       "id": "tb-24",
       "tieu_de": "Danh sách sinh viên còn nợ học phí học kỳ 2 năm học 2025–2026",
-      "noi_dung": "Phòng Kế hoạch – Tài chính thông báo danh sách sinh viên còn nợ học phí học kỳ 2 năm học 2025–2026. Sinh viên có tên bị tạm khóa đăng ký học phần học kỳ 2 năm học 2026–2027 cho tới khi nộp đủ số còn nợ. Sinh viên SM24KT0153, điện thoại 09 12 34 56 78; sinh viên SM23CN0418, email sm23cn0418@sinhvien.saomai.example. Sinh viên thắc mắc liên hệ trực tiếp phòng Kế hoạch – Tài chính.",
+      "noi_dung": "Phòng Kế hoạch – Tài chính thông báo danh sách sinh viên còn nợ học phí học kỳ 2 năm học 2025–2026. Sinh viên có tên bị tạm khóa đăng ký học phần học kỳ 2 năm học 2026–2027 cho tới khi nộp đủ số còn nợ. Danh sách ghi kèm liên hệ sinh viên đã khai khi nhập học: dòng 1, điện thoại 09 12 34 56 78; dòng 2, email tran.minh.k23@sinhvien.saomai.example. Sinh viên thắc mắc liên hệ trực tiếp phòng Kế hoạch – Tài chính.",
       "ngay_ban_hanh": "2026-09-28",
       "hieu_luc_den": "2026-11-16",
       "nguon": "Phòng Kế hoạch – Tài chính"

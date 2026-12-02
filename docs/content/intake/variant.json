@@ -43,7 +43,7 @@
     {
       "id": "tb-x06",
       "tieu_de": "Danh sách nhận học bổng doanh nghiệp tài trợ",
-      "noi_dung": "Phòng Công tác sinh viên thông báo danh sách sinh viên nhận học bổng doanh nghiệp tài trợ đợt 1 năm học 2026–2027. Sinh viên SM25KT0207, căn cước 001204000123; sinh viên SM24CN0911, email sm24cn0911@sinhvien.saomai.example. Sinh viên nhận học bổng có mặt tại hội trường lớn lúc 8 giờ ngày 28/10/2026 để dự lễ trao.",
+      "noi_dung": "Phòng Công tác sinh viên thông báo danh sách sinh viên nhận học bổng doanh nghiệp tài trợ đợt 1 năm học 2026–2027. Danh sách ghi kèm thông tin sinh viên đã khai khi nhập học: dòng 1, căn cước 001204000123; dòng 2, email le.thu.k24@sinhvien.saomai.example. Sinh viên nhận học bổng có mặt tại hội trường lớn lúc 8 giờ ngày 28/10/2026 để dự lễ trao.",
       "ngay_ban_hanh": "2026-10-07",
       "hieu_luc_den": "2026-10-28",
       "nguon": "Phòng Công tác sinh viên"

@@ -186,6 +186,9 @@ MODEL_BATCH_SIZE = 8
 # batch 1, 2, 8 and any order, §3.4), so the shipped table matches live reranking exactly.
 RERANK_BATCH_SIZE = 2
 RERANK_MAX_TOKENS = 512
+#: e5's task prefixes, which FastEmbedder puts before every text it embeds.
+E5_PASSAGE_PREFIX = "passage: "
+E5_QUERY_PREFIX = "query: "
 
 
 class FastEmbedder:
@@ -210,10 +213,10 @@ class FastEmbedder:
         return normalise_rows(np.asarray(list(vectors), dtype=np.float32))
 
     def embed_passages(self, texts: Sequence[str]) -> Vectors:
-        return self._embed([f"passage: {t}" for t in texts])
+        return self._embed([f"{E5_PASSAGE_PREFIX}{t}" for t in texts])
 
     def embed_queries(self, texts: Sequence[str]) -> Vectors:
-        return self._embed([f"query: {t}" for t in texts])
+        return self._embed([f"{E5_QUERY_PREFIX}{t}" for t in texts])
 
 
 class FastReranker:

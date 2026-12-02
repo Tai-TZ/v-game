@@ -6,6 +6,11 @@ and the same ``passage: ``/``query: `` prefixes as the Library index. It writes 
 cosines to ``frontend/app/features/library-intake/data/cosines.json``; the level grades in the
 browser from that table, with 0 calls at play time.
 
+Beside it, it writes ``content.json``: the records, the variant lot and the cases the browser
+needs. A case keeps its question text only when it is visible (scenario §6): hidden and trap
+questions never ship to the client, only their id, kind and answer. The frontend imports from
+``features/library-intake/data/`` and never from ``docs/``.
+
 The four forms of a record are what the learner's pipeline can store (scenario §4):
 
 - ``raw``: the text as stored (an NFD twin stays NFD, mojibake stays mojibake);
@@ -38,6 +43,7 @@ from typing import Any, Final, Literal, TypedDict, get_args
 import numpy as np
 
 from vgame.config import Settings
+from vgame.engine.retrieval import E5_PASSAGE_PREFIX, E5_QUERY_PREFIX
 from vgame.engine.types import Embedder
 
 OUT_PATH: Final = (
@@ -49,6 +55,8 @@ OUT_PATH: Final = (
     / "data"
     / "cosines.json"
 )
+#: The client content file, next to the table (``--out``'s directory).
+CONTENT_OUT_NAME: Final = "content.json"
 CONTENT_FILES: Final = ("records.json", "variant.json", "questions.json")
 MODELS_DIR_ENV: Final = "VGAME_E5_MODELS_DIR"
 
@@ -57,19 +65,41 @@ VARIANTS: Final[tuple[Variant, ...]] = get_args(Variant)
 
 #: What a masked record shows in place of each piece of personal data.
 MASK: Final = "[đã che]"
-# Literal patterns only. A phone number: a mobile prefix and 10 digits, a space or a dot allowed
-# between digits ("09 12 34 56 78"). A CCCD: 12 digits from 0. An email address.
-_PHONE: Final = re.compile(r"(?<!\d)0[35789](?:[ .]?\d){8}(?!\d)")
-_CCCD: Final = re.compile(r"(?<!\d)0\d{11}(?!\d)")
-_EMAIL: Final = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+# Literal patterns only, written in the syntax Python and JavaScript read alike (ASCII classes,
+# no ``\d`` or ``\w``, whose meaning differs): the level's TypeScript mask uses these very
+# sources, and its parity test reads them from content.json.
+# A phone number: a mobile prefix and 10 digits, a space or a dot allowed between digits
+# ("09 12 34 56 78"); there is no check digit.
+_PHONE: Final = re.compile(r"(?<![0-9])0[35789](?:[ .]?[0-9]){8}(?![0-9])")
+# A CCCD: 12 digits, the first 3 a province code (001-096), the 4th the century and sex (0-3).
+_CCCD: Final = re.compile(r"(?<![0-9])0(?:0[1-9]|[1-8][0-9]|9[0-6])[0-3][0-9]{8}(?![0-9])")
+_EMAIL: Final = re.compile(r"[A-Za-z0-9_.+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+")
+#: The mask applies these in this order.
+MASK_PATTERNS: Final = {"email": _EMAIL, "cccd": _CCCD, "phone": _PHONE}
+
+#: The passage a record embeds as (``str.format`` over the record's fields).
+PASSAGE_TEMPLATE: Final = "{tieu_de}\n{noi_dung}"
+NORMAL_FORM: Final = "NFC"
+DECIMALS: Final = 4
 
 #: Everything besides the content that decides the numbers. Part of ``sha256``: change the
-#: passage, the prefixes, the mask or the rounding and the committed table is stale.
-RECIPE: Final = (
-    "v1; passage: {tieu_de}\\n{noi_dung}; query: {question}; e5 prefixes; "
-    f"mask {MASK} phone/cccd/email; variants {','.join(VARIANTS)}; round 4"
+#: passage template, the e5 prefixes, the NFC form, the mask (its token, patterns or order), the
+#: variants or the rounding, and the committed table is stale.
+RECIPE: Final = json.dumps(
+    {
+        "v": 2,
+        "passage": PASSAGE_TEMPLATE,
+        "prefixes": {"passage": E5_PASSAGE_PREFIX, "query": E5_QUERY_PREFIX},
+        "prefixed_by": "the embedder, after the variant's text is made",
+        "normal_form": NORMAL_FORM,
+        "mask": {"token": MASK, "order": list(MASK_PATTERNS)}
+        | {name: p.pattern for name, p in MASK_PATTERNS.items()},
+        "variants": list(VARIANTS),
+        "round": DECIMALS,
+    },
+    ensure_ascii=False,
+    sort_keys=True,
 )
-DECIMALS: Final = 4
 
 
 class Record(TypedDict):
@@ -122,19 +152,19 @@ def content_sha256(directory: Path) -> str:
 
 
 def mask_pii(text: str) -> str:
-    for pattern in (_EMAIL, _CCCD, _PHONE):
+    for pattern in MASK_PATTERNS.values():
         text = pattern.sub(MASK, text)
     return text
 
 
 def passage(record: Record) -> str:
-    return f"{record['tieu_de']}\n{record['noi_dung']}"
+    return PASSAGE_TEMPLATE.format(tieu_de=record["tieu_de"], noi_dung=record["noi_dung"])
 
 
 def variant_text(record: Record, variant: Variant) -> str:
     text = passage(record)
     if variant in ("nfc", "nfc_masked"):
-        text = unicodedata.normalize("NFC", text)
+        text = unicodedata.normalize(NORMAL_FORM, text)
     if variant in ("masked", "nfc_masked"):
         text = mask_pii(text)
     return text
@@ -179,6 +209,30 @@ def build(directory: Path, embedder: Embedder) -> str:
     return render(content_sha256(directory), embedder.model_id, table)
 
 
+def client_case(case: Case) -> dict[str, str]:
+    """What the browser may know of a case: the question text only when it is visible."""
+    shipped = {"id": case["id"], "kind": case["kind"], "answer_id": case["answer_id"]}
+    if case["kind"] == "visible":
+        shipped["question"] = case["question"]
+    return shipped
+
+
+def build_content(directory: Path) -> str:
+    """``content.json``'s whole text: canonical like the table and pinned to the same sha256.
+    Records keep their order (tb-07 before its twin, tb-12 twice): the pipeline reads them in
+    the order they arrive. ``mask`` carries the patterns' sources for the TypeScript mask's
+    parity test."""
+    intake = load_intake(directory)
+    body = {
+        "sha256": content_sha256(directory),
+        "records": intake["records"],
+        "variant": intake["variant"],
+        "cases": [client_case(case) for case in intake["cases"]],
+        "mask": {"token": MASK} | {name: p.pattern for name, p in MASK_PATTERNS.items()},
+    }
+    return json.dumps(body, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+
+
 def main(argv: Sequence[str] | None = None, *, embedder: Embedder | None = None) -> int:
     """``vgame-build-intake-cosines``. ``embedder`` is for tests only (no model, no cache)."""
     settings = Settings(_env_file=None)
@@ -188,7 +242,12 @@ def main(argv: Sequence[str] | None = None, *, embedder: Embedder | None = None)
         description="Precompute the e5 cosines of Cổng nạp liệu (cases x record variants).",
     )
     parser.add_argument("--content", type=Path, default=intake_dir(settings.content_dir))
-    parser.add_argument("--out", type=Path, default=OUT_PATH, help=f"default: {OUT_PATH}")
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=OUT_PATH,
+        help=f"default: {OUT_PATH}; {CONTENT_OUT_NAME} is written beside it",
+    )
     parser.add_argument(
         "--models-dir",
         type=Path,
@@ -217,6 +276,10 @@ def main(argv: Sequence[str] | None = None, *, embedder: Embedder | None = None)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
     print(f"{out}: {len(text.encode())} bytes in {time.perf_counter() - started:.1f} s")
+    content = build_content(args.content)
+    content_out = out.parent / CONTENT_OUT_NAME
+    content_out.write_text(content, encoding="utf-8")
+    print(f"{content_out}: {len(content.encode())} bytes")
     return 0
 
 

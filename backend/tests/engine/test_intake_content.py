@@ -21,20 +21,26 @@ from vgame.config import Settings
 from vgame.engine.index import golden_questions
 from vgame.engine.intake_cosines import (
     CONTENT_FILES,
+    CONTENT_OUT_NAME,
     MASK,
+    MASK_PATTERNS,
     OUT_PATH,
+    PASSAGE_TEMPLATE,
+    RECIPE,
     VARIANTS,
     Record,
     Variant,
     build,
+    build_content,
     content_sha256,
     intake_dir,
     load_intake,
     main,
     mask_pii,
+    passage,
     variant_text,
 )
-from vgame.engine.retrieval import bm25_tokens
+from vgame.engine.retrieval import E5_PASSAGE_PREFIX, E5_QUERY_PREFIX, bm25_tokens
 
 SETTINGS = Settings(_env_file=None)
 INTAKE = intake_dir(SETTINGS.content_dir)
@@ -43,6 +49,8 @@ RECORDS = DATA["records"]
 LOT = DATA["variant"]
 CASES = DATA["cases"]
 TABLE: dict[str, Any] = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+CONTENT_PATH = OUT_PATH.parent / CONTENT_OUT_NAME
+CLIENT: dict[str, Any] = json.loads(CONTENT_PATH.read_text(encoding="utf-8"))
 STORY_DATE = "2026-10-08"  # design §3.7: hieu_luc_den is compared with this day
 #: The heaviest Cân the level offers (design §3.4: 0-40 words).
 MAX_SCALE = 40
@@ -147,7 +155,8 @@ def test_only_the_short_notice_holds_the_fee_deadline() -> None:
 
 
 def test_the_mask_touches_personal_data_and_nothing_else() -> None:
-    """Dates, fees and student codes stay; the phone with spaces, the CCCD and the emails go."""
+    """Dates and fees stay; the phone with spaces, the CCCD and the emails go. No student code
+    is left beside them (the mask does not cover codes, so one would make "đã che" untrue)."""
     changed = [r["id"] for r in RECORDS + LOT if mask_pii(r["noi_dung"]) != r["noi_dung"]]
     assert changed == ["tb-24", "tb-x06"]
     by_id = _by_id(RECORDS + LOT)
@@ -155,11 +164,15 @@ def test_the_mask_touches_personal_data_and_nothing_else() -> None:
     assert "09 12 34 56 78" not in pii
     assert "@" not in pii
     assert pii.count(MASK) == 2
-    assert "SM24KT0153" in pii
     assert "2025\u20132026" in pii
     lot = mask_pii(by_id["tb-x06"]["noi_dung"])
     assert "001204000123" not in lot
+    assert "@" not in lot
+    assert lot.count(MASK) == 2
     assert "28/10/2026" in lot
+    for record in RECORDS + LOT:
+        text = passage(record)
+        assert not re.search(r"\b[A-Z]{2}\d{2}[A-Z]{2}\d{4}\b", text), record["id"]
 
 
 @pytest.mark.parametrize(
@@ -168,12 +181,24 @@ def test_the_mask_touches_personal_data_and_nothing_else() -> None:
         ("gọi 09 12 34 56 78 nhé", "gọi [đã che] nhé"),
         ("gọi 0912345678 nhé", "gọi [đã che] nhé"),
         ("số 001204000123", "số [đã che]"),
+        ("gọi 0912.345.678 nhé", "gọi [đã che] nhé"),
+        ("số 079303000456.", "số [đã che]."),
         ("thư a.b@x.example", "thư [đã che]"),
+        ("thư tran.minh.k23@sinhvien.saomai.example.", "thư [đã che]."),
         ("ngày 15/10/2026", "ngày 15/10/2026"),
+        ("từ 05/10/2026 đến 09/01/2027", "từ 05/10/2026 đến 09/01/2027"),
         ("520.000 đồng", "520.000 đồng"),
         ("1.263.600 đồng", "1.263.600 đồng"),
+        ("5.000.000 đồng", "5.000.000 đồng"),
         ("năm học 2026\u20132027", "năm học 2026\u20132027"),
         ("mã SM23CN0418", "mã SM23CN0418"),
+        ("đơn số 0912345", "đơn số 0912345"),
+        ("đơn số 09123456789", "đơn số 09123456789"),
+        ("mã giao dịch 2026100801", "mã giao dịch 2026100801"),
+        ("hóa đơn 000123456789", "hóa đơn 000123456789"),
+        ("hóa đơn 0012045678901", "hóa đơn 0012045678901"),
+        ("phòng 0123", "phòng 0123"),
+        ("Hà Nội@", "Hà Nội@"),
     ],
 )
 def test_the_build_mask(text: str, masked: str) -> None:
@@ -287,6 +312,21 @@ def test_the_cases_are_not_near_copies_of_each_other() -> None:
 # --- The cosine table (design §3.5) ----------------------------------------------------------
 
 
+def test_the_recipe_names_everything_that_shapes_the_embeddings() -> None:
+    """Edit the passage template, a prefix or a mask pattern and the sha moves with it."""
+    for part in (
+        PASSAGE_TEMPLATE,
+        E5_PASSAGE_PREFIX,
+        E5_QUERY_PREFIX,
+        MASK,
+        "NFC",
+        *(p.pattern for p in MASK_PATTERNS.values()),
+        *VARIANTS,
+    ):
+        assert json.dumps(part, ensure_ascii=False)[1:-1] in RECIPE, part
+    assert list(MASK_PATTERNS) == ["email", "cccd", "phone"]
+
+
 def test_the_table_is_built_from_the_content_as_it_stands() -> None:
     """Edit a notice or a question without rerunning vgame-build-intake-cosines and this fails."""
     assert TABLE["sha256"] == content_sha256(INTAKE)
@@ -398,6 +438,40 @@ def test_the_cli_writes_the_file_with_an_injected_model(tmp_path: Path) -> None:
     out = tmp_path / "cosines.json"
     assert main(["--out", str(out)], embedder=HashingEmbedder()) == 0
     assert out.read_text(encoding="utf-8") == build(INTAKE, HashingEmbedder())
+    assert (tmp_path / CONTENT_OUT_NAME).read_text(encoding="utf-8") == build_content(INTAKE)
+
+
+# --- The client content file (ledger ruling for Task 2) ---------------------------------------
+
+
+def test_the_client_content_is_built_from_the_content_as_it_stands() -> None:
+    """content.json is the build's output for today's content, byte for byte, pinned to the
+    same sha256 as the table."""
+    assert CONTENT_PATH.read_text(encoding="utf-8") == build_content(INTAKE)
+    assert build_content(INTAKE) == build_content(INTAKE)
+    assert CLIENT["sha256"] == TABLE["sha256"] == content_sha256(INTAKE)
+    assert sorted(CLIENT) == ["cases", "mask", "records", "sha256", "variant"]
+    assert CLIENT["records"] == RECORDS
+    assert CLIENT["variant"] == LOT
+
+
+def test_hidden_and_trap_question_text_never_ships() -> None:
+    """Only a visible case keeps its question; the others ship id, kind and answer only, and
+    no hidden or trap question appears anywhere in the file."""
+    text = CONTENT_PATH.read_text(encoding="utf-8")
+    shipped = {c["id"]: c for c in CLIENT["cases"]}
+    assert list(shipped) == [c["id"] for c in CASES]
+    for case in CASES:
+        if case["kind"] == "visible":
+            assert shipped[case["id"]] == case
+        else:
+            assert shipped[case["id"]] == {k: v for k, v in case.items() if k != "question"}
+            assert case["question"] not in text, case["id"]
+
+
+def test_the_client_mask_carries_the_build_s_patterns() -> None:
+    """The TypeScript mask's parity test compares its sources with these."""
+    assert CLIENT["mask"] == {"token": MASK} | {n: p.pattern for n, p in MASK_PATTERNS.items()}
 
 
 def test_a_record_id_arriving_twice_with_other_text_is_refused(tmp_path: Path) -> None:
