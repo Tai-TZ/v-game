@@ -1,4 +1,4 @@
-> **Trạng thái:** kịch bản v0.1 (2026-10-08), chưa xây ([roadmap-v0.4](../../design/roadmap-v0.4.md) N25; xây ở T19). Trạm vận hành là ứng viên khu 5 ([đặc tả §5](../../specs/2026-10-07-v-game-design.md#5-nội-dung)).
+> **Trạng thái:** kịch bản v0.1 (2026-10-08), ~~chưa xây~~ **đã xây 2026-12-02** theo [đặc tả Giờ cao điểm](../../superpowers/specs/2026-12-01-ops-rush-hour-design.md) ([roadmap-v0.4](../../design/roadmap-v0.4.md) N25; T19). Trạm vận hành là khu `operations` trên khuôn viên, không có toà nhà riêng: vào từ thẻ "Các khu" hoặc qua cô Thục, nhân vật `operator` đứng sau nhà chính ([đặc tả §4.4](../../superpowers/specs/2026-12-01-ops-rush-hour-design.md#4-quyết-định-của-builder)); trước đó là ứng viên khu 5 ([đặc tả tổng hợp §5](../../specs/2026-10-07-v-game-design.md#5-nội-dung)). Các chỗ ghi "sửa 2026-12-02" dưới đây là số chốt lại ở cổng hiệu chỉnh của mô phỏng.
 > **Nguồn:** Ngày 12 (API gateway: rate limiting, cost protection; health check; cold start serverless 5–15 s, bản trích tr. 48); Ngày 13 (vì sao P99 quan trọng hơn trung bình, SLO); đề cương kỳ thi AWS Certified Generative AI Developer Professional ([AIP-C01](https://docs.aws.amazon.com/aws-certification/latest/ai-professional-01/ai-professional-01.md)), [Domain 2](https://docs.aws.amazon.com/aws-certification/latest/ai-professional-01/ai-professional-01-domain2.md): circuit breaker, exponential backoff, rate limiting, fallback để xuống cấp êm; OWASP Top 10 cho ứng dụng agent (12/2025), ASI08 lỗi dây chuyền ([Giskard](https://www.giskard.ai/knowledge/owasp-top-10-for-agentic-application-2026)); URL lấy từ [báo cáo nghiên cứu 2](../../research/lesson-visualization.md). Tham số mặc định chép từ bộ giới hạn thật của engine ([engine-v0.2](../../design/engine-v0.2.md) §14; §5.7 còn ghi 503 được thử lại một lần trên cùng model, đã cũ: bản đúng là §14).
 > **Liên quan:** [Nhân vật](npc-cast.md) (anh Tùng) · [Ca trực §3](daily-shift.md#3-quỹ-chạy-thật-theo-ngày) (cùng bộ giới hạn, nhìn từ phía người chơi)
 
@@ -15,7 +15,7 @@
 | Mã level | `ops-rush-hour`, loại `simulation` (chạy ở client) |
 | Nơi chốn | Trạm vận hành: phòng máy nhỏ của trường, một bảng đèn lớn, quạt chạy rì rì |
 | NPC | Anh Tùng, trực vận hành |
-| Mở khi | Đạt sao 1 ở Thư viện L1 (người chơi đã thấy một lượt chạy thật, và có thể đã thấy câu "Dịch vụ AI đang quá tải" nếu từng gặp `llm_unavailable`; sửa 2026-10-08) |
+| Mở khi | ~~Đạt sao 1 ở Thư viện L1 (người chơi đã thấy một lượt chạy thật, và có thể đã thấy câu "Dịch vụ AI đang quá tải" nếu từng gặp `llm_unavailable`; sửa 2026-10-08)~~ **Sửa 2026-12-02:** mở ngay, không chờ sao L1: hạn mức 4 lời gọi khiến nhiều học viên chưa có sao L1, còn màn này không cần lời gọi nào ([đặc tả §4.5](../../superpowers/specs/2026-12-01-ops-rush-hour-design.md#4-quyết-định-của-builder)) |
 | Thời lượng | 8–10 phút |
 | Lời gọi | 0 |
 
@@ -148,7 +148,7 @@ Bảng cấu hình thật của engine V-Game ([engine-v0.2](../../design/engine
 
 ## 11. Kỹ thuật, telemetry và câu hỏi mở
 
-- **`zones.json`** (`backend/src/vgame/content/data/zones.json`, nguồn duy nhất của nội dung khu): khi Trạm vận hành được chốt làm khu 5, thêm khu, vị trí trên campus và level `ops-rush-hour` (sửa 2026-10-08).
+- **`zones.json`** (`backend/src/vgame/content/data/zones.json`, nguồn duy nhất của nội dung khu): khi Trạm vận hành được chốt làm khu 5, thêm khu, vị trí trên campus và level `ops-rush-hour` (sửa 2026-10-08). **Đã làm 2026-12-02:** khu `operations`, vị trí `operations` (không có toà nhà; chỗ đứng là của cô Thục), level `ops-rush-hour` loại `simulation`.
 - **Kỹ thuật:** `simulate` là hàm thuần trong frontend, có test đơn vị: cùng seed cho cùng kết quả; lời giải mẫu đạt 3 sao trên 3 seed ẩn; mỗi cấu hình ngây thơ trượt đúng sao ở bảng mục 7. Không cần API, nên level chơi được cả khi Render đang ngủ. Seed ẩn nằm trong mã client: chấp nhận được với một level luyện tập không dùng để thi.
 - **Telemetry:** `rush.open` → `knob.change{toy, value}` → `sim.run{seed: "mau"}` → `grade{s1, s2, s3}` → `backside.open`.
 - **Câu hỏi mở:**

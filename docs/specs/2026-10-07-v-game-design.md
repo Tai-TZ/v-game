@@ -68,7 +68,7 @@ Nhóm gồm chủ dự án và Claude. Không có deadline, nhưng cần có th�
 | Khu | Trạng thái | Chủ đề | Level (kịch bản) |
 |---|---|---|---|
 | Phòng chấm | **Khu 4, đã chốt** | đo lường: phân tích lỗi, kiểm định giám khảo LLM, đấu mù | [Sổ lỗi, Giám khảo cũng phải thi](../content/scenarios/grading-room.md); Đấu mù (phác thảo) |
-| Trạm vận hành | Ứng viên khu 5 | rate limit, retry, fallback, giám sát, SLO | [Giờ cao điểm](../content/scenarios/rush-hour.md); Phòng điều khiển (phác thảo) |
+| Trạm vận hành | ~~Ứng viên khu 5~~ **Khu `operations`, đã mở 2026-12-02** ([đặc tả](../superpowers/specs/2026-12-01-ops-rush-hour-design.md)) | rate limit, retry, fallback, giám sát, SLO | [Giờ cao điểm](../content/scenarios/rush-hour.md) (đã xây, mô phỏng 0 lời gọi); Phòng điều khiển (phác thảo) |
 | Văn phòng một cửa | Ứng viên khu 6 | structured output, thiết kế tool | Phiếu khai (cần spike Flash-Lite bám enum) |
 
 Thứ tự xây (chốt tạm, roadmap Q9): Phòng chấm, Trạm vận hành (cả hai gần như 0 lời gọi), rồi Văn phòng một cửa. Ngoài ra Thư viện có một phòng phụ, [Cổng nạp liệu](../content/scenarios/intake-gate.md) (data pipeline, 0 lời gọi), không phải một khu.

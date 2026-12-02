@@ -14,7 +14,8 @@ interface NpcDialogProps {
   name: string;
   /** Dialogs with them closed so far in this session. */
   visits: number;
-  /** The zone the role leads to (the guard's watchtower); null for a role without one. */
+  /** The zone the role leads to (the guard's watchtower, the operator's operations room, which
+   * has no building); null for a role without one. */
   site: SiteInfo | null;
   onEnter: () => void;
   onClose: () => void;

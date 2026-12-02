@@ -13,7 +13,7 @@ const watchtower: SiteInfo = { ...siteInfo(null).watchtower, status: "coming_soo
 function show(props: {
   visits?: number;
   site?: SiteInfo | null;
-  who?: "guard" | "registrar";
+  who?: "guard" | "registrar" | "operator";
   night?: LastNight | null;
 }) {
   const onEnter = vi.fn();
@@ -78,6 +78,17 @@ describe("NpcDialog (npc-cast v0.4 §7.2)", () => {
     expect(document.activeElement).toBe(enter);
     fireEvent.click(enter);
     expect(onEnter).toHaveBeenCalledOnce();
+  });
+
+  it("leads the operator into the operations room, a zone with no building", () => {
+    const operations = siteInfo(null).operations;
+    const { onEnter } = show({ who: "operator", visits: 1, site: operations });
+    expect(screen.getByText(NPC_ROLES.operator.open[0] ?? "")).toBeTruthy();
+    const enter = screen.getByRole("button", { name: "Vào Trạm vận hành" });
+    expect(document.activeElement).toBe(enter);
+    fireEvent.click(enter);
+    expect(onEnter).toHaveBeenCalledOnce();
+    expect(screen.getByText("zone card")).toBeTruthy();
   });
 
   it("has no zone card for a role without a zone", () => {

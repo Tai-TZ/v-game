@@ -113,4 +113,21 @@ describe("linesFor", () => {
     expect(linesFor("registrar", 1, "open")).toEqual([NPC_ROLES.registrar.coming_soon[0]]);
     expect(NPC_ROLES.guard.zone).toBe("watchtower");
   });
+
+  // Spec 2026-12-01 §4.4: the operator, already on the campus, leads to the operations room.
+  it("has the operator lead to the operations room and hand over to anh Tùng there", () => {
+    const operator = NPC_ROLES.operator;
+    expect(operator.zone).toBe("operations");
+    expect(linesFor("operator", 1, "open")).toEqual([operator.open[0]]);
+    expect(linesFor("operator", 1, "coming_soon")).toEqual([operator.coming_soon[0]]);
+    expect(operator.open[0]).toContain("anh Tùng");
+    for (const line of operator.open) {
+      // Her own voice (npc-cast: xưng "cô", gọi "em"), about the rush hour, never a verdict.
+      expect(line, line).not.toMatch(/thua|—/u);
+      expect(line, line).not.toMatch(/log|báo động/iu);
+    }
+    // \b is ASCII-only in JS: spaces mark the words instead.
+    expect(` ${operator.open.join(" ")}`).toMatch(/\sem[\s,.]/u);
+    expect(` ${operator.open.join(" ")}`).toMatch(/\scô\s/iu);
+  });
 });

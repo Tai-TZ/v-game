@@ -31,6 +31,9 @@ const register = (id: LabelId) => (element: HTMLElement | null) => {
   else labelElements.delete(id);
 };
 
+const LABEL =
+  "pointer-events-auto cursor-pointer rounded-sm border border-line bg-surface px-2 py-1 text-xs font-semibold whitespace-nowrap text-fg";
+
 const BADGE =
   "pointer-events-auto grid size-7 cursor-pointer place-items-center rounded-sm border-2 border-surface bg-accent text-lg leading-none font-bold text-on-brand";
 
@@ -42,7 +45,7 @@ const BADGE =
  * (labels start `hidden` so none flashes at the corner before the first frame). Hidden from
  * assistive tech and out of the tab order: the "Các khu" list has the same names and actions.
  * The open watchtower's label adds `night`, the last night played there ("Đêm qua: ...", spec
- * §4.6): DOM only, no draw call.
+ * §4.6): DOM only, no draw call. So is the operations room's, which stands over its operator.
  */
 export function WorldLabels({ sites, night }: { sites: SiteInfoMap; night: string | null }) {
   // A string, so the selector's result compares by value: the speakers whose badge shows.
@@ -77,11 +80,7 @@ export function WorldLabels({ sites, night }: { sites: SiteInfoMap; night: strin
     <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
       {ZONES.map((id) => (
         <div key={id} ref={register(id)} hidden className={BOX}>
-          <button
-            type="button"
-            {...walk(siteFor(id).door)}
-            className="pointer-events-auto cursor-pointer rounded-sm border border-line bg-surface px-2 py-1 text-xs font-semibold whitespace-nowrap text-fg"
-          >
+          <button type="button" {...walk(siteFor(id).door)} className={LABEL}>
             {sites[id].name} · <ZoneStatusText status={sites[id].status} />
             {id === "watchtower" && sites[id].status === "open" && night && (
               <span data-last-night="" className="block font-medium text-fg-muted">
@@ -92,10 +91,27 @@ export function WorldLabels({ sites, night }: { sites: SiteInfoMap; night: strin
         </div>
       ))}
       {(["lan", ...NPCS.map(({ id }) => id)] as const).map((who) => (
-        <div key={who} ref={register(who)} hidden className={BOX}>
+        <div
+          key={who}
+          ref={register(who)}
+          hidden
+          className={who === "operator" ? `${BOX} flex flex-col items-center gap-1` : BOX}
+        >
           {badges.includes(who) && (
             <button type="button" data-badge={who} {...walk(talkSpot(who), who)} className={BADGE}>
               !
+            </button>
+          )}
+          {/* The operations room has no building (spec 2026-12-01 §4.4): its label stands over
+              the operator, under her badge, and a click walks to her, as the badge does. */}
+          {who === "operator" && (
+            <button
+              type="button"
+              data-zone-label="operations"
+              {...walk(talkSpot(who), who)}
+              className={LABEL}
+            >
+              {sites.operations.name} · <ZoneStatusText status={sites.operations.status} />
             </button>
           )}
         </div>

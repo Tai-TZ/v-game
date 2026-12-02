@@ -65,7 +65,9 @@ export const NPC_ROLES: Readonly<Record<NpcId, NpcRole>> = {
   },
   operator: {
     subtitle: "Trực trạm vận hành",
-    zone: null,
+    // Spec 2026-12-01 §4.4: no building of its own; she leads to the room where anh Tùng reads
+    // the board, as the guard hands over to anh Quân.
+    zone: "operations",
     greeting: [
       "Chào em, cô trực trạm vận hành: ở đây có máy lạnh, mấy cái đồng hồ đo và một chiếc điện thoại ít khi được yên.",
       "Cô dạy cách giữ trợ lý chạy ổn mỗi ngày: nhìn hoá đơn, nhìn độ trễ, và báo động trước khi người dùng kịp kêu.",
@@ -76,9 +78,9 @@ export const NPC_ROLES: Readonly<Record<NpcId, NpcRole>> = {
       "Hoá đơn đếm từng lời gọi. Một agent đi vòng bốn năm lượt tốn gấp mấy lần một bot trả lời thẳng.",
     ],
     open: [
-      "Trạm mở rồi, giờ cao điểm sắp tới. Thử lại dồn dập lúc máy chủ quá tải chỉ làm hàng chờ dài thêm.",
-      "Báo động theo điều người dùng thấy, đừng theo từng con số nhảy. Đêm nào cũng kêu thì chẳng ai dậy nữa.",
-      "Che số điện thoại trước khi ghi log, đừng để sau. Log sống lâu hơn em nghĩ.",
+      "Trạm mở rồi, anh Tùng đang chờ em ở bảng đèn giờ cao điểm. Thử lại dồn dập lúc máy chủ quá tải chỉ làm hàng chờ dài thêm.",
+      "Cô không hỏi trung bình chờ bao lâu. Cô hỏi một trăm người thì người thứ chín mươi lăm chờ bao nhiêu giây.",
+      "Model dự phòng cứu được câu trả lời, nhưng chậm hơn model chính. Chỉ chuyển khi người hỏi còn đủ thời gian chờ, em nhé.",
     ],
   },
   examiner: {

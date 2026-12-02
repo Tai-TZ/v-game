@@ -1,7 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 
-import { bundleReport, expect, mockApi, test } from "./fixtures";
+import { NPC_ROLES } from "../app/features/campus/npcs";
+import {
+  bundleReport,
+  expect,
+  mockApi,
+  npcNames,
+  test,
+  titleOf,
+  waitForIdleScene,
+} from "./fixtures";
 
 /**
  * Trạm vận hành · Giờ cao điểm (rush-hour.md): a 0-call simulation in its own lazy chunk. It
@@ -275,3 +284,120 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+/**
+ * The room on the campus (spec 2026-12-01 §4.4): no building, so the way in is the "Các khu"
+ * card and the operator, who hands over to anh Tùng; a DOM label stands over her.
+ */
+for (const viewport of VIEWPORTS) {
+  test.describe(`the operations room from the hub at ${viewport.width}×${viewport.height}`, () => {
+    test.use({ viewport });
+
+    test("goes from Các khu to the room's card, its page, then Giờ cao điểm", async ({
+      page,
+      consoleErrors,
+    }) => {
+      await mockApi(page);
+      await page.goto("/play");
+      await page.getByRole("button", { name: "Các khu" }).click();
+      const list = page.locator("#hub-zone-list");
+      const card = list.locator("article").filter({
+        has: page.getByRole("heading", { name: "Trạm vận hành", exact: true }),
+      });
+      await expect(card.getByText("Đang mở", { exact: true })).toBeVisible();
+      await expect(card.getByText("1 màn", { exact: true })).toBeVisible();
+      await card.getByRole("link", { name: "Vào Trạm vận hành" }).click();
+      await expect(page).toHaveURL(/\/play\/operations$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Trạm vận hành" })).toBeVisible();
+      await page.getByRole("link", { name: "Vào màn Giờ cao điểm" }).click();
+      await expect(page).toHaveURL(/\/play\/operations\/ops-rush-hour$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Giờ cao điểm" })).toBeVisible();
+      expect(await sideways(page)).toBe(0);
+      expect(consoleErrors).toEqual([]);
+    });
+
+    test("has the operator offer the room first, under its card, and lead there", async ({
+      page,
+      consoleErrors,
+    }) => {
+      await mockApi(page);
+      await page.goto("/play");
+      const names = await npcNames(page);
+      await page.getByRole("button", { name: "Các khu" }).click();
+      await page
+        .locator("#hub-zone-list")
+        .getByRole("button", { name: `Nói chuyện với ${names.operator.name}`, exact: true })
+        .click();
+      const dialog = page.getByRole("dialog", { name: titleOf(names.operator.name) });
+      for (const line of NPC_ROLES.operator.greeting) {
+        await expect(dialog.getByText(line, { exact: true })).toBeVisible();
+      }
+      await expect(dialog.getByRole("heading", { name: "Trạm vận hành" })).toBeVisible();
+      const enter = dialog.getByRole("button", { name: "Vào Trạm vận hành" });
+      await expect(enter).toBeFocused();
+      expect(await sideways(page)).toBe(0);
+      const { violations } = await new AxeBuilder({ page }).include("dialog").analyze();
+      expect(
+        violations
+          .filter((v) => v.impact === "serious" || v.impact === "critical")
+          .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`),
+      ).toEqual([]);
+      await page.keyboard.press("Enter");
+      await expect(page).toHaveURL(/\/play\/operations$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Trạm vận hành" })).toBeVisible();
+      expect(consoleErrors).toEqual([]);
+    });
+  });
+}
+
+test("stands the room's label over the operator, DOM only, and a click walks to her", async ({
+  page,
+  consoleErrors,
+}) => {
+  test.slow(); // a walk across the campus in software WebGL
+  await mockApi(page);
+  await page.goto("/play?debug=frames");
+  await waitForIdleScene(page);
+  const label = page.locator('[data-zone-label="operations"]');
+  await expect(label).toHaveText("Trạm vận hành · Đang mở");
+  // Revealed by the frame loop over her spot, inside the viewport, beside nothing in WebGL.
+  await expect(label.locator("..")).toBeVisible();
+  const box = await label.boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+  await label.click();
+  const names = await npcNames(page);
+  await expect(page.getByRole("dialog", { name: titleOf(names.operator.name) })).toBeVisible({
+    timeout: 30_000,
+  });
+  expect(consoleErrors).toEqual([]);
+});
+
+test("shows no stars and no place last visited on the projected room page (R1)", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("vg-progress-v1", JSON.stringify({ operations: { "ops-rush-hour": 3 } }));
+    localStorage.setItem(
+      "vg.visit.v1",
+      JSON.stringify({ zone: "operations", level: "ops-rush-hour", at: Date.now() }),
+    );
+  });
+  await mockApi(page);
+  // This browser's own record shows off the projector...
+  await page.goto("/play/operations");
+  const card = page.locator('[data-level="ops-rush-hour"]');
+  await expect(card.locator("[data-stars]")).toHaveAttribute("data-stars", "3");
+  await expect(card.locator("[data-last-visited]")).toBeVisible();
+  // ...and none of it on the room's screen.
+  await page.goto("/play/operations?chieu=1");
+  await expect(page.locator("html")).toHaveClass(/\bchieu\b/);
+  await expect(card).toBeVisible();
+  await expect(page.locator("[data-stars]")).toHaveCount(0);
+  await expect(page.locator("[data-last-visited]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Vào màn Giờ cao điểm" })).toHaveAttribute(
+    "href",
+    "/play/operations/ops-rush-hour?chieu=1",
+  );
+});
