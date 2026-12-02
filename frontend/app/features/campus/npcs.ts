@@ -71,7 +71,7 @@ export const NPC_ROLES: Readonly<Record<NpcId, NpcRole>> = {
     zone: "operations",
     greeting: [
       "Chào em, cô trực trạm vận hành: ở đây có máy lạnh, mấy cái đồng hồ đo và một chiếc điện thoại ít khi được yên.",
-      "Cô dạy hai việc: giữ trợ lý chạy ổn lúc đông người, và đặt báo động để biết nó hỏng trước khi người dùng kịp kêu. Con số cô tin là của người chờ lâu nhất, không phải trung bình.",
+      "Cô dạy hai việc: giữ trợ lý chạy ổn lúc đông người, và đặt báo động để biết nó hỏng trước khi người dùng kịp kêu. Con số cô tin là của người chờ lâu ở phần đuôi, không phải trung bình.",
     ],
     coming_soon: [
       "Trạm chưa bàn giao, cô còn đang dán nhãn cho mấy cái đồng hồ. Trong lúc chờ, em tính thử hoá đơn cho một nghìn khách với cô nhé?",

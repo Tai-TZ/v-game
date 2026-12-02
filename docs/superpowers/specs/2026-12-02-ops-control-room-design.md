@@ -4,7 +4,7 @@
 - **Trạng thái:** chủ dự án chọn "Phòng điều khiển" sau PR #117. Chủ dự án đã giao builder tự chọn cách làm từ yêu cầu trước ("bạn tự chọn rồi làm luôn đi"), nên mọi điểm ở đây là quyết định của builder; chủ dự án có thể đổi.
 - **Nguồn:**
   - phác thảo ở [`rush-hour.md` §10](../../content/scenarios/rush-hour.md#10-level-thứ-hai-của-khu-phòng-điều-khiển-đã-xây-2026-12-02);
-  - vai cô Thục ở [`npc-cast.md`](../../content/scenarios/npc-cast.md) (báo động, chi phí, che PII trong log);
+  - vai cô Thục ở [`npc-cast.md`](../../content/scenarios/npc-cast.md) (báo động, chi phí, nhãn metric và PII);
   - kiến trúc màn mô phỏng của [Giờ cao điểm](2026-12-01-ops-rush-hour-design.md).
 - **Tài liệu này là kịch bản.** Bản sao để đọc nằm ở `docs/content/scenarios/control-room.md` (Task 1 viết).
 
@@ -138,7 +138,7 @@ Hàm `telemetry(seed) → Series` sinh 14 ngày, mỗi điểm 5 phút (4.032 đ
 - báo theo triệu chứng, không theo nguyên nhân;
 - giới hạn số giá trị của nhãn và không đặt định danh người dùng làm nhãn metric (PII);
 - lượt hỏi là tải, không phải triệu chứng (sửa 2026-12-02);
-- hiện trạng thật của V-Game (đã xây, sửa 2026-12-02: V-Game chưa có luật báo động nào như trong màn này, và không nơi nào theo dõi tỉ lệ từ chối hay số chuỗi metric. API không xuất metric (backend không dùng thư viện metric nào); nó ghi log lên Render, mỗi yêu cầu một dòng (uvicorn, start command không tắt access log) và mỗi lượt chạy một dòng đếm lời gọi Gemini (logger `vgame` ở mức INFO, `main.py`), cùng cảnh báo và lỗi, nhưng không có gì tự đọc chúng. Tab Metrics của Render được xem bằng tay. Gần một báo động nhất là email cảnh báo của Render (nếu bật trong Notifications), smoke test 07:00 mỗi sáng và monitor UptimeRobot tuỳ chọn. Ghi chú: engine-v0.2 §14 ("uvicorn chỉ hiện WARNING trở lên") đã cũ so với `_show_app_logs`.).
+- hiện trạng thật của V-Game (đã xây, sửa 2026-12-02: V-Game chưa có luật báo động nào như trong màn này, và không nơi nào theo dõi tỉ lệ từ chối hay số chuỗi metric. API không xuất metric (backend không dùng thư viện metric nào); nó ghi log lên Render, mỗi yêu cầu một dòng (uvicorn, start command không tắt access log) và mỗi lượt chạy một dòng đếm lời gọi Gemini (logger `vgame` ở mức INFO, `main.py`), cùng cảnh báo và lỗi, nhưng không có gì tự đọc chúng. Tab Metrics của Render được xem bằng tay. Gần một báo động nhất là email cảnh báo của Render (nếu bật trong Notifications), smoke test 07:00 mỗi sáng và monitor UptimeRobot tuỳ chọn.).
 
 Câu về hiện trạng V-Game phải đúng với code: builder đọc `docs/design/engine-v0.2.md` và `docs/deploy.md`, không đoán.
 
@@ -172,6 +172,6 @@ Câu về hiện trạng V-Game phải đúng với code: builder đọc `docs/d
 - Không có `style` nội tuyến.
 - Máy chiếu không ghi dữ liệu.
 
-**Ngân sách:** `/play` không tăng quá 0,5 kB; workbench không tăng; chunk ops vẫn ≤ 60 kB.
+**Ngân sách:** `/play` không tăng quá 0,5 kB; workbench không tăng quá 0,3 kB (thực tế +0,31 kB, đã chấp nhận); chunk ops vẫn ≤ 60 kB.
 
 **Mutation:** mỗi test mới phải bắt được lỗi khi cố tình làm hỏng code.

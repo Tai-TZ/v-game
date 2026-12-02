@@ -413,7 +413,7 @@ for (const viewport of VIEWPORTS) {
         await expect(dialog.getByText(line, { exact: true })).toBeVisible();
       }
       await expect(
-        dialog.getByText("Con số cô tin là của người chờ lâu nhất", { exact: false }),
+        dialog.getByText("Con số cô tin là của người chờ lâu ở phần đuôi", { exact: false }),
       ).toBeVisible();
       await expect(dialog.getByRole("heading", { name: "Trạm vận hành" })).toBeVisible();
       const enter = dialog.getByRole("button", { name: "Vào Trạm vận hành" });

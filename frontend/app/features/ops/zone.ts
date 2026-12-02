@@ -15,7 +15,14 @@ const SIM_ZONES: Readonly<Record<string, Omit<Zone, "id" | "status" | "levels">>
     name: "Trạm vận hành",
     summary:
       "Giữ trợ lý chạy ổn lúc đông người và biết nó hỏng trước khi người dùng kêu: giới hạn lượt gọi, thử lại có giãn cách, model dự phòng, độ trễ ở phần đuôi và luật báo động.",
-    concepts: ["Rate limit", "Thử lại có giãn cách", "Model dự phòng", "P95/P99 và SLO"],
+    concepts: [
+      "Rate limit",
+      "Thử lại có giãn cách",
+      "Model dự phòng",
+      "P95/P99 và SLO",
+      "Luật báo động",
+      "Nhãn metric và PII",
+    ],
     location: "operations",
   },
 };

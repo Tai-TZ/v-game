@@ -46,8 +46,6 @@ describe("Lật mặt sau", () => {
     // The SRE workbook's page: 14,4 × 0,1 % on both a 1-hour and a 5-minute window, 2 % an hour.
     expect(text).toContain("gấp 14,4 lần mức đó (1,44 %) trên cả cửa sổ 1 giờ lẫn cửa sổ 5 phút");
     expect(text).toContain("mất 2 % ngân sách của cả tháng");
-    expect((14.4 * 0.1).toFixed(2)).toBe("1.44");
-    expect(Math.round((14.4 / (30 * 24)) * 1000) / 10).toBe(2);
     // The carried line: load is not a symptom.
     expect([...container.querySelectorAll("[data-cr-symptom]")].at(-1)?.textContent).toContain(
       "Lượt hỏi là tải, không phải triệu chứng: luật trên lượt hỏi không bắt được sự cố nào ở đây.",

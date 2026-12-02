@@ -284,7 +284,9 @@ export function geometry(
       .filter(({ rule }) => rule.metric === metric);
     const statics = mine.filter(({ rule }) => rule.kind === "nguong");
     const relative = mine.filter(({ rule }) => rule.kind === "so_voi_nen");
-    const long = mine.filter(({ rule }) => rule.window > 5);
+    // A rule that compares a trailing value (a window over 5 minutes, or a ratio to the baseline)
+    // gets that value drawn; only a bare 5-minute threshold reads the 5-minute spread.
+    const long = mine.filter(({ rule }) => rule.window > 5 || rule.kind === "so_voi_nen");
     const lines = statics.map(({ rule }) => rule.threshold);
     for (const { trace } of relative) {
       const m = max(finite(trace.line));

@@ -6,6 +6,7 @@ import {
   HIDDEN_SEEDS,
   HOUR,
   METRICS,
+  NAIVE,
   REFERENCE,
   SAMPLE_SEED,
   STARTER,
@@ -177,6 +178,8 @@ describe("geometry", () => {
     { metric: "tu_choi", kind: "nguong", threshold: 12, window: 60, hold: 0 },
     { metric: "p95_ms", kind: "nguong", threshold: 3_800, window: 360, hold: 0 },
     { metric: "loi_5xx", kind: "nguong", threshold: 1, window: 60, hold: 0 },
+    // CR-N3's P95 × 1,15 over 5 minutes: a ratio, so its value is drawn though the window is short.
+    ...NAIVE["CR-N3"].filter((r) => r.kind === "so_voi_nen"),
   ];
   const above = (t: { value: Float64Array; line: Float64Array }) =>
     Array.from(t.value, (v, i) => v > (t.line[i] ?? Number.NaN));
@@ -195,7 +198,9 @@ describe("geometry", () => {
 
   it("puts the drawn crossings within an hour of the hours the rule fires, holds included", () => {
     const s = sample();
-    const all: Rule[] = [...compared, ...REFERENCE.filter((r) => r.window > 5)];
+    // Only windows over 5 minutes: a 5-minute rule can fire between two hour ends, where its drawn
+    // value (read at each hour's end) cannot show it. The exact test above covers those at the end.
+    const all: Rule[] = [...compared, ...REFERENCE].filter((r) => r.window > 5);
     let checked = 0;
     for (const rule of all) {
       const up = above(ruleTrace(s, rule));
@@ -213,6 +218,19 @@ describe("geometry", () => {
       checked += fires.filter(Boolean).length;
     }
     expect(checked).toBeGreaterThan(50);
+  });
+
+  it("draws a 5-minute ratio rule's own value, and a bare 5-minute threshold still reads the spread", () => {
+    const s = sample();
+    const ratio = NAIVE["CR-N3"][0];
+    const bare = NAIVE["CR-N3"][1];
+    if (!ratio || !bare) throw new Error("CR-N3 changed");
+    expect(ratio).toMatchObject({ kind: "so_voi_nen", window: 5, hold: 0 });
+    const g = geometry(s, [ratio, bare], []);
+    expect(strip(g, "p95_ms").values.map((v) => v.rule)).toEqual([0]);
+    expect(strip(g, "tu_choi").values).toEqual([]);
+    // It is above its line for hours the 1-hour reading would miss: the line is not decoration.
+    expect(above(ruleTrace(s, ratio)).some(Boolean)).toBe(true);
   });
 
   it("clips the 5-minute spread at the strip top and says so", () => {
