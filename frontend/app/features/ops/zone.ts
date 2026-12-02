@@ -3,7 +3,7 @@ import type { Zone } from "~/features/zones/schema";
 import { SIM_LEVELS } from "./levels";
 
 /**
- * Trạm vận hành's own page while the API sleeps (final review I2). Its one level runs in the
+ * Trạm vận hành's own page while the API sleeps (final review I2). Its levels run in the
  * browser, so every way in (the operator, the label over her, the "Các khu" card) must open
  * without the API: the zone page falls back to this when the zone cannot be fetched in time, or
  * when an older API does not know the zone yet. zones.json stays the one source:
@@ -14,7 +14,7 @@ const SIM_ZONES: Readonly<Record<string, Omit<Zone, "id" | "status" | "levels">>
   operations: {
     name: "Trạm vận hành",
     summary:
-      "Giữ trợ lý chạy ổn lúc đông người: giới hạn lượt gọi, thử lại có giãn cách, chuyển sang model dự phòng và đo độ trễ ở phần đuôi.",
+      "Giữ trợ lý chạy ổn lúc đông người và biết nó hỏng trước khi người dùng kêu: giới hạn lượt gọi, thử lại có giãn cách, model dự phòng, độ trễ ở phần đuôi và luật báo động.",
     concepts: ["Rate limit", "Thử lại có giãn cách", "Model dự phòng", "P95/P99 và SLO"],
     location: "operations",
   },

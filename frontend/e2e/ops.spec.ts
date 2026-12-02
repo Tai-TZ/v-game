@@ -305,7 +305,7 @@ for (const viewport of VIEWPORTS) {
         has: page.getByRole("heading", { name: "Trạm vận hành", exact: true }),
       });
       await expect(card.getByText("Đang mở", { exact: true })).toBeVisible();
-      await expect(card.getByText("1 màn", { exact: true })).toBeVisible();
+      await expect(card.getByText("2 màn", { exact: true })).toBeVisible();
       await card.getByRole("link", { name: "Vào Trạm vận hành" }).click();
       await expect(page).toHaveURL(/\/play\/operations$/);
       await expect(page.getByRole("heading", { level: 1, name: "Trạm vận hành" })).toBeVisible();
@@ -350,6 +350,24 @@ for (const viewport of VIEWPORTS) {
       );
       await page.getByRole("button", { name: "Chấm trên 3 đêm ẩn" }).click();
       await expect(page.locator("[data-ops-stars]")).toHaveText("0/3 sao");
+      expect(await sideways(page)).toBe(0);
+    });
+
+    test("opens the control room from the zone page with every zone request aborted", async ({
+      page,
+    }) => {
+      // The second level also runs in the browser: the bundled zone lists both, and the route
+      // opens its own lazy page (no API, no workbench).
+      await mockApi(page);
+      await page.route("**/api/zones**", (route) => route.abort());
+      await page.goto("/play/operations");
+      await expect(page.getByRole("heading", { level: 1, name: "Trạm vận hành" })).toBeVisible();
+      await expect(page.locator("[data-level]")).toHaveCount(2);
+      await page.getByRole("link", { name: "Vào màn Phòng điều khiển" }).click();
+      await expect(page).toHaveURL(/\/play\/operations\/ops-control-room$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Phòng điều khiển" })).toBeVisible();
+      await expect(page.locator("[data-ops-control-page]")).toBeVisible();
+      await expect(page.locator("[data-ops-page]")).toHaveCount(0);
       expect(await sideways(page)).toBe(0);
     });
 

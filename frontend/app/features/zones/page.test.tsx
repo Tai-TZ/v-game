@@ -62,6 +62,13 @@ describe("the bundled operations page", () => {
     expect(v.parse(ZoneSchema, stub)).toEqual(seedZone("operations"));
   });
 
+  it("lists both levels, in order, each a simulation that is open", () => {
+    expect(simZone("operations")?.levels.map((l) => [l.id, l.order, l.kind, l.status])).toEqual([
+      ["ops-rush-hour", 1, "simulation", "open"],
+      ["ops-control-room", 2, "simulation", "open"],
+    ]);
+  });
+
   it("exists for no zone the API alone can draw", () => {
     for (const zone of zones) {
       if (zone.id === "operations") continue;

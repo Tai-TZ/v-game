@@ -16,7 +16,7 @@
 | [brainstorm-room.md](brainstorm-room.md) | Phòng ý tưởng: luồng, mẫu thẻ ý tưởng, 8 câu Socratic, nhận xét của giáo viên, 2 thẻ mẫu, thẻ quyết định "Prompt, RAG, tool hay fine-tune?" |
 | [intake-gate.md](intake-gate.md) | Thư viện · phòng phụ Cổng nạp liệu: data pipeline, cổng chất lượng, upsert (kịch bản, 0 lời gọi) |
 | [grading-room.md](grading-room.md) | Khu 4 Phòng chấm: Sổ lỗi, Giám khảo cũng phải thi (kịch bản), Đấu mù (phác thảo) |
-| [rush-hour.md](rush-hour.md) | Trạm vận hành (khu `operations`, ~~ứng viên khu 5~~ sửa 2026-12-02): Giờ cao điểm (mô phỏng, đã xây 2026-12-02), Phòng điều khiển (phác thảo) |
+| [rush-hour.md](rush-hour.md) | Trạm vận hành (khu `operations`, ~~ứng viên khu 5~~ sửa 2026-12-02): Giờ cao điểm (mô phỏng, đã xây 2026-12-02), [Phòng điều khiển](control-room.md) (mô phỏng, đang xây 2026-12-02) |
 | [teach-back.md](teach-back.md) | Dạy lại cho Bống: khuôn nhập máy chấm được, rubric từng level, bài mẫu đã chấm, kiểm tra 60 giây |
 | [npc-cast.md](npc-cast.md) | Dàn nhân vật hư cấu, giọng, luật lời thoại |
 

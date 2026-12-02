@@ -8,7 +8,8 @@
 //   - each micro lesson's page is a lazy chunk the micro route alone loads (plan v0.7 4.5), and
 //     none of its chunks is the workbench's;
 //   - Trạm vận hành's simulation page (app/features/ops/, a lazy chunk of the level route) adds
-//     at most 60 kB of gzipped JS on top of the shell and the workbench, and holds d3; no /play
+//     at most 60 kB of gzipped JS on top of the shell and the workbench (each level's lazy page
+//     on its own: Giờ cao điểm and Phòng điều khiển), and holds d3; no /play
 //     chunk and no workbench chunk holds d3, and no ops chunk holds three.js (ops spec §4
 //     decisions 1 and 2);
 //   - the campus scene keeps the R3F catalogue diet: its chunks hold the scene's own catalogue
@@ -23,6 +24,11 @@ import { gzipSync } from "node:zlib";
 const PLAY_BUDGET_BYTES = 300_000;
 const WORKBENCH_BUDGET_BYTES = 120_000;
 const OPS_BUDGET_BYTES = 60_000;
+// The lazy pages of the ops zone's levels: each one is its own entry under app/features/ops/.
+const OPS_ENTRIES = [
+  "app/features/ops/OpsLevelPage.tsx",
+  "app/features/ops/control/ControlRoomPage.tsx",
+];
 // Strings only three.js itself prints; used to prove where three ended up.
 const THREE_SIGNATURE = "THREE.WebGLRenderer";
 
@@ -169,8 +175,22 @@ const THREE_MODULE = "node_modules/three/";
 if (opsKeys.length === 0) problems.push("Ops simulation page chunk not found in the manifest.");
 if (opsOnly.length === 0)
   problems.push("Ops page adds no chunk of its own; check-bundle is stale.");
-if (opsGzip > OPS_BUDGET_BYTES) {
-  problems.push(`Ops page adds ${opsGzip} B gzip, over the ${OPS_BUDGET_BYTES} B budget.`);
+// Each level's page is its own lazy entry (Giờ cao điểm, Phòng điều khiển), and the budget is per
+// entry: what that page loads on top of the shell and the workbench, shared ops chunks and d3
+// included. Both levels must be there, so a renamed or dropped entry cannot slip past unchecked.
+for (const entry of OPS_ENTRIES) {
+  if (!opsKeys.includes(entry)) problems.push(`Ops page entry ${entry} not found in the manifest.`);
+}
+const opsEntrySizes = {};
+for (const key of opsKeys) {
+  const own = [...closure([key], { dynamic: true })].filter(
+    (file) => !shell.has(file) && !workbench.has(file),
+  );
+  const bytes = (await Promise.all(own.map(gzipBytes))).reduce((sum, size) => sum + size, 0);
+  opsEntrySizes[key] = bytes;
+  if (bytes > OPS_BUDGET_BYTES) {
+    problems.push(`Ops page ${key} adds ${bytes} B gzip, over the ${OPS_BUDGET_BYTES} B budget.`);
+  }
 }
 if (![...ops].some((file) => modulesOf(file).some((id) => id.startsWith(D3_MODULE)))) {
   problems.push("d3 not found in any ops chunk; update D3_MODULE in check-bundle.mjs.");
@@ -237,6 +257,7 @@ await writeFile(
       opsGzipBytes: opsGzip,
       opsBudgetBytes: OPS_BUDGET_BYTES,
       opsChunks: Object.fromEntries(opsSizes),
+      opsEntryGzipBytes: opsEntrySizes,
       threeChunks,
       sceneChunks,
     },
@@ -247,7 +268,13 @@ await writeFile(
 await rm(path.join(clientDir, ".vite"), { recursive: true, force: true });
 
 console.warn(
-  `Bundle: /play adds ${(playGzip / 1000).toFixed(1)} kB gzip (budget ${PLAY_BUDGET_BYTES / 1000} kB); workbench adds ${(workbenchGzip / 1000).toFixed(1)} kB (budget ${WORKBENCH_BUDGET_BYTES / 1000} kB); ops page adds ${(opsGzip / 1000).toFixed(1)} kB (budget ${OPS_BUDGET_BYTES / 1000} kB); three.js in ${threeChunks.join(", ")}.`,
+  `Bundle: /play adds ${(playGzip / 1000).toFixed(1)} kB gzip (budget ${PLAY_BUDGET_BYTES / 1000} kB); workbench adds ${(workbenchGzip / 1000).toFixed(1)} kB (budget ${WORKBENCH_BUDGET_BYTES / 1000} kB); ops pages add ${(opsGzip / 1000).toFixed(1)} kB in all, ${Object.entries(
+    opsEntrySizes,
+  )
+    .map(([key, bytes]) => `${path.basename(key, ".tsx")} ${(bytes / 1000).toFixed(1)} kB`)
+    .join(
+      ", ",
+    )} (budget ${OPS_BUDGET_BYTES / 1000} kB each); three.js in ${threeChunks.join(", ")}.`,
 );
 if (problems.length > 0) {
   for (const problem of problems) console.error(problem);

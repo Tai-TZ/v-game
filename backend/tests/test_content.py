@@ -54,8 +54,8 @@ def test_every_open_level_of_an_open_zone_is_playable() -> None:
             assert not set(spec.allowed_blocks) & UNRELEASED, level.id
 
 
-def test_the_operations_zone_opens_on_one_simulation_level() -> None:
-    """Trạm vận hành (rush-hour.md): open now, not behind a Library star (spec §4 decision 5)."""
+def test_the_operations_zone_opens_on_two_simulation_levels() -> None:
+    """Trạm vận hành (rush-hour.md, control-room.md): open now, not behind a Library star."""
     operations = load_catalog().find_zone("operations")
     assert operations is not None
     assert (operations.name, operations.location, operations.status) == (
@@ -64,13 +64,22 @@ def test_the_operations_zone_opens_on_one_simulation_level() -> None:
         "open",
     )
     assert [(lv.id, lv.title, lv.kind, lv.status) for lv in operations.levels] == [
-        ("ops-rush-hour", "Giờ cao điểm", "simulation", "open")
+        ("ops-rush-hour", "Giờ cao điểm", "simulation", "open"),
+        ("ops-control-room", "Phòng điều khiển", "simulation", "open"),
     ]
+    assert [lv.order for lv in operations.levels] == [1, 2]
     assert operations.levels[0].concepts == [
         "Rate limit",
         "Thử lại có giãn cách",
         "Model dự phòng",
         "P95/P99 và SLO",
+    ]
+    assert operations.levels[1].concepts == [
+        "Báo theo triệu chứng",
+        "Chất lượng là metric",
+        "Cửa sổ và thời gian giữ",
+        "So với nền",
+        "Nhãn metric và PII",
     ]
 
 
@@ -83,7 +92,7 @@ def test_a_simulation_level_has_no_engine_level_file() -> None:
         for level in zone.levels
         if level.kind == "simulation"
     ]
-    assert simulations == ["ops-rush-hour"]
+    assert simulations == ["ops-rush-hour", "ops-control-room"]
     for level_id in simulations:
         with pytest.raises(KeyError):
             load_level(level_id)

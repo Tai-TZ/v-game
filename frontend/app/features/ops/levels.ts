@@ -15,6 +15,19 @@ export const SIM_LEVELS: Readonly<Record<string, Omit<SimulationLevel, "id">>> =
       "19:00, đêm mở đăng ký học phần: 30 sinh viên cùng hỏi trợ lý, một người chạy script hỏi liên tục, và bảng đèn đỏ rực. Chỉnh rate limit, cách thử lại và model dự phòng để câu hỏi được trả lời trong 20 giây.",
     concepts: ["Rate limit", "Thử lại có giãn cách", "Model dự phòng", "P95/P99 và SLO"],
   },
+  "ops-control-room": {
+    zoneId: "operations",
+    title: "Phòng điều khiển",
+    brief:
+      "Ba sự cố ẩn trong 14 ngày số liệu giám sát: độ trễ phình dần, trợ lý từ chối nhiều, hoá đơn tăng vọt. Ghép luật báo động để biết sớm mà không bị báo giả.",
+    concepts: [
+      "Báo theo triệu chứng",
+      "Chất lượng là metric",
+      "Cửa sổ và thời gian giữ",
+      "So với nền",
+      "Nhãn metric và PII",
+    ],
+  },
 };
 
 /** The level at `/play/:zoneId/:levelId` when it is a known simulation in that zone; else null. */

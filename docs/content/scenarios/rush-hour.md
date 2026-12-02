@@ -141,6 +141,8 @@ Bảng cấu hình thật của engine V-Game ([engine-v0.2](../../design/engine
 
 ## 10. Level thứ hai của khu (phác thảo): Phòng điều khiển
 
+**Sửa 2026-12-02:** kịch bản đầy đủ nay ở [control-room.md](control-room.md); phác thảo dưới đây giữ làm gốc. Khác với phác thảo: burn rate nhiều cửa sổ không nằm trong menu mà ở Lật mặt sau.
+
 - **Mồi:** 14 ngày telemetry tổng hợp của trợ lý tra cứu, có ba sự cố chôn trong đó (tăng độ trễ dần, tỉ lệ từ chối nhảy vọt sau một lần nạp dữ liệu, hoá đơn tăng do một nhãn metric).
 - **Người chơi làm:** ghép luật cảnh báo từ menu (ngưỡng, cửa sổ, burn rate nhiều cửa sổ, đo chất lượng như một metric).
 - **Sao:** 1 = bắt cả ba sự cố; 2 = thời gian phát hiện trung bình dưới mục tiêu; 3 = không quá một báo động giả trong 14 ngày.
