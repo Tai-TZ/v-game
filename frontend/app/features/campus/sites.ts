@@ -1,7 +1,7 @@
 import { hasStar, STARS_SAVED, type Progress } from "~/features/progress/progress";
 import type { ZoneLocation, ZoneStatus, ZoneSummary } from "~/features/zones/schema";
 
-import { SITES, SPEAKERS, type NpcId, type Speaker, type Vec2 } from "./layout";
+import { SITES, SPEAKERS, type NpcId, type SiteId, type Speaker, type Vec2 } from "./layout";
 
 /**
  * Status and name of each building before (or without) the zones API. The scene never waits
@@ -11,12 +11,14 @@ export const DEFAULT_STATUS: Readonly<Record<ZoneLocation, ZoneStatus>> = {
   library: "open",
   watchtower: "open",
   market: "coming_soon",
+  operations: "open",
 };
 
 const FALLBACK_NAME: Readonly<Record<ZoneLocation, string>> = {
   library: "Thư viện",
   watchtower: "Tháp canh",
   market: "Chợ model",
+  operations: "Trạm vận hành",
 };
 
 /** Level cô Lan's dialog opens: "Dạy trợ lý tra sách" (workbench-v0.1 §8.1). */
@@ -31,6 +33,8 @@ export interface SiteInfo {
   zone: ZoneSummary | null;
 }
 
+/** Every zone the hub knows by location, the operations zone too (its NPC leads there), though
+ * only the `SiteId` ones have a building. A zone whose location is null has no entry. */
 export type SiteInfoMap = Readonly<Record<ZoneLocation, SiteInfo>>;
 
 export function siteInfo(zones: readonly ZoneSummary[] | null): SiteInfoMap {
@@ -44,7 +48,12 @@ export function siteInfo(zones: readonly ZoneSummary[] | null): SiteInfoMap {
       zone,
     };
   };
-  return { library: entry("library"), watchtower: entry("watchtower"), market: entry("market") };
+  return {
+    library: entry("library"),
+    watchtower: entry("watchtower"),
+    market: entry("market"),
+    operations: entry("operations"),
+  };
 }
 
 /**
@@ -66,7 +75,7 @@ export function siteLooks(
   sites: SiteInfoMap,
   progress: Progress,
   starsSaved = STARS_SAVED,
-): Record<ZoneLocation, SiteLook> {
+): Record<SiteId, SiteLook> {
   const look = ({ status, zoneId }: SiteInfo) =>
     siteLook(status, !starsSaved || hasStar(progress, zoneId));
   return {
@@ -77,7 +86,7 @@ export function siteLooks(
 }
 
 /** Things the player can stand next to and use. */
-export type InteractTarget = Speaker | ZoneLocation;
+export type InteractTarget = Speaker | SiteId;
 
 export const INTERACT_POINTS: readonly { id: InteractTarget; door: Vec2 }[] = [
   ...SPEAKERS.map(({ id, spot }) => ({ id, door: spot })),

@@ -22,9 +22,33 @@ def load_open_level(level_id: str) -> LevelSpec:
         raise KeyError(level_id)
     # The zone can open before all its levels (Watchtower: W1 first).
     meta = next((lv for lv in zone.levels if lv.id == level_id), None)
-    if meta is None or meta.status != "open":
+    # A simulation level runs in the browser: never on the engine, even if a file had its id.
+    if meta is None or meta.status != "open" or meta.kind == "simulation":
         raise KeyError(level_id)
     return level
+
+
+def simulation_public(level_id: str) -> dict[str, JsonValue] | None:
+    """The public view of an open simulation level, or None for any other id.
+
+    A simulation level (kind "simulation") runs in the browser with 0 AI calls, so it has no
+    engine level file: no graph, cases, budget or stars here. Its zones.json entry is all the
+    page needs. A shut zone or level answers None, like a level that does not exist."""
+    for zone in load_catalog().zones:
+        meta = next((lv for lv in zone.levels if lv.id == level_id), None)
+        if meta is None:
+            continue
+        if meta.kind != "simulation" or zone.status != "open" or meta.status != "open":
+            return None
+        return {
+            "id": meta.id,
+            "zone": zone.id,
+            "kind": meta.kind,
+            "title": meta.title,
+            "brief": meta.brief,
+            "concepts": list(meta.concepts),
+        }
+    return None
 
 
 def _cache_publicly(response: Response) -> None:
@@ -47,7 +71,11 @@ async def get_level(
     level_id: Annotated[str, Path(pattern=SLUG_PATTERN)],
     engine: Annotated[EngineServices, Depends(get_engine)],
 ) -> dict[str, JsonValue]:
-    """PublicLevel (engine-v0.2.md §9.2): starter graph and visible questions only."""
+    """PublicLevel (engine-v0.2.md §9.2): starter graph and visible questions only. A simulation
+    level answers its metadata only, with ``kind: "simulation"``."""
+    simulation = simulation_public(level_id)
+    if simulation is not None:
+        return simulation
     try:
         level = load_open_level(level_id)
     except KeyError:

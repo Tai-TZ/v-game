@@ -18,15 +18,18 @@ def test_bundled_catalog_satisfies_invariants() -> None:
 
     zone_ids = [zone.id for zone in catalog.zones]
     level_ids = [level.id for zone in catalog.zones for level in zone.levels]
-    assert zone_ids == ["library", "watchtower", "market"]
+    assert zone_ids == ["library", "watchtower", "market", "operations"]
     assert len(set(level_ids)) == len(level_ids)
     for zone in catalog.zones:
         assert [level.order for level in zone.levels] == list(range(1, len(zone.levels) + 1))
-        assert zone.levels[-1].kind == "incident"
+        # An engine zone ends on its incident; the operations zone is simulations only.
+        if zone.id != "operations":
+            assert zone.levels[-1].kind == "incident"
     assert {zone.id: zone.status for zone in catalog.zones} == {
         "library": "open",
         "watchtower": "open",
         "market": "coming_soon",
+        "operations": "open",
     }
     watchtower = catalog.find_zone("watchtower")
     assert watchtower is not None
@@ -44,11 +47,55 @@ def test_every_open_level_of_an_open_zone_is_playable() -> None:
         if zone.status != "open":
             continue
         for level in zone.levels:
-            if level.status != "open":
+            if level.status != "open" or level.kind == "simulation":
                 continue
             spec = load_level(level.id)
             assert spec.zone == zone.id, level.id
             assert not set(spec.allowed_blocks) & UNRELEASED, level.id
+
+
+def test_the_operations_zone_opens_on_one_simulation_level() -> None:
+    """Trạm vận hành (rush-hour.md): open now, not behind a Library star (spec §4 decision 5)."""
+    operations = load_catalog().find_zone("operations")
+    assert operations is not None
+    assert (operations.name, operations.location, operations.status) == (
+        "Trạm vận hành",
+        "operations",
+        "open",
+    )
+    assert [(lv.id, lv.title, lv.kind, lv.status) for lv in operations.levels] == [
+        ("ops-rush-hour", "Giờ cao điểm", "simulation", "open")
+    ]
+    assert operations.levels[0].concepts == [
+        "Rate limit",
+        "Thử lại có giãn cách",
+        "Model dự phòng",
+        "P95/P99 và SLO",
+    ]
+
+
+def test_a_simulation_level_has_no_engine_level_file() -> None:
+    """It runs in the browser with 0 calls: an engine file under its id would be a second,
+    unused source the runs route could reach."""
+    simulations = [
+        level.id
+        for zone in load_catalog().zones
+        for level in zone.levels
+        if level.kind == "simulation"
+    ]
+    assert simulations == ["ops-rush-hour"]
+    for level_id in simulations:
+        with pytest.raises(KeyError):
+            load_level(level_id)
+
+
+def test_zone_copy_has_no_em_dash() -> None:
+    """UI copy rule: no em dashes in anything the zone pages show."""
+    for zone in load_catalog().zones:
+        texts = [zone.name, zone.summary, *zone.concepts]
+        for level in zone.levels:
+            texts += [level.title, level.brief, *level.concepts]
+        assert not [t for t in texts if "\u2014" in t], zone.id
 
 
 def test_level_briefs_call_the_assistant_tro_ly() -> None:

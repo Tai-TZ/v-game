@@ -1,6 +1,6 @@
 import { useRevalidator } from "react-router";
 
-import { loadZonePage } from "~/features/zones/api";
+import { loadZonePage } from "~/features/zones/page";
 import { ZonePage, ZonePageSkeleton } from "~/features/zones/ZonePage";
 
 import type { Route } from "./+types/play-zone";

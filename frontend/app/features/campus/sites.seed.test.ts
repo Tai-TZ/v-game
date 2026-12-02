@@ -10,7 +10,7 @@ import { DEFAULT_STATUS } from "./sites";
 
 /** The scene draws before the zones API answers, so its fallback must say what the seed says. */
 describe("the campus fallback status", () => {
-  it("matches the zones.json seed for every building", () => {
+  it("matches the zones.json seed for every zone", () => {
     const seed = v.parse(
       ZoneContentSchema,
       JSON.parse(
@@ -29,7 +29,10 @@ describe("the campus fallback status", () => {
         ),
       ),
     );
-    const fromSeed = Object.fromEntries(seed.zones.map((zone) => [zone.location, zone.status]));
+    // The seed names only locations this build knows: none parses to null.
+    const fromSeed = Object.fromEntries(
+      seed.zones.map((zone): [string, string] => [zone.location ?? "unknown", zone.status]),
+    );
     expect(DEFAULT_STATUS).toEqual(fromSeed);
   });
 });

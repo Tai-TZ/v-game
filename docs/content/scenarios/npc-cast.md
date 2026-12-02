@@ -94,11 +94,11 @@
 - **Câu mẫu:** "Bảng nói 4,1 điểm. Hòm thư góp ý nói khác, và mình chưa biết tin bên nào." · "Giám khảo cũng phải thi, em ạ. Chị chưa thấy ai được miễn." · "Hai mươi trace thật nói nhiều hơn một điểm trung bình."
 - **Không nói:** khen chung chung; "con số này chắc đúng".
 
-## Trạm vận hành (ứng viên khu 5, thêm 2026-10-08)
+## Trạm vận hành (thêm 2026-10-08; khu `operations`, đã xây 2026-12-02)
 
 ### Anh Tùng: trực vận hành
 
-- **Vai:** chủ Trạm vận hành ([rush-hour.md](rush-hour.md)); người đọc bảng đèn.
+- **Vai:** chủ Trạm vận hành ([rush-hour.md](rush-hour.md)); người đọc bảng đèn. Là giọng của màn Giờ cao điểm, không đứng trên khuôn viên: cô Thục (`operator`) dẫn người chơi tới anh, như chú bảo vệ dẫn tới anh Quân.
 - **Giọng:** bình thản, nói bằng giây và phần trăm, ghét "bấm lại cho chắc". Xưng "anh", gọi "em".
 - **Câu mẫu:** "Máy không sập vì đông người. Máy sập vì ai cũng bấm lại cùng một lúc." · "Chậm mà trả lời còn hơn nhanh mà im." · "Trung bình đẹp không cứu được người chờ lâu nhất."
 - **Không nói:** đổ lỗi cho người dùng; "cứ thử lại là được".
@@ -128,6 +128,14 @@ Bốn người đứng trong khuôn viên, nói được ngay cả khi khu của
 - **Vai:** trực trạm chiller sau nhà chính; chi phí, độ trễ theo phân vị, báo động, che PII trong log.
 - **Giọng:** điềm tĩnh, nói bằng xác suất và phân vị, không thích chữ "trung bình". Xưng "cô", gọi "em".
 - **Áo:** áo khoác mỏng xanh xô thơm, quần tối.
+- **Lời chào (sửa 2026-12-02, rà soát cuối):** hai lượt, chỉ hứa điều màn Giờ cao điểm dạy (giới hạn lượt gọi, thử lại, độ trễ ở phần đuôi); hoá đơn và báo động chờ màn Phòng điều khiển.
+  - "Chào em, cô trực trạm vận hành: ở đây có máy lạnh, mấy cái đồng hồ đo và một chiếc điện thoại ít khi được yên."
+  - "Cô dạy cách giữ trợ lý chạy ổn lúc đông người: giới hạn lượt gọi, thử lại cho khéo, và đo xem người chờ lâu nhất phải chờ bao lâu."
+- **Khi Trạm vận hành mở (thêm 2026-12-02):** cô dẫn tới khu `operations` (nút "Vào Trạm vận hành" trong hộp thoại) và bàn giao cho anh Tùng. Trạm không có toà nhà: nhãn "Trạm vận hành" trên khuôn viên đứng ngay trên đầu cô. Ba lượt khi khu mở, mỗi lần ghé một lượt:
+  - "Trạm mở rồi, anh Tùng đang chờ em ở bảng đèn giờ cao điểm. Thử lại dồn dập lúc máy chủ quá tải chỉ làm hàng chờ dài thêm."
+  - "Cô không hỏi trung bình chờ bao lâu. Cô hỏi một trăm người thì người thứ chín mươi lăm chờ bao nhiêu giây."
+  - "Model dự phòng cứu được câu trả lời, nhưng chậm hơn model chính. Chỉ chuyển khi người hỏi còn đủ thời gian chờ, em nhé."
+  - Ba lượt cũ về báo động và che PII trong log chờ màn Phòng điều khiển; lúc đó mới đưa lại.
 
 ### Thầy Khải (`examiner`): trông phòng chấm
 

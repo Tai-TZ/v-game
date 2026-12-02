@@ -1,0 +1,29 @@
+import type { SimulationLevel } from "~/features/workbench/api";
+
+/**
+ * The simulation levels the route opens without asking the API (Task 4 ruling 1). A 0-call level
+ * runs in the browser, so it must open while a free instance sleeps: the route reads this map
+ * before any fetch. It copies zones.json (the one source of zone content) field for field, and
+ * levels.test.ts pins the two equal so they cannot drift. Metadata only: no simulator code here,
+ * so the route chunk stays small.
+ */
+export const SIM_LEVELS: Readonly<Record<string, Omit<SimulationLevel, "id">>> = {
+  "ops-rush-hour": {
+    zoneId: "operations",
+    title: "Giờ cao điểm",
+    brief:
+      "19:00, đêm mở đăng ký học phần: 30 sinh viên cùng hỏi trợ lý, một người chạy script hỏi liên tục, và bảng đèn đỏ rực. Chỉnh rate limit, cách thử lại và model dự phòng để câu hỏi được trả lời trong 20 giây.",
+    concepts: ["Rate limit", "Thử lại có giãn cách", "Model dự phòng", "P95/P99 và SLO"],
+  },
+};
+
+/** The level at `/play/:zoneId/:levelId` when it is a known simulation in that zone; else null. */
+export function simLevel(
+  zoneId: string | undefined,
+  levelId: string | undefined,
+): SimulationLevel | null {
+  if (!zoneId || !levelId || !Object.hasOwn(SIM_LEVELS, levelId)) return null;
+  const level = SIM_LEVELS[levelId];
+  if (level?.zoneId !== zoneId) return null;
+  return { id: levelId, ...level, concepts: [...level.concepts] };
+}

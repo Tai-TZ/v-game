@@ -15,14 +15,15 @@ import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { SessionExport } from "~/features/session/SessionExport";
 
-import type { ZonePageData } from "./api";
+import type { ZonePageData } from "./page";
 import type { Zone } from "./schema";
-import { ConceptChips, IncidentBadge, ZONE_BAR, ZoneStatusText } from "./ui";
+import { ConceptChips, IncidentBadge, zoneBar, ZoneStatusText } from "./ui";
 
 const BACK_LABEL = "Về khuôn viên";
 
-/** The hub URL that puts the player back at this zone's door (art §4.6). */
-const hubAt = (zone: Zone | null) => (zone ? `/play?at=${zone.location}` : "/play");
+/** The hub URL that puts the player back at this zone's door (art §4.6). A location without a
+ * building is ignored by the hub (`parseArrival`); one this build does not know is left off. */
+const hubAt = (zone: Zone | null) => (zone?.location ? `/play?at=${zone.location}` : "/play");
 
 function Frame({ back, children }: { back: string; children: ReactNode }) {
   return (
@@ -35,7 +36,7 @@ function Frame({ back, children }: { back: string; children: ReactNode }) {
 function ZoneHeader({ zone }: { zone: Zone }) {
   return (
     <>
-      <div aria-hidden="true" className={`h-[5px] w-12 ${ZONE_BAR[zone.location]}`} />
+      <div aria-hidden="true" className={`h-[5px] w-12 ${zoneBar(zone.location)}`} />
       <div className="mt-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{zone.name}</h1>
         <ZoneStatusText status={zone.status} className="text-sm" />

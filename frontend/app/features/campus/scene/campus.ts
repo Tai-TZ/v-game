@@ -15,7 +15,6 @@ import {
 } from "three";
 
 import type { CampusTheme, LandmarkArchetype } from "~/features/theme/schema";
-import type { ZoneLocation } from "~/features/zones/schema";
 
 import {
   arcPoint,
@@ -39,6 +38,7 @@ import {
   siteFor,
   SPEAKERS,
   type Box,
+  type SiteId,
   type Vec2,
 } from "../layout";
 import { DRESSING, DRESSING_LAMPS } from "../dressing";
@@ -1573,7 +1573,7 @@ function siteColours(pal: Palette, own: BuildingPalette, look: SiteLook) {
  * Two lit lamps flanking an open zone's door (QA r2, 2026-10-08): the welcome the camera always
  * sees, since the watchtower and market doors face away from it (art §1.2 rule 7).
  */
-function entranceLamps(pal: Palette, id: ZoneLocation, look: SiteLook): Parts {
+function entranceLamps(pal: Palette, id: SiteId, look: SiteLook): Parts {
   if (look === "coming_soon") return [];
   return entranceLampSpots(id).flatMap((spot) => lamp(spot, pal));
 }
@@ -1584,7 +1584,7 @@ function entranceLamps(pal: Palette, id: ZoneLocation, look: SiteLook): Parts {
  * at 0 the near lamp stood against the lit door on screen and the far one behind the "!" badge
  * (QA r3). The other doors face away from the camera.
  */
-export function entranceLampSpots(id: ZoneLocation): Vec2[] {
+export function entranceLampSpots(id: SiteId): Vec2[] {
   const { door, facing } = siteFor(id);
   const out = id === "library" ? 2.8 : 0;
   return SIDES.map((s) => ({

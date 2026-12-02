@@ -19,7 +19,7 @@ def test_list_zones_returns_summaries_in_content_order(client: TestClient) -> No
     assert response.status_code == 200
     assert response.headers["cache-control"] == "public, max-age=60"
     zones = response.json()["zones"]
-    assert [zone["id"] for zone in zones] == ["library", "watchtower", "market"]
+    assert [zone["id"] for zone in zones] == ["library", "watchtower", "market", "operations"]
     library = zones[0]
     assert library == {
         "id": "library",
@@ -31,6 +31,25 @@ def test_list_zones_returns_summaries_in_content_order(client: TestClient) -> No
         "level_count": 3,
     }
     assert "levels" not in library
+    assert zones[3] == {
+        "id": "operations",
+        "name": "Trạm vận hành",
+        "summary": zones[3]["summary"],
+        "concepts": zones[3]["concepts"],
+        "location": "operations",
+        "status": "open",
+        "level_count": 1,
+    }
+
+
+def test_operations_zone_detail_lists_its_simulation_level(client: TestClient) -> None:
+    response = client.get("/api/zones/operations")
+
+    assert response.status_code == 200
+    levels = response.json()["levels"]
+    assert [(lv["id"], lv["kind"], lv["status"]) for lv in levels] == [
+        ("ops-rush-hour", "simulation", "open")
+    ]
 
 
 def test_zone_detail_includes_ordered_levels(client: TestClient) -> None:

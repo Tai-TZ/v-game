@@ -1,12 +1,23 @@
+import { lazy, Suspense } from "react";
 import { useRevalidator } from "react-router";
 
+import { simLevel } from "~/features/ops/levels";
+import { OpsBoundary, OpsLevelPlaceholder } from "~/features/ops/OpsLevelPlaceholder";
 import { useRecordVisit } from "~/features/progress/useRecordVisit";
-import { loadLevelPage } from "~/features/workbench/api";
+import { loadLevelPage, type LevelPageData } from "~/features/workbench/api";
 import { LevelPage, LevelPageSkeleton } from "~/features/workbench/WorkbenchPage";
 
 import type { Route } from "./+types/play-level";
 
-export function clientLoader({ params }: Route.ClientLoaderArgs) {
+/** Trạm vận hành's page and its d3 board: its own chunk, fetched only for a simulation level. */
+const OpsLevelPage = lazy(() => import("~/features/ops/OpsLevelPage"));
+
+export async function clientLoader({ params }: Route.ClientLoaderArgs): Promise<LevelPageData> {
+  // A known simulation opens before any fetch: it runs in the browser and must not wait out a
+  // sleeping API (Task 4 ruling 1). Every other level asks the API, a simulation the map does
+  // not list included.
+  const level = simLevel(params.zoneId, params.levelId);
+  if (level) return { kind: "simulation", level };
   return loadLevelPage(params.zoneId, params.levelId);
 }
 
@@ -14,7 +25,7 @@ export function clientLoader({ params }: Route.ClientLoaderArgs) {
 const levelTitle = (data: Route.ComponentProps["loaderData"]) =>
   data.kind === "ready"
     ? data.env.level.title
-    : data.kind === "coming-soon"
+    : data.kind === "coming-soon" || data.kind === "simulation"
       ? data.level.title
       : "Màn chơi";
 
@@ -28,8 +39,21 @@ export function HydrateFallback() {
 
 export default function PlayLevel({ loaderData }: Route.ComponentProps) {
   const revalidator = useRevalidator();
-  // The place to come back to (Tiếp tục), once the level is playable.
+  // The place to come back to (Tiếp tục), once the level is playable; a simulation is at once.
+  const sim = loaderData.kind === "simulation" ? loaderData.level : null;
   const ready = loaderData.kind === "ready" ? loaderData : null;
-  useRecordVisit(ready?.zoneId ?? null, ready?.env.level.id ?? null);
+  useRecordVisit(sim?.zoneId ?? ready?.zoneId ?? null, sim?.id ?? ready?.env.level.id ?? null);
+  // A simulation runs in the browser and has no bench: never the workbench. The placeholder
+  // holds the title and brief while the station's chunk arrives, and stays with "Tải lại trang"
+  // if it never does.
+  if (loaderData.kind === "simulation") {
+    return (
+      <OpsBoundary level={loaderData.level}>
+        <Suspense fallback={<OpsLevelPlaceholder level={loaderData.level} />}>
+          <OpsLevelPage level={loaderData.level} />
+        </Suspense>
+      </OpsBoundary>
+    );
+  }
   return <LevelPage data={loaderData} onRetry={() => void revalidator.revalidate()} />;
 }

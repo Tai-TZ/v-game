@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { buttonClass } from "~/components/ui/button";
 
 import type { ZoneSummary } from "./schema";
-import { ConceptChips, ZONE_BAR, ZoneStatusText } from "./ui";
+import { ConceptChips, zoneBar, ZoneStatusText } from "./ui";
 
 interface ZoneCardProps {
   zone: ZoneSummary;
@@ -18,7 +18,7 @@ export function ZoneCard({ zone, variant, children }: ZoneCardProps) {
   return (
     <article className={variant === "compact" ? "p-4" : undefined}>
       {variant === "full" && (
-        <div aria-hidden="true" className={`mb-3 h-1 w-6 ${ZONE_BAR[zone.location]}`} />
+        <div aria-hidden="true" className={`mb-3 h-1 w-6 ${zoneBar(zone.location)}`} />
       )}
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="text-lg font-bold">{zone.name}</h3>

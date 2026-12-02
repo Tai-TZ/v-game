@@ -380,3 +380,60 @@ describe("loadLevelPage for a level the zone lists as coming", () => {
     expect((await loadLevelPage("watchtower", "direct-injection")).kind).toBe("ready");
   });
 });
+
+describe("loadLevelPage for a simulation level", () => {
+  const SIM = {
+    id: "ops-rush-hour",
+    zone: "operations",
+    kind: "simulation",
+    title: "Giờ cao điểm",
+    brief: "Bảng đèn đỏ rực.",
+    concepts: ["Rate limit", "Model dự phòng"],
+  };
+
+  /** The API as it answers a simulation level: metadata only, no graph and no cases. */
+  function stubServer(level: unknown, blocksStatus = 200) {
+    vi.stubGlobal("fetch", (url: string) => {
+      const path = new URL(url, "http://api.test").pathname;
+      const [status, json] = path.startsWith("/api/levels")
+        ? [200, level]
+        : path.startsWith("/api/blocks")
+          ? [blocksStatus, blocksJson()]
+          : [200, { detail: "Không tìm thấy." }];
+      return Promise.resolve(new Response(JSON.stringify(json), { status }));
+    });
+  }
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("answers the simulation kind with the level's metadata, and no bench", async () => {
+    stubServer(SIM);
+    expect(await loadLevelPage("operations", "ops-rush-hour")).toEqual({
+      kind: "simulation",
+      level: {
+        id: "ops-rush-hour",
+        zoneId: "operations",
+        title: "Giờ cao điểm",
+        brief: "Bảng đèn đỏ rực.",
+        concepts: ["Rate limit", "Model dự phòng"],
+      },
+    });
+  });
+
+  it("opens with no blocks: a simulation needs none", async () => {
+    stubServer(SIM, 503);
+    expect((await loadLevelPage("operations", "ops-rush-hour")).kind).toBe("simulation");
+  });
+
+  it("is not found under another zone, and an error when off contract", async () => {
+    stubServer(SIM);
+    expect((await loadLevelPage("library", "ops-rush-hour")).kind).toBe("not-found");
+    stubServer({ ...SIM, concepts: undefined });
+    expect((await loadLevelPage("operations", "ops-rush-hour")).kind).toBe("error");
+  });
+
+  it("still reads an engine level as a bench, not a simulation", async () => {
+    stubServer(publicLevelJson("grounded-citation"));
+    expect((await loadLevelPage("library", "grounded-citation")).kind).toBe("ready");
+  });
+});

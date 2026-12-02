@@ -12,7 +12,7 @@ import { recordVisit } from "~/features/progress/visit";
 import { ThemeProvider } from "~/features/theme/context";
 import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
 
-import type { ZonePageData } from "./api";
+import type { ZonePageData } from "./page";
 import { ZoneContentSchema, type Zone } from "./schema";
 import { ZonePage } from "./ZonePage";
 import { ConceptChips } from "./ui";
