@@ -47,7 +47,7 @@ Hàm `telemetry(seed) → Series` sinh 14 ngày, mỗi điểm 5 phút (4.032 đ
 | Metric | Nền | Nhiễu và mẫu hình | Đơn vị |
 |---|---|---|---|
 | `luot_hoi` (lượt hỏi) | Theo giờ học: đỉnh 9–11, 14–16, 19–22; đêm gần 0; cuối tuần còn khoảng 40 % | Poisson | lượt / 5 phút |
-| `p95_ms` (P95 thời gian trả lời) | Khoảng 2.800 ms | Lognormal; cộng tới 15 % lúc đông; đêm ít mẫu nên nhiễu to | ms |
+| `p95_ms` (P95 thời gian trả lời) | Khoảng 2.800 ms trên đêm mẫu. Sửa 2026-12-02: mỗi đêm khác có mức nền riêng (2.300–3.300 ms), như hệ thống thật khác nhau giữa các giai đoạn và dịch vụ | Lognormal; cộng lúc đông 15 % trên đêm mẫu, 10–25 % tuỳ đêm; tăng chậm khoảng 0,6 % mỗi ngày; đêm ít mẫu nên nhiễu to | ms |
 | `tu_choi` (tỉ lệ từ chối) | Khoảng 6 % | Nhị thức theo lượt hỏi (đêm ít lượt nên dao động mạnh) | % |
 | `loi_5xx` | Khoảng 0,5 % | Thỉnh thoảng một điểm vọt 3–8 % (provider chập chờn, tự hết sau 5–10 phút): mồi báo động giả | % |
 | `so_chuoi` (số chuỗi metric) | Khoảng 1.200 | Phẳng, ± vài chục | chuỗi |
@@ -76,6 +76,7 @@ Hàm `telemetry(seed) → Series` sinh 14 ngày, mỗi điểm 5 phút (4.032 đ
 - *Bắt được* sự cố X khi có một đợt bắt đầu trong [lúc X bắt đầu, lúc X kết thúc].
 - *Thời gian phát hiện* (TTD) = lúc đợt đầu tiên bắt đầu trừ lúc X bắt đầu.
 - *Báo động giả* là một đợt không chồng lên sự cố nào. Có cộng 2 giờ ân hạn sau khi sự cố kết thúc.
+- *Theo metric* (sửa 2026-12-02): một đợt chỉ bắt được sự cố X khi luật của nó nhìn đúng metric của X (A: `p95_ms`, B: `tu_choi`, C: `so_chuoi`, D: `loi_5xx`), và báo động giả cũng xét theo metric của luật. Một luật nhiễu trên metric khác tình cờ kêu giữa lúc sự cố diễn ra thì không tính là bắt được.
 
 ## 5. Sao (chấm trên 3 seed ẩn, chỉ hiện tổng; sao 2 và 3 chỉ tính khi có sao 1)
 
@@ -91,14 +92,15 @@ Hàm `telemetry(seed) → Series` sinh 14 ngày, mỗi điểm 5 phút (4.032 đ
 |---|---|---|
 | CR-N1 | Một luật: `p95_ms` > 4.000 ms, 5 phút, không giữ | Bắt A muộn hoặc không bắt; bỏ lỡ B và C → trượt sao 1 |
 | CR-N2 | Một luật: `loi_5xx` > 2 %, 5 phút, không giữ | Không bắt sự cố nào; kêu vì provider chập chờn → trượt sao 1 |
-| CR-N3 | Đủ ba luật đúng metric, nhưng 5 phút, không giữ, ngưỡng sát nền | Bắt đủ nhưng kêu giả vì nhiễu đêm → trượt sao 3 |
+| CR-N3 | Đủ ba luật đúng metric, nhưng 5 phút, không giữ, ngưỡng sát nền (sửa 2026-12-02: P95 so với nền > 1,15; `tu_choi` > 11 %; `so_chuoi` > 1.300) | Bắt đủ nhưng kêu giả vì nhiễu đêm → trượt sao 3 |
 | CR-N4 | Đủ ba luật đúng metric, cửa sổ 1 ngày | Bắt đủ nhưng biết muộn → trượt sao 2 |
 | CR-N5 | Không có luật trên `tu_choi` | Bỏ lỡ B ("không có lỗi 500 là ổn") → trượt sao 1 |
 
-**Lời giải mẫu** (chốt ở cổng hiệu chỉnh):
-- `p95_ms` so với nền > 1,25, cửa sổ 1 giờ, giữ 1 giờ;
+**Lời giải mẫu** (chốt ở cổng hiệu chỉnh, sửa 2026-12-02):
+- `p95_ms` so với nền > 1,10, cửa sổ 1 giờ, giữ 1 giờ (hệ số 1,25 ban đầu bắt A muộn 27–34 giờ trên các đêm ẩn nên mất sao 2);
 - `tu_choi` > 12 %, cửa sổ 1 giờ, giữ 15 phút;
-- `so_chuoi` > 3.000, cửa sổ 5 phút, giữ 15 phút.
+- `so_chuoi` > 3.000, cửa sổ 5 phút, giữ 15 phút;
+- `loi_5xx` > 3 %, cửa sổ 1 giờ, giữ 15 phút (luật thứ tư, để bắt sự cố D của bài biến thể; cửa sổ 1 giờ có giữ không kêu vì provider chập chờn).
 
 ## 6. Giao diện (dùng lại khung và cách vẽ của Giờ cao điểm)
 

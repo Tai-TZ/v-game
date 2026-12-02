@@ -8,9 +8,10 @@
  * 1. Lượt hỏi: Poisson around the weekday profile (MODEL.loadByHour, interpolated within the
  *    hour), × 0,4 on weekends, × a lognormal day factor. Above a mean of 30 the draw is the
  *    normal approximation, rounded and floored at 0.
- * 2. P95: 2 800 ms × a smooth day drift × (1 + 15 % × the bucket's expected load against the
- *    weekday peak) × A's factor × lognormal noise whose σ grows as the bucket's samples shrink,
- *    so the night is noisy. Rounded to whole ms.
+ * 2. P95: the night's base (2 800 ms on the sample, 2 300–3 300 ms on other nights) × a
+ *    smooth day drift × organic growth × (1 + the night's peak boost, 15 % on the sample, × the
+ *    bucket's expected load against the weekday peak) × A's factor × lognormal noise whose σ
+ *    grows as the bucket's samples shrink, so the night is noisy. Rounded to whole ms.
  * 3. Từ chối: refusals are Binomial(lượt hỏi, p), p ≈ 6 % with a smooth day drift, or B's level
  *    during B. The bucket's value is refusals / lượt hỏi (0 % when nobody asked).
  * 4. Lỗi 5xx: the provider's error rate (≈ 0,5 % × lognormal), or a blip's 3–8 % for 1–2
@@ -26,6 +27,8 @@ import {
   HOUR,
   JITTER,
   MODEL,
+  NORMAL_RANGE,
+  SAMPLE_NORMAL,
   SAMPLE_PLAN,
   SAMPLE_SEED,
   at,
@@ -35,6 +38,7 @@ import {
   type IncidentId,
   type IncidentPlan,
   type Metric,
+  type NightNormal,
 } from "./config";
 import { mulberry32, streamSeed, type Rng } from "../rng";
 
@@ -57,12 +61,24 @@ export interface Series {
   counts: { requests: Float64Array; refusals: Float64Array; errors: Float64Array };
   incidents: Incident[];
   plan: IncidentPlan;
+  /** This night's normal P95 level and peak boost. */
+  normal: NightNormal;
   /** The provider blips: first bucket and length, for the because-checks and the diagnosis. */
   blips: { start: number; length: number; pct: number }[];
 }
 
 /** The rng streams. */
-const STREAM = { plan: 0, load: 1, p95: 2, refusals: 3, errors: 4, blips: 5, series: 6, drift: 7 };
+const STREAM = {
+  plan: 0,
+  load: 1,
+  p95: 2,
+  refusals: 3,
+  errors: 4,
+  blips: 5,
+  series: 6,
+  drift: 7,
+  normal: 8,
+};
 
 const between = (r: Rng, [lo, hi]: readonly [number, number]): number => lo + (hi - lo) * r.next();
 
@@ -114,6 +130,16 @@ export function drawPlan(seed: number, variant: boolean): IncidentPlan {
 
 export function planFor(seed: number, shape: Shape | null): IncidentPlan {
   return seed === SAMPLE_SEED && shape === null ? SAMPLE_PLAN : drawPlan(seed, shape === "variant");
+}
+
+/** The night's normal: the sample's is §4's; any other seed (the variant too) draws its own. */
+export function normalFor(seed: number, shape: Shape | null): NightNormal {
+  if (seed === SAMPLE_SEED && shape === null) return SAMPLE_NORMAL;
+  const r = mulberry32(streamSeed(seed, STREAM.normal));
+  return {
+    p95BaseMs: Math.round(between(r, NORMAL_RANGE.p95BaseMs) / 10) * 10,
+    peakBoost: Math.round(between(r, NORMAL_RANGE.peakBoost) * 100) / 100,
+  };
 }
 
 export function incidentsOf(plan: IncidentPlan): Incident[] {
@@ -182,6 +208,7 @@ export function aFactor(plan: IncidentPlan, t: number): number {
 /** Generates a night without the cache (tests time and compare this). */
 export function generate(seed: number, shape: Shape | null = null): Series {
   const plan = planFor(seed, shape);
+  const normal = normalFor(seed, shape);
   const n = BUCKETS;
   const rLoad = mulberry32(streamSeed(seed, STREAM.load));
   const rP95 = mulberry32(streamSeed(seed, STREAM.p95));
@@ -231,10 +258,10 @@ export function generate(seed: number, shape: Shape | null = null): Series {
     const req = poisson(rLoad, mean);
     requests[t] = req;
 
-    const boost = 1 + MODEL.p95PeakBoost * Math.min(1, mean / MODEL.peakLoad);
+    const boost = 1 + normal.peakBoost * Math.min(1, mean / MODEL.peakLoad);
     const sigma = MODEL.p95SigmaFloor + MODEL.p95SigmaPerSample / Math.sqrt(req + 1);
     p95[t] = Math.round(
-      MODEL.p95BaseMs *
+      normal.p95BaseMs *
         smoothDays(p95Day, t) *
         (1 + (MODEL.p95TrendPerDay * t) / DAY) *
         boost *
@@ -273,6 +300,7 @@ export function generate(seed: number, shape: Shape | null = null): Series {
     counts: { requests, refusals, errors },
     incidents: incidentsOf(plan),
     plan,
+    normal,
     blips,
   };
 }

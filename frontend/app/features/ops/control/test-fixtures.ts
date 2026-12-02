@@ -1,6 +1,6 @@
 /** Hand-made series for the control room's unit tests (tests only). */
 
-import { SAMPLE_PLAN, type Metric } from "./config";
+import { SAMPLE_NORMAL, SAMPLE_PLAN, type Metric } from "./config";
 import type { Episode } from "./rules";
 import type { Incident, Series } from "./telemetry";
 
@@ -31,6 +31,7 @@ export function flatSeries(
     counts: { requests, refusals, errors },
     incidents,
     plan: SAMPLE_PLAN,
+    normal: SAMPLE_NORMAL,
     blips: [],
   };
   set?.(series);

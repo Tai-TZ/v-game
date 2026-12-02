@@ -14,6 +14,7 @@ import {
   METRICS,
   NAIVE,
   REFERENCE,
+  SAMPLE_NORMAL,
   SAMPLE_PLAN,
   SAMPLE_SEED,
   STARTER,
@@ -50,17 +51,22 @@ const TABLE: Row[] = [
     because: (ns) => ns.every((n) => n.falseAlarms === 0),
   },
   {
-    // "Đặt ngưỡng 4 giây là đủ": nothing watches B or C, and A is caught later than the
-    // reference catches it, or not at all.
+    // "Đặt ngưỡng 4 giây là đủ": nothing watches B or C. A 4 s line means a different thing on
+    // each night's normal: on the night with the lowest normal it finds A more than twice as late
+    // as the reference does on its slowest night (or never).
     name: "CR-N1",
     rules: NAIVE["CR-N1"],
     expected: { stars: 0, s1: false, raw: { s2: false } },
-    because: (ns, series) =>
-      ns.every((n, i) => {
-        const ref = series[i] && nightsOf(REFERENCE, [series[i]])[0];
-        const a = n.ttdMinutes.A;
-        return !n.caught.B && !n.caught.C && (a == null || a > (ref?.ttdMinutes.A ?? Infinity));
-      }),
+    because: (ns, series) => {
+      const ref = nightsOf(REFERENCE, series);
+      const refWorst = Math.max(...ref.map((n) => n.ttdMinutes.A ?? Infinity));
+      const low = series.reduce((a, b) => (b.normal.p95BaseMs < a.normal.p95BaseMs ? b : a));
+      const atLow = ns[series.indexOf(low)];
+      return (
+        ns.every((n) => !n.caught.B && !n.caught.C) &&
+        (atLow?.ttdMinutes.A ?? Infinity) > 2 * refWorst
+      );
+    },
   },
   {
     // "Không có lỗi 500 là ổn": catches nothing; it pages, and every page is a provider blip.
@@ -103,7 +109,7 @@ const TABLE: Row[] = [
     },
   },
   {
-    // 1-day windows: quiet and complete, but late. Every incident is caught no sooner than the
+    // 1-day windows: quiet (within star 3) and complete, but late. Every incident is caught no sooner than the
     // reference's 1-hour rules catch it, and every night's mean is past the target.
     name: "CR-N4",
     rules: NAIVE["CR-N4"],
@@ -112,7 +118,7 @@ const TABLE: Row[] = [
       ns.every((n, i) => {
         const ref = series[i] && nightsOf(REFERENCE, [series[i]])[0];
         return (
-          n.falseAlarms === 0 &&
+          n.falseAlarms <= STAR_RULES.s3MaxFalse &&
           (n.meanTtd ?? 0) > STAR_RULES.s2MaxMeanTtdMinutes &&
           (["A", "B", "C"] as const).every(
             (id) => (n.ttdMinutes[id] ?? Infinity) >= (ref?.ttdMinutes[id] ?? Infinity),
@@ -291,12 +297,22 @@ describe("the exploit grid", () => {
     expect(grade(nights).s1).toBe(false);
   });
 
-  // CALIBRATION GAP (task-2 report): with the scenario's +15 % daily peak, a static P95 line set
-  // just above the peak finds A about as soon as the baseline does, so lesson 4 is taught by the
-  // backside and the knob table (a static 4 s line loses star 2), not enforced by the grade.
-  // Pinned as it is, so a model change that closes the gap shows up here.
-  it("still lets a tuned static P95 line reach 3 stars (lesson 4 not enforced)", () => {
+  // Lesson 4 (sửa 2026-12-02): every night has its own normal P95 (telemetry normalFor), so no
+  // fixed P95 line fits all three hidden nights; only so_voi_nen does. Before the per-night
+  // normal, 6 sets with a static P95 line reached 3 stars here.
+  it("finds no 3-star set whose P95 rule is a static line (lesson 4)", () => {
     const r = gridWhere(all, (rule) => rule.metric !== "p95_ms" || rule.kind === "nguong");
-    expect(r.count).toBeGreaterThan(0);
+    expect(r.examples).toEqual([]);
+    expect(r.count).toBe(0);
+  });
+
+  it("lets a static line fitted to the sample page all night where the normal is higher", () => {
+    // 3 500 ms clears the sample's peak; the variant's normal (3 060 ms, +22 %) peaks above it.
+    const line: Rule = { metric: "p95_ms", kind: "nguong", threshold: 3_500, window: 60, hold: 60 };
+    const sample = nightsOf([line], [telemetry(SAMPLE_SEED)])[0];
+    const variant = telemetry(VARIANT_SEED, "variant");
+    expect(variant.normal.p95BaseMs).toBeGreaterThan(SAMPLE_NORMAL.p95BaseMs);
+    expect(sample?.falseAlarms).toBeLessThanOrEqual(STAR_RULES.s3MaxFalse);
+    expect(nightsOf([line], [variant])[0]?.falseAlarms).toBeGreaterThan(STAR_RULES.s3MaxFalse);
   });
 });

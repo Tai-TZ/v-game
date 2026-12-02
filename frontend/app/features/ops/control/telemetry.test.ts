@@ -8,6 +8,7 @@ import {
   JITTER,
   METRICS,
   MODEL,
+  NORMAL_RANGE,
   SAMPLE_PLAN,
   SAMPLE_SEED,
   VARIANT_SEED,
@@ -189,8 +190,8 @@ describe("telemetry", () => {
         if (t < DAY && hourOf(t) < 5) nightP95.push(s.values.p95_ms[t] ?? 0);
         series.push(s.values.so_chuoi[t] ?? 0);
       }
-      expect(median(nightP95)).toBeGreaterThan(MODEL.p95BaseMs * 0.95);
-      expect(median(nightP95)).toBeLessThan(MODEL.p95BaseMs * 1.05);
+      expect(median(nightP95)).toBeGreaterThan(s.normal.p95BaseMs * 0.95);
+      expect(median(nightP95)).toBeLessThan(s.normal.p95BaseMs * 1.05);
       expect(Math.min(...series)).toBeGreaterThan(1_100);
       expect(Math.max(...series)).toBeLessThan(1_300);
     }
@@ -210,7 +211,22 @@ describe("telemetry", () => {
     expect(growth).toBeLessThan(1.15);
   });
 
-  it("adds up to 15 % to P95 at the weekday peak", () => {
+  it("gives each night its own normal: the sample keeps §4's, the others draw theirs", () => {
+    const [sample, ...others] = graded();
+    expect(sample?.normal).toEqual({ p95BaseMs: MODEL.p95BaseMs, peakBoost: MODEL.p95PeakBoost });
+    for (const s of others) {
+      expect(s.normal.p95BaseMs).toBeGreaterThanOrEqual(NORMAL_RANGE.p95BaseMs[0]);
+      expect(s.normal.p95BaseMs).toBeLessThanOrEqual(NORMAL_RANGE.p95BaseMs[1]);
+      expect(s.normal.peakBoost).toBeGreaterThanOrEqual(NORMAL_RANGE.peakBoost[0]);
+      expect(s.normal.peakBoost).toBeLessThanOrEqual(NORMAL_RANGE.peakBoost[1]);
+    }
+    expect(new Set(others.map((s) => s.normal.p95BaseMs)).size).toBe(others.length);
+    expect(new Set(others.map((s) => s.normal.peakBoost)).size).toBeGreaterThan(1);
+    // The incidents do not move with the normal: it has its own stream.
+    expect(generate(VARIANT_SEED, "variant").plan).toEqual(drawPlan(VARIANT_SEED, true));
+  });
+
+  it("adds the night's peak boost to P95 at the weekday peak", () => {
     const s = generate(HIDDEN_SEEDS[2]);
     const pick = (hours: number[]) => {
       const xs: number[] = [];
@@ -219,8 +235,8 @@ describe("telemetry", () => {
       return median(xs);
     };
     const boost = pick([9, 10, 14, 15]) / pick([2, 3, 4]);
-    expect(boost).toBeGreaterThan(1.08);
-    expect(boost).toBeLessThan(1.2);
+    expect(boost).toBeGreaterThan(1 + s.normal.peakBoost - 0.05);
+    expect(boost).toBeLessThan(1 + s.normal.peakBoost + 0.05);
   });
 
   it("is noisier at night: the 5-minute rates swing where the hour's do not", () => {

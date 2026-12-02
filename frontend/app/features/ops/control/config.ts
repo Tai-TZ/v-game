@@ -89,6 +89,7 @@ export const MODEL = {
   loadDaySigma: 0.08,
 
   /** P95: ~2 800 ms, up to +15 % at the peak, lognormal noise that grows as samples shrink. */
+  /** The sample night's normal; every other night draws its own (NORMAL_RANGE). */
   p95BaseMs: 2_800,
   p95PeakBoost: 0.15,
   /** σ of the bucket's log-P95: floor + perSample / √(lượt hỏi + 1): 0,10 at night, 0,05 at peaks. */
@@ -170,6 +171,23 @@ export const JITTER = {
   /** The smallest gaps between incidents, in hours. */
   gapHours: 12,
 } as const;
+
+/**
+ * Each night's own normal (sửa 2026-12-02): in real deployments the usual P95 differs between
+ * periods and services, so every night but the sample draws its own base level and its own
+ * peak boost. A static line fitted to one night's peak either pages all through a night with a
+ * higher normal or finds A late on a night with a lower one; `so_voi_nen` reads each night
+ * against itself. The sample keeps §4's ~2 800 ms and +15 %.
+ */
+export interface NightNormal {
+  p95BaseMs: number;
+  peakBoost: number;
+}
+export const SAMPLE_NORMAL: NightNormal = {
+  p95BaseMs: MODEL.p95BaseMs,
+  peakBoost: MODEL.p95PeakBoost,
+};
+export const NORMAL_RANGE = { p95BaseMs: [2_300, 3_300], peakBoost: [0.1, 0.25] } as const;
 
 /** The sample seed the learner plays on; the hidden seeds grade; the variant follows hint 3. */
 export const SAMPLE_SEED = 20_261_202;
