@@ -14,6 +14,9 @@
  *    rate over the 24 h before it started, both weighted by lượt hỏi; the 5xx rate is over B.
  * 5. `series_jump`: C was not caught. The numbers are số chuỗi in the bucket before C and in C's
  *    first bucket.
+ * 6. `load_rule`: a rule watches lượt hỏi. No incident is on lượt hỏi (INCIDENT_METRIC) and
+ *    catching is per metric, so such a rule can catch nothing: load is not a symptom (task-2
+ *    carried item). Read off the rules, so it shows on any night.
  */
 
 import { DAY, INCIDENT_METRIC, type IncidentId, type Metric, type Rule } from "./config";
@@ -36,7 +39,8 @@ export type DiagnosisLine =
   | { kind: "missed"; incident: IncidentId; metric: Metric; start: number; text: string }
   | { kind: "false_alarms"; count: number; night: number; text: string }
   | { kind: "no_refusal_rule"; ratio: number; errorPct: number; text: string }
-  | { kind: "series_jump"; from: number; to: number; text: string };
+  | { kind: "series_jump"; from: number; to: number; text: string }
+  | { kind: "load_rule"; text: string };
 
 /** Σ numerator / Σ lượt hỏi over [from, to] inclusive, in %; 0 when nobody asked. */
 function weightedRate(numerator: Float64Array, requests: Float64Array, from: number, to: number) {
@@ -149,6 +153,8 @@ export function diagnose(
     const to = values[c.start] ?? 0;
     lines.push({ kind: "series_jump", from, to, text: DIAGNOSIS_VI.seriesJump(from, to) });
   }
+
+  if (watches("luot_hoi")) lines.push({ kind: "load_rule", text: DIAGNOSIS_VI.loadRule });
 
   return lines;
 }

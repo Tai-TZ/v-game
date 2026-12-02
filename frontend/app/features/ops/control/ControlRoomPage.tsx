@@ -1,12 +1,36 @@
-import { useId, useMemo, useState, type ReactElement } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactElement } from "react";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
+import { recordStars } from "~/features/progress/progress";
 import type { SimulationLevel } from "~/features/workbench/api";
 import { BACK_TO_LEVELS, VIZ_STAMP } from "~/features/workbench/copy";
 
+import { HintLadder } from "../HintLadder";
+import { addGrade, gradedBefore, look, openHint, variantRan } from "../ladder";
+import { useOpsRecord } from "../record";
+import { Backside } from "./Backside";
 import { SAMPLE_SEED, STARTER, type Rule } from "./config";
-import { bucketLabel, CONTROL_PAGE_VI, ruleText, SUMMARY_TIMES, SUMMARY_VI } from "./copy";
+import { ControlGrade, evidence } from "./ControlGrade";
+import {
+  gradeNights,
+  ruleSetKey,
+  runVariant,
+  type ControlGrade as GradeView,
+  type ControlVariantRun,
+} from "./controlNights";
+import {
+  bucketLabel,
+  CONTROL_BACKSIDE_VI,
+  CONTROL_GRADE_VI,
+  CONTROL_HINTS_VI,
+  CONTROL_PAGE_VI,
+  CONTROL_VARIANT_VI,
+  INCIDENTS_VI,
+  ruleText,
+  SUMMARY_TIMES,
+  SUMMARY_VI,
+} from "./copy";
 import { DayTable } from "./DayTable";
 import { scoreNight, type NightScore } from "./grade";
 import { RuleBuilder } from "./RuleBuilder";
@@ -31,16 +55,28 @@ export function playOf(series: Series, rules: Rule[]): Play {
   return { rules, evaluation, night: scoreNight(series, evaluation.episodes) };
 }
 
+interface Graded {
+  view: GradeView;
+  repeat: boolean;
+  /** Counts the clicks, so re-grading the same set still moves focus to the result. */
+  n: number;
+}
+
+/** Hint 2 (§6): the table marks the two columns no 5xx alarm speaks for. */
+const HINT2_COLUMNS = ["tu_choi", "so_chuoi"] as const;
+
 /**
  * Trạm vận hành · Phòng điều khiển (control-room.md), a lazy chunk of `/play/:zoneId/:levelId`.
  * The whole level runs in the browser, so it opens while the API sleeps.
  *
  * Top to bottom: the title with its "Mô phỏng" stamp, the story with the operator's line, the
- * rule builder, the live result on the sample, then the 14-day table with the d3 strips (beside
- * it from `xl`, below `xl` behind "Xem biểu đồ").
+ * rule builder, the live result on the sample, the 14-day table with the d3 strips (beside it from
+ * `xl`, below `xl` behind "Xem biểu đồ"), then the grade on the hidden nights with the operator's
+ * reading of the sample, the hint ladder with the variant night, and Lật mặt sau.
  *
- * Task 4 adds the grade on the hidden nights, the hints and Lật mặt sau below the board, and
- * flips `showIncidents` after the first grade; `play.night` is ready for it.
+ * The sample's incidents are drawn (and listed for the table) only once the learner has graded:
+ * finding them is part of the task (spec §6). Stars go to `recordStars` (best kept) and the ladder
+ * to `vg.ops.v1.ops-control-room`; the projector writes neither and still grades in memory.
  */
 export default function ControlRoomPage({ level }: { level: SimulationLevel }): ReactElement {
   // The sample night: generated once (telemetry caches it), read-only.
@@ -48,20 +84,60 @@ export default function ControlRoomPage({ level }: { level: SimulationLevel }): 
   const [play, setPlay] = useState<Play>(() => playOf(series, [...STARTER]));
   const [edited, setEdited] = useState(false);
   const [chartOpen, setChartOpen] = useState(false);
+  const { record, commit, quiet } = useOpsRecord(level.id);
+  const [graded, setGraded] = useState<Graded | null>(null);
+  const [variant, setVariant] = useState<ControlVariantRun | null>(null);
+  const [backOpen, setBackOpen] = useState(false);
+  const resultRef = useRef<HTMLHeadingElement>(null);
   const ids = useId();
   const chartId = `${ids}-chart`;
+  const backId = `${ids}-back`;
   const rows = useMemo(
     () => dayRows(series, play.evaluation.episodes),
     [series, play.evaluation.episodes],
   );
-  // Task 4: true once the learner has graded (sample bands only, never a hidden night's).
-  const showIncidents = false;
+  const key = ruleSetKey(play.rules);
+  // After the first grade (this one, or one this browser kept): the sample's bands only. The
+  // strips never draw a hidden night's, whatever they are asked (stripGeometry).
+  const showIncidents = record.grades.length > 0;
 
   const change = (rules: Rule[]) => {
+    // A set the replay can tell apart re-runs the sample: a look for the hint ladder.
+    const rerun = ruleSetKey(rules) !== key;
     setPlay(playOf(series, rules));
     setEdited(true);
+    if (rerun) commit(look);
   };
   const count = play.evaluation.episodes.length;
+
+  const grade = () => {
+    const view = gradeNights(play.rules, series, play.night);
+    const { s1, s2, s3, stars } = view.grade;
+    let repeat = false;
+    commit((current) => {
+      repeat = gradedBefore(current, view.key);
+      return addGrade(current, { configKey: view.key, s1, s2, s3, at: Date.now() });
+    });
+    if (!quiet) {
+      try {
+        recordStars(level.zoneId, level.id, stars); // keeps the best; validates the ids
+      } catch (error) {
+        console.warn("Không lưu được số sao của màn.", error);
+      }
+    }
+    setGraded((last) => ({ view, repeat, n: (last?.n ?? 0) + 1 }));
+  };
+  const n = graded?.n ?? 0;
+  useEffect(() => {
+    if (n > 0) resultRef.current?.focus();
+  }, [n]);
+
+  const runVariantNight = () => {
+    if (!record.variant) return;
+    const run = runVariant(play.rules, record.variant.star);
+    setVariant(run);
+    commit((current) => variantRan(current, run.passed));
+  };
 
   return (
     <PageFrame back={`/play/${level.zoneId}`} backLabel={BACK_TO_LEVELS} width="6xl">
@@ -134,7 +210,7 @@ export default function ControlRoomPage({ level }: { level: SimulationLevel }): 
             </button>
           </div>
           <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-8 xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
-            <DayTable rows={rows} />
+            <DayTable rows={rows} mark={record.hintsOpened >= 2 ? HINT2_COLUMNS : []} />
             {/* The strips are the extra (spec §6): beside the table from `xl`, below it only on
                 request. Mounted either way, so the toggle is instant. */}
             <div id={chartId} className={chartOpen ? "block" : "hidden xl:block"}>
@@ -146,7 +222,79 @@ export default function ControlRoomPage({ level }: { level: SimulationLevel }): 
               />
             </div>
           </div>
+          {showIncidents && (
+            <div data-cr-incidents="" className="mt-4 max-w-prose text-sm">
+              <h3 className="font-semibold">{INCIDENTS_VI.heading}</h3>
+              <p className="text-fg-muted">{INCIDENTS_VI.note}</p>
+              <ul className="mt-1 list-disc pl-5">
+                {series.incidents.map((inc) => (
+                  <li key={inc.id} data-cr-incident-item={inc.id}>
+                    {INCIDENTS_VI.item(inc.id, inc.start, inc.end)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
+
+        <section aria-labelledby={`${ids}-grade`} className="mt-10">
+          <h2 id={`${ids}-grade`} className="text-lg font-semibold">
+            {CONTROL_GRADE_VI.heading}
+          </h2>
+          <p className="mt-1 max-w-prose text-sm text-fg-muted">{CONTROL_GRADE_VI.lede}</p>
+          <button
+            type="button"
+            data-ops-grade-button=""
+            onClick={grade}
+            className={buttonClass("primary", "mt-3 motion-reduce:transition-none")}
+          >
+            {CONTROL_GRADE_VI.button}
+          </button>
+          {graded && (
+            <ControlGrade
+              view={graded.view}
+              repeat={graded.repeat}
+              stale={graded.view.key !== key}
+              quiet={quiet}
+              headingRef={resultRef}
+            />
+          )}
+        </section>
+
+        {record.grades.length > 0 && (
+          <>
+            <HintLadder
+              record={record}
+              copy={CONTROL_HINTS_VI}
+              variantCopy={CONTROL_VARIANT_VI}
+              starLabel={CONTROL_GRADE_VI.star}
+              variantRun={
+                variant && {
+                  star: variant.star,
+                  passed: variant.passed,
+                  evidence: evidence(variant.totals, variant.star),
+                }
+              }
+              onOpen={() => commit(openHint)}
+              onVariant={runVariantNight}
+            />
+            <div className="mt-10">
+              <button
+                type="button"
+                data-ops-backside-toggle=""
+                aria-expanded={backOpen}
+                aria-controls={backId}
+                onClick={() => setBackOpen((open) => !open)}
+                className={buttonClass("secondary", "motion-reduce:transition-none")}
+              >
+                {backOpen ? CONTROL_BACKSIDE_VI.close : CONTROL_BACKSIDE_VI.open}
+              </button>
+              <div id={backId} hidden={!backOpen}>
+                <Backside id={`${backId}-side`} />
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </PageFrame>
   );

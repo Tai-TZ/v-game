@@ -4,6 +4,7 @@ import {
   BUCKET_MIN,
   DAY,
   HOUR,
+  REFERENCE,
   type HoldMin,
   type IncidentId,
   type Metric,
@@ -11,6 +12,7 @@ import {
   type RuleKind,
   type WindowMin,
 } from "./config";
+import { STAR_RULES } from "./grade";
 
 /** A whole number with Vietnamese thousands dots: 9044 → "9.044". */
 export const integer = (n: number): string => {
@@ -144,6 +146,9 @@ export const DIAGNOSIS_VI = {
     `Không luật nào nhìn vào tỉ lệ từ chối; trong sự cố B, trợ lý từ chối gấp ${decimal(ratio)} lần so với ngày trước đó, mà lỗi 5xx vẫn chỉ ${decimal(errorPct)} %.`,
   seriesJump: (from: number, to: number): string =>
     `Số chuỗi metric tăng từ ${integer(from)} lên ${integer(to)} trong 5 phút: nhãn mới có bao nhiêu giá trị?`,
+  // No incident moves lượt hỏi and catching is per metric (grade.ts): true of any night.
+  loadRule:
+    "Lượt hỏi là tải, không phải triệu chứng: luật trên lượt hỏi không bắt được sự cố nào ở đây.",
 } as const;
 
 /** Day 1 is a Monday (config): the weekday of a 0-based day, as the table names it. */
@@ -236,4 +241,154 @@ export const STRIPS_VI = {
   strip: (metric: Metric) => `${METRIC_VI[metric].name} (${METRIC_VI[metric].unit})`,
   caption:
     "Đường mảnh không nhãn là giá trị theo giờ, như bảng. Vùng nhạt là khoảng các điểm 5 phút trong giờ đó, thứ luật cửa sổ 5 phút đọc; vùng nhạt bị cắt ở mép trên khi điểm cao hơn khung. Luật cửa sổ dài so trung bình cả cửa sổ của nó: đường màu L1…L4 là giá trị đó, đọc ở cuối mỗi giờ. Vạch đứt là ngưỡng, đường chấm là nền nhân hệ số; luật kêu khi đường của nó nằm trên vạch của nó đủ thời gian giữ.",
+} as const;
+
+const CAPS = STAR_RULES.s2MaxTtdMinutes;
+const MEAN = STAR_RULES.s2MaxMeanTtdMinutes;
+const GRACE = STAR_RULES.graceBuckets * BUCKET_MIN;
+const scope = (nights: number) => (nights > 1 ? `${nights} đêm ẩn` : "Đêm biến thể");
+
+/** The incidents of the sample, listed for the table's reader once the bands are drawn. */
+export const INCIDENTS_VI = {
+  heading: "Sự cố trên đêm mẫu",
+  note: "Hiện sau lần chấm đầu, chỉ cho đêm mẫu; cũng là các vùng tô trên biểu đồ.",
+  item: (id: IncidentId, start: number, end: number) =>
+    `${id}, ${INCIDENT_VI[id]}: ${bucketLabel(start)} đến ${bucketLabel(end)}.`,
+} as const;
+
+/**
+ * The grade on the hidden nights (control-room.md §5): totals only, the worst of any night where a
+ * star tests every night. The operator speaks by role; her name is the theme pack's.
+ */
+export const CONTROL_GRADE_VI = {
+  heading: "Chấm sao",
+  lede: "Sao chấm trên 3 đêm ẩn, không phải đêm mẫu. Ở mỗi đêm ẩn, sự cố rơi vào giờ khác, lớn nhỏ khác, và mức P95 thường cũng khác, nên bộ luật phải đứng được trên cả ba. Chấm bao nhiêu lần cũng được, 0 lời gọi.",
+  button: "Chấm trên 3 đêm ẩn",
+  resultHeading: "Kết quả trên 3 đêm ẩn",
+  note: "Sao chỉ tính khi đạt ở cả 3 đêm. Ở đây chỉ hiện tổng của 3 đêm, và số chậm nhất hay nhiều nhất của một đêm bất kỳ, không nói là đêm nào.",
+  stars: (n: number) => `${n}/3 sao`,
+  star: (n: number) => `Sao ${n}`,
+  pass: "Đạt",
+  fail: "Chưa đạt",
+  rules: [
+    "Ở mỗi đêm, cả ba sự cố A, B, C đều bị bắt: một luật trên đúng metric của sự cố bắt đầu kêu trong lúc nó diễn ra.",
+    `Ở mỗi đêm, thời gian phát hiện trung bình không quá ${duration(MEAN)}, và từng sự cố trong hạn riêng: A ${duration(CAPS.A)}, B ${duration(CAPS.B)}, C ${duration(CAPS.C)}.`,
+    `Ở mỗi đêm, không quá ${STAR_RULES.s3MaxFalse} báo động giả: một đợt không bắt đầu trong sự cố cùng metric, hay trong ${duration(GRACE)} sau khi sự cố đó hết.`,
+  ],
+  evidence1: (nights: number, caught: number, total: number, missed: readonly IncidentId[]) =>
+    `${scope(nights)}: bắt được ${caught}/${total} sự cố.` +
+    (missed.length === 0
+      ? ""
+      : nights > 1
+        ? ` Chưa bắt được ở ít nhất một đêm: ${missed.join(", ")}.`
+        : ` Chưa bắt được: ${missed.join(", ")}.`),
+  evidence2: (
+    nights: number,
+    parts: readonly { id: IncidentId; ttd: number | null }[],
+    mean: number | null,
+  ) => {
+    const items = parts
+      .map((p) =>
+        p.ttd === null
+          ? `${p.id} chưa bắt được`
+          : `${p.id} ${duration(p.ttd)} (hạn ${duration(CAPS[p.id])})`,
+      )
+      .join("; ");
+    const head = nights > 1 ? `${scope(nights)}, đêm chậm nhất của từng sự cố` : scope(nights);
+    const tail =
+      mean === null
+        ? ""
+        : ` Trung bình${nights > 1 ? " của đêm chậm nhất" : ""}: ${duration(mean)} (hạn ${duration(MEAN)}).`;
+    return `${head}: ${items}.${tail}`;
+  },
+  evidence3: (nights: number, sum: number, worst: number) =>
+    nights > 1 && sum > 0
+      ? `${scope(nights)}: ${integer(sum)} đợt báo động giả cộng lại; đêm nhiều nhất có ${integer(worst)}.`
+      : `${scope(nights)}: ${integer(sum)} đợt báo động giả.`,
+  needsS1: "Chỉ tính khi có sao 1.",
+  metNeedsS1: "Điều kiện đã đạt, nhưng sao này chỉ tính khi có sao 1.",
+  sampleOnly: (stars: string) =>
+    `${stars} đạt trên đêm mẫu. Đêm mẫu ổn nhưng các đêm ẩn thì không: sự cố rơi vào giờ khác, lớn nhỏ khác, và mỗi đêm có mức P95 thường của riêng nó.`,
+  stale: "Kết quả của bộ luật trước khi bạn sửa. Chấm lại để xem bộ luật mới.",
+  regrade:
+    "Bộ luật này đã chấm rồi (thứ tự các luật không tính): cùng bộ luật thì cùng kết quả, và lần chấm lại không được đếm cho gợi ý 3.",
+  projector: "Chế độ chiếu: kết quả chỉ hiện trên màn này, không lưu sao và không lưu lần chấm.",
+  speaker: "Cô trực trạm vận hành",
+  diagnosisHeading: "Cô trực trạm vận hành xem lại đêm mẫu",
+  /**
+   * Rule 9: the praise names a skill read off the facts. Every 3-star grade caught each incident
+   * on its own metric within its cap and kept each night to at most one false alarm (the first
+   * sentence); the second names what the rules themselves do: a baseline P95 rule only when the
+   * set has one (the hidden nights' normals differ, controlNights.test pins it), else the three
+   * symptoms every 3-star set must watch to catch A, B and C.
+   */
+  win: (baselineP95: boolean) =>
+    `Ba đêm ẩn đều qua: sự cố nào cũng có luật đúng metric kêu trong hạn, và không đêm nào quá ${STAR_RULES.s3MaxFalse} báo động giả. ` +
+    (baselineP95
+      ? "Em so P95 với nền của từng đêm, và cả ba đêm, mỗi đêm một mức thường, đều thấy A trong hạn."
+      : "Em canh đủ ba triệu chứng: độ trễ, tỉ lệ từ chối và số chuỗi metric."),
+  quiet:
+    "Đêm mẫu không có chỗ nào cô phải nhắc. Đêm ẩn khác đêm mẫu, nên em thử đổi một luật rồi chấm lại.",
+} as const;
+
+/** The hint ladder (control-room.md §6, N16) and its gate (overview §4 rule 5). */
+export const CONTROL_HINTS_VI = {
+  heading: "Gợi ý",
+  lede: (star: number) => `Gợi ý cho sao ${star}, mở từng nấc khi bạn cần.`,
+  done: "Lần chấm gần nhất đủ 3 sao: không cần gợi ý nữa.",
+  open: (n: number) => `Mở gợi ý ${n}`,
+  label: (n: number) => (n === 3 ? "Gợi ý 3 (lời giải mẫu)" : `Gợi ý ${n}`),
+  texts: [
+    "Sự cố nào người dùng thấy mà máy chủ không báo lỗi?",
+    "Trên bảng 14 ngày, xem hai cột đã tô đậm: Từ chối lớn nhất và Số chuỗi lớn nhất. Ngày nào chúng nhảy khỏi mức thường, và ngày đó cột 5xx có nhảy theo không?",
+    `Bốn luật, mỗi luật một triệu chứng: ${REFERENCE.map((rule, i) => `(${i + 1}) ${ruleText(rule)}`).join("; ")}. P95 so với nền vì mỗi đêm có mức thường riêng; cửa sổ dài và thời gian giữ để nhiễu 5 phút lúc vắng người không kêu; luật 5xx chưa cần cho A, B, C nhưng bài biến thể cần nó.`,
+  ],
+  lock2: "Gợi ý 2 mở khi bạn sửa một luật và xem lại đêm mẫu.",
+  lock3: (star: number, fails: number) =>
+    `Gợi ý 3 là lời giải mẫu. Nó mở khi bạn đã sửa một luật kể từ gợi ý 2 và đã chấm trượt sao ${star} trên 3 bộ luật khác nhau (đang có ${fails}/3).`,
+} as const;
+
+/** The variant night after hint 3 (§6): a 4th incident, D, no hint, totals only. */
+export const CONTROL_VARIANT_VI = {
+  heading: "Bài biến thể: một đêm khác",
+  body: (star: number) =>
+    `Đêm này có thêm sự cố thứ tư, D: tỉ lệ lỗi 5xx tăng thật trong 3 giờ, nên sao 1 cần bắt cả D, và sao 2 cho D hạn ${duration(CAPS.D)}. Đạt sao ${star} trên đêm này bằng bộ luật của riêng bạn, không gợi ý; như đêm ẩn, ở đây chỉ hiện tổng.`,
+  button: "Chạy đêm biến thể",
+  pass: (star: number) => `Đạt sao ${star} trên đêm biến thể.`,
+  fail: (star: number) => `Chưa đạt sao ${star} trên đêm biến thể. Sửa luật rồi chạy lại.`,
+  passedBefore: "Bạn đã qua bài biến thể.",
+} as const;
+
+/**
+ * Lật mặt sau (control-room.md §6): burn-rate alerts, symptoms over causes, label cardinality and
+ * PII, and V-Game's real monitoring. Every V-Game line is read from the repository (task-4
+ * report): docs/deploy.md, docs/design/engine-v0.2.md, render.yaml, the deploy smoke workflow and
+ * backend/src, which imports no metrics or alerting library.
+ */
+export const CONTROL_BACKSIDE_VI = {
+  open: "Lật mặt sau",
+  close: "Gập mặt sau",
+  heading: "Mặt sau: ngoài đời thật",
+  lede: "Menu của màn này cố ý nhỏ để vừa 10 phút. Ngoài đời, người trực dựng báo động theo mấy ý dưới đây.",
+  burnHeading: "Báo động theo tốc độ đốt ngân sách lỗi",
+  burn: [
+    "Google SRE workbook đề xuất báo động theo tốc độ đốt ngân sách lỗi của SLO. Với SLO 99,9 % trong 30 ngày, ngân sách là 0,1 % số yêu cầu; kêu khi tỉ lệ lỗi gấp 14,4 lần mức đó (1,44 %) trên cả cửa sổ 1 giờ lẫn cửa sổ 5 phút. Đốt như vậy trong 1 giờ là mất 2 % ngân sách của cả tháng.",
+    "Cửa sổ 1 giờ chặn nhiễu ngắn; cửa sổ 5 phút làm báo động tắt ngay khi lỗi đã dứt. Màn này không có burn rate trong menu: cửa sổ 1 giờ có thời gian giữ là bản đơn giản của cùng ý, đòi điều kiện đúng đủ lâu mới kêu, nhưng chỉ nhìn một cửa sổ.",
+  ],
+  symptomHeading: "Báo theo triệu chứng, không theo nguyên nhân",
+  symptom: [
+    "Người dùng thấy chậm, thấy bị từ chối, thấy lỗi: đó là triệu chứng, và báo động nên nhìn vào đó. CPU, bộ nhớ hay số lượt hỏi là nguyên nhân hoặc tải; chúng hợp với bảng theo dõi để tìm nguyên nhân hơn là để đánh thức người trực.",
+    "Lượt hỏi là tải, không phải triệu chứng: luật trên lượt hỏi không bắt được sự cố nào ở đây. Tỉ lệ từ chối là triệu chứng về chất lượng: sự cố B không làm lỗi 5xx tăng.",
+  ],
+  labelHeading: "Nhãn metric có giá",
+  label:
+    "Mỗi tổ hợp giá trị nhãn là một chuỗi metric riêng, và nhiều dịch vụ giám sát tính tiền theo số chuỗi. Giữ nhãn ở một tập giá trị nhỏ và cố định (đường dẫn, mã lỗi, model); đặt user_id làm nhãn thì số chuỗi nổ theo số người dùng, như sự cố C, và định danh người dùng (PII) nằm lại trong kho metric.",
+  vgameHeading: "V-Game thật đang giám sát thế nào",
+  vgame: [
+    "V-Game chưa có luật báo động nào như trong màn này: API không xuất metric, nên không có P95, tỉ lệ từ chối hay số chuỗi nào được theo dõi tự động.",
+    "API chỉ ghi vài dòng log cảnh báo và lỗi lên Render. Lỗi gọi model chỉ ghi tên lỗi, model, mã trạng thái và thời gian nghỉ, không ghi thân lỗi hay key.",
+    "Render dùng /api/health làm health check của service. Trang đó trả ok khi tiến trình còn chạy, không đo chậm hay trả lời sai.",
+    "Thứ gần một báo động nhất là bài smoke test lúc 07:00 mỗi sáng: gọi trang chủ, /play, /api/health và /api/zones, hỏng thì GitHub gửi email cho chủ repo. Sau mỗi lần deploy production nó cũng chạy, nhưng chỉ để lại cảnh báo.",
+    "Chạy mỗi ngày một lần nghĩa là chuyện hỏng ngay sau 07:00 có thể nằm im gần 24 giờ, như một luật cửa sổ 1 ngày ở màn này.",
+  ],
 } as const;

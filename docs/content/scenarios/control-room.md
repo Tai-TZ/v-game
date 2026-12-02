@@ -125,12 +125,17 @@ Dùng lại khung và cách vẽ của Giờ cao điểm.
 
 **Chẩn đoán điền số theo giọng cô Thục** (mỗi câu là mẫu điền số từ mô phỏng):
 
+Sửa 2026-12-02: chấm theo metric, nên mỗi câu nêu metric của nó; câu "còn chậm" nói "bắt đầu kêu" và nêu hạn riêng của sự cố, để người đọc thấy vì sao sự cố đó được nêu tên. Các câu dưới đây là câu đã xây.
+
 | Tình huống | Cô Thục nói |
 |---|---|
-| Đã bắt, còn chậm | "Sự cố {X} bắt đầu {lúc}, luật đầu tiên kêu sau {t}." |
-| Báo động giả | "{n} đợt báo động không trùng sự cố nào; {m} đợt rơi vào ban đêm, khi ít lượt hỏi." |
-| Không nhìn tỉ lệ từ chối | "Không luật nào nhìn vào tỉ lệ từ chối; trợ lý từ chối gấp ba mà không có lỗi 500 nào." |
+| Đã bắt, còn chậm (quá hạn riêng) | "Sự cố {X} bắt đầu {lúc}, luật đầu tiên trên {metric} bắt đầu kêu sau {t}, quá hạn {hạn} của sự cố này." |
+| Đã bắt, trong hạn riêng nhưng trung bình quá 6 giờ | "Sự cố {X} bắt đầu {lúc}, luật đầu tiên trên {metric} bắt đầu kêu sau {t}, trong hạn {hạn} của sự cố này nhưng kéo trung bình quá 6 giờ." |
+| Bỏ lỡ | "Sự cố {X} bắt đầu {lúc} mà chưa luật nào trên {metric} bắt đầu kêu trong lúc nó diễn ra." |
+| Báo động giả | "{n} đợt báo động không ứng với sự cố nào trên đúng metric của nó; {m} đợt rơi vào ban đêm, khi ít lượt hỏi." |
+| Không nhìn tỉ lệ từ chối | "Không luật nào nhìn vào tỉ lệ từ chối; trong sự cố B, trợ lý từ chối gấp {r} lần so với ngày trước đó, mà lỗi 5xx vẫn chỉ {e} %." |
 | Số chuỗi nổ | "Số chuỗi metric tăng từ {a} lên {b} trong 5 phút: nhãn mới có bao nhiêu giá trị?" |
+| Có luật trên lượt hỏi (sửa 2026-12-02) | "Lượt hỏi là tải, không phải triệu chứng: luật trên lượt hỏi không bắt được sự cố nào ở đây." |
 
 **Gợi ý** (thang N16 như Giờ cao điểm; gợi ý 3 đưa lời giải nên đi qua cổng gợi ý 3 ở [overview §4](overview.md#4-các-luật-dùng-chung-cho-mọi-kịch-bản) luật 5):
 1. "Sự cố nào người dùng thấy mà máy chủ không báo lỗi?"
@@ -141,7 +146,8 @@ Dùng lại khung và cách vẽ của Giờ cao điểm.
 - Báo động nhiều cửa sổ theo tốc độ đốt ngân sách SLO (Google SRE workbook): ví dụ cửa sổ 1 giờ và 5 phút với hệ số 14,4.
 - Báo theo triệu chứng, không theo nguyên nhân.
 - Giới hạn số giá trị của nhãn và không đặt định danh người dùng làm nhãn metric (PII).
-- Hiện trạng thật của V-Game: câu này phải đúng với code, nên builder đọc [engine-v0.2](../../design/engine-v0.2.md) và [deploy.md](../../deploy.md), không đoán.
+- Hiện trạng thật của V-Game: câu này phải đúng với code, nên builder đọc [engine-v0.2](../../design/engine-v0.2.md) và [deploy.md](../../deploy.md), không đoán. Đã xây (sửa 2026-12-02): V-Game chưa có luật báo động nào như trong màn này, vì API không xuất metric; chỉ có log cảnh báo và lỗi trên Render, health check `/api/health` trả ok khi tiến trình còn chạy, và bài smoke test 07:00 mỗi sáng gửi email khi hỏng.
+- Lượt hỏi là tải, không phải triệu chứng: luật trên lượt hỏi không bắt được sự cố nào ở màn này (sửa 2026-12-02).
 
 ## 7. Kỹ thuật và kiểm chứng
 

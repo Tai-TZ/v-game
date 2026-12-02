@@ -92,6 +92,30 @@ describe("the level route for a simulation level", () => {
     expect(rush.container.querySelector("[data-ops-control-page]")).toBeNull();
   });
 
+  it("records a visit to the control room too, and none on the projector", async () => {
+    const control: LevelPageData = {
+      kind: "simulation",
+      level: {
+        id: "ops-control-room",
+        zoneId: "operations",
+        title: "Phòng điều khiển",
+        brief: "14 ngày số liệu.",
+        concepts: [],
+      },
+    };
+    const quiet = show(control, "/?chieu=1");
+    await waitFor(() =>
+      expect(quiet.container.querySelector("[data-ops-control-page]")).not.toBeNull(),
+    );
+    expect(readVisit()).toBeNull();
+    quiet.unmount();
+    const again = show(control);
+    await waitFor(() =>
+      expect(again.container.querySelector("[data-ops-control-page]")).not.toBeNull(),
+    );
+    expect(readVisit()).toMatchObject({ zone: "operations", level: "ops-control-room" });
+  });
+
   it("leaves every other answer to the workbench's level page", () => {
     const { container } = show({ kind: "not-found", zoneId: "library" });
     expect(container.querySelector("[data-ops-placeholder]")).toBeNull();

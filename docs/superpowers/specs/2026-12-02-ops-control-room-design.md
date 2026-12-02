@@ -120,11 +120,13 @@ Hàm `telemetry(seed) → Series` sinh 14 ngày, mỗi điểm 5 phút (4.032 đ
 
 **Chấm và các phần sau chấm** dùng lại thang gợi ý, cổng gợi ý 3, bài biến thể (một seed có thêm một sự cố thứ tư: tỉ lệ 5xx tăng thật kéo dài 3 giờ) và Lật mặt sau.
 
-**Chẩn đoán điền số theo giọng cô Thục:**
-- "Sự cố {X} bắt đầu {lúc}, luật đầu tiên kêu sau {t}."
-- "{n} đợt báo động không trùng sự cố nào; {m} đợt rơi vào ban đêm, khi ít lượt hỏi."
-- "Không luật nào nhìn vào tỉ lệ từ chối; trợ lý từ chối gấp ba mà không có lỗi 500 nào."
+**Chẩn đoán điền số theo giọng cô Thục** (sửa 2026-12-02: chấm theo metric nên mỗi câu nêu metric; câu "còn chậm" nói "bắt đầu kêu" và nêu hạn riêng của sự cố; đây là các câu đã xây):
+- "Sự cố {X} bắt đầu {lúc}, luật đầu tiên trên {metric} bắt đầu kêu sau {t}, quá hạn {hạn} của sự cố này." (hoặc "…, trong hạn {hạn} của sự cố này nhưng kéo trung bình quá 6 giờ.")
+- "Sự cố {X} bắt đầu {lúc} mà chưa luật nào trên {metric} bắt đầu kêu trong lúc nó diễn ra."
+- "{n} đợt báo động không ứng với sự cố nào trên đúng metric của nó; {m} đợt rơi vào ban đêm, khi ít lượt hỏi."
+- "Không luật nào nhìn vào tỉ lệ từ chối; trong sự cố B, trợ lý từ chối gấp {r} lần so với ngày trước đó, mà lỗi 5xx vẫn chỉ {e} %."
 - "Số chuỗi metric tăng từ {a} lên {b} trong 5 phút: nhãn mới có bao nhiêu giá trị?"
+- Có luật trên lượt hỏi: "Lượt hỏi là tải, không phải triệu chứng: luật trên lượt hỏi không bắt được sự cố nào ở đây."
 
 **Gợi ý:**
 1. "Sự cố nào người dùng thấy mà máy chủ không báo lỗi?"
@@ -135,7 +137,8 @@ Hàm `telemetry(seed) → Series` sinh 14 ngày, mỗi điểm 5 phút (4.032 đ
 - báo động nhiều cửa sổ theo tốc độ đốt ngân sách SLO (Google SRE workbook): ví dụ cửa sổ 1 giờ và 5 phút với hệ số 14,4;
 - báo theo triệu chứng, không theo nguyên nhân;
 - giới hạn số giá trị của nhãn và không đặt định danh người dùng làm nhãn metric (PII);
-- hiện trạng thật của V-Game.
+- lượt hỏi là tải, không phải triệu chứng (sửa 2026-12-02);
+- hiện trạng thật của V-Game (đã xây, sửa 2026-12-02: chưa có luật báo động vì API không xuất metric; có log trên Render, health check `/api/health`, smoke test 07:00 mỗi sáng).
 
 Câu về hiện trạng V-Game phải đúng với code: builder đọc `docs/design/engine-v0.2.md` và `docs/deploy.md`, không đoán.
 

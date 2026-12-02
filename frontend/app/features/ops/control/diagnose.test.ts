@@ -216,6 +216,35 @@ describe("diagnose", () => {
     );
   });
 
+  it("says a lượt hỏi rule can catch nothing, whether it is quiet or loud, and only then", () => {
+    const quiet: Rule = {
+      metric: "luot_hoi",
+      kind: "nguong",
+      threshold: 600,
+      window: 60,
+      hold: 60,
+    };
+    const loud: Rule = {
+      metric: "luot_hoi",
+      kind: "so_voi_nen",
+      threshold: 1.05,
+      window: 5,
+      hold: 0,
+    };
+    for (const load of [quiet, loud]) {
+      const rules = [...REFERENCE, load];
+      const { night, lines } = run(rules);
+      // True of the night as scored: the lượt hỏi rule adds no catch, only false alarms.
+      expect(night.caught).toEqual(run(REFERENCE).night.caught);
+      expect(lines.at(-1)).toEqual({
+        kind: "load_rule",
+        text: "Lượt hỏi là tải, không phải triệu chứng: luật trên lượt hỏi không bắt được sự cố nào ở đây.",
+      });
+    }
+    expect(run([quiet]).night.caught).toEqual({ A: false, B: false, C: false });
+    expect(run(NAIVE["CR-N1"]).lines.map((l) => l.kind)).not.toContain("load_rule");
+  });
+
   it("writes no em dash", () => {
     for (const rules of [...Object.values(NAIVE), REFERENCE]) {
       for (const l of run(rules).lines) expect(l.text).not.toContain("—");
