@@ -8,6 +8,7 @@
 
 import type { StarNo } from "../ladder";
 import {
+  BUCKET_MIN,
   HIDDEN_SEEDS,
   INCIDENT_METRIC,
   VARIANT_SEED,
@@ -16,8 +17,8 @@ import {
   type Rule,
 } from "./config";
 import { diagnose, type DiagnosisLine } from "./diagnose";
-import { grade, scoreNight, type Grade, type NightScore } from "./grade";
-import { evaluate } from "./rules";
+import { grade, scoreNight, STAR_RULES, type Grade, type NightScore } from "./grade";
+import { evaluate, type Episode } from "./rules";
 import { telemetry, type Series } from "./telemetry";
 
 const STARS = [1, 2, 3] as const;
@@ -90,7 +91,11 @@ export const starOf = (g: Pick<Grade, "s1" | "s2" | "s3">, star: StarNo): boolea
 
 /** The facts the 3-star praise may name (rule 9: praise names a skill read off the facts). */
 export interface PraiseFacts {
-  /** A rule compares P95 with its own night's baseline. */
+  /**
+   * On every hidden night, an episode of a rule that compares P95 with its night's baseline
+   * started inside A within A's own cap: the baseline rule itself saw A in time, not a static
+   * rule beside it.
+   */
   baselineP95: boolean;
 }
 
@@ -110,6 +115,26 @@ export function nightOf(series: Series, rules: readonly Rule[]): NightScore {
   return scoreNight(series, evaluate(series, rules).episodes);
 }
 
+/** Whether a baseline P95 rule's own episode caught A within A's cap on this night. */
+export function baselineCaughtA(
+  series: Series,
+  rules: readonly Rule[],
+  episodes: readonly Episode[],
+): boolean {
+  const a = series.incidents.find((i) => i.id === "A");
+  if (!a) return false;
+  return episodes.some((e) => {
+    const rule = rules[e.rule];
+    return (
+      rule?.metric === INCIDENT_METRIC.A &&
+      rule.kind === "so_voi_nen" &&
+      e.start >= a.start &&
+      e.start <= a.end &&
+      (e.start - a.start) * BUCKET_MIN <= STAR_RULES.s2MaxTtdMinutes.A
+    );
+  });
+}
+
 /**
  * Grades `rules` on the hidden nights. `sample` and `night` are the sample's series and its score
  * under the same rules (the page has both already), graded too so the panel can say when the
@@ -120,7 +145,13 @@ export function gradeNights(
   sample: Series,
   night: NightScore,
 ): ControlGrade {
-  const nights = HIDDEN_SEEDS.map((seed) => nightOf(telemetry(seed), rules));
+  let baselineEveryNight = true;
+  const nights = HIDDEN_SEEDS.map((seed) => {
+    const series = telemetry(seed);
+    const { episodes } = evaluate(series, rules);
+    if (!baselineCaughtA(series, rules, episodes)) baselineEveryNight = false;
+    return scoreNight(series, episodes);
+  });
   const hidden = grade(nights);
   const onSample = grade([night]);
   return {
@@ -129,9 +160,7 @@ export function gradeNights(
     totals: totalsOf(nights, hidden),
     sampleOnly: STARS.filter((s) => starOf(onSample, s) && !starOf(hidden, s)),
     diagnosis: diagnose(sample, rules, night),
-    praise: {
-      baselineP95: rules.some((r) => r.metric === INCIDENT_METRIC.A && r.kind === "so_voi_nen"),
-    },
+    praise: { baselineP95: baselineEveryNight },
   };
 }
 

@@ -131,14 +131,14 @@ Hàm `telemetry(seed) → Series` sinh 14 ngày, mỗi điểm 5 phút (4.032 đ
 **Gợi ý:**
 1. "Sự cố nào người dùng thấy mà máy chủ không báo lỗi?"
 2. Bảng tô đậm cột tỉ lệ từ chối và số chuỗi.
-3. Lời giải mẫu, đi qua cổng gợi ý 3.
+3. Lời giải mẫu, đi qua cổng gợi ý 3: chỉ ba luật cho A, B, C (sửa 2026-12-02); luật 5xx để bài biến thể tự tìm.
 
 **Lật mặt sau:**
 - báo động nhiều cửa sổ theo tốc độ đốt ngân sách SLO (Google SRE workbook): ví dụ cửa sổ 1 giờ và 5 phút với hệ số 14,4;
 - báo theo triệu chứng, không theo nguyên nhân;
 - giới hạn số giá trị của nhãn và không đặt định danh người dùng làm nhãn metric (PII);
 - lượt hỏi là tải, không phải triệu chứng (sửa 2026-12-02);
-- hiện trạng thật của V-Game (đã xây, sửa 2026-12-02: chưa có luật báo động vì API không xuất metric; có log trên Render, health check `/api/health`, smoke test 07:00 mỗi sáng).
+- hiện trạng thật của V-Game (đã xây, sửa 2026-12-02: V-Game chưa có luật báo động nào như trong màn này, và không nơi nào theo dõi tỉ lệ từ chối hay số chuỗi metric. API không xuất metric (backend không dùng thư viện metric nào); nó ghi log lên Render, mỗi yêu cầu một dòng (uvicorn, start command không tắt access log) và mỗi lượt chạy một dòng đếm lời gọi Gemini (logger `vgame` ở mức INFO, `main.py`), cùng cảnh báo và lỗi, nhưng không có gì tự đọc chúng. Tab Metrics của Render được xem bằng tay. Gần một báo động nhất là email cảnh báo của Render (nếu bật trong Notifications), smoke test 07:00 mỗi sáng và monitor UptimeRobot tuỳ chọn. Ghi chú: engine-v0.2 §14 ("uvicorn chỉ hiện WARNING trở lên") đã cũ so với `_show_app_logs`.).
 
 Câu về hiện trạng V-Game phải đúng với code: builder đọc `docs/design/engine-v0.2.md` và `docs/deploy.md`, không đoán.
 

@@ -4,7 +4,7 @@ import {
   BUCKET_MIN,
   DAY,
   HOUR,
-  REFERENCE,
+  WORKED_EXAMPLE,
   type HoldMin,
   type IncidentId,
   type Metric,
@@ -308,7 +308,7 @@ export const CONTROL_GRADE_VI = {
   needsS1: "Chỉ tính khi có sao 1.",
   metNeedsS1: "Điều kiện đã đạt, nhưng sao này chỉ tính khi có sao 1.",
   sampleOnly: (stars: string) =>
-    `${stars} đạt trên đêm mẫu. Đêm mẫu ổn nhưng các đêm ẩn thì không: sự cố rơi vào giờ khác, lớn nhỏ khác, và mỗi đêm có mức P95 thường của riêng nó.`,
+    `${stars} đạt trên đêm mẫu, nhưng các đêm ẩn thì chưa: sự cố rơi vào giờ khác, lớn nhỏ khác, và mỗi đêm có mức P95 thường của riêng nó.`,
   stale: "Kết quả của bộ luật trước khi bạn sửa. Chấm lại để xem bộ luật mới.",
   regrade:
     "Bộ luật này đã chấm rồi (thứ tự các luật không tính): cùng bộ luật thì cùng kết quả, và lần chấm lại không được đếm cho gợi ý 3.",
@@ -318,15 +318,16 @@ export const CONTROL_GRADE_VI = {
   /**
    * Rule 9: the praise names a skill read off the facts. Every 3-star grade caught each incident
    * on its own metric within its cap and kept each night to at most one false alarm (the first
-   * sentence); the second names what the rules themselves do: a baseline P95 rule only when the
-   * set has one (the hidden nights' normals differ, controlNights.test pins it), else the three
-   * symptoms every 3-star set must watch to catch A, B and C.
+   * sentence); the second names what the rules themselves do: the baseline sentence only when a
+   * baseline P95 rule's own episodes caught A within its cap on every hidden night (the nights'
+   * normals differ, controlNights.test pins both), else the three signals every 3-star set must
+   * watch to catch A, B and C.
    */
   win: (baselineP95: boolean) =>
     `Ba đêm ẩn đều qua: sự cố nào cũng có luật đúng metric kêu trong hạn, và không đêm nào quá ${STAR_RULES.s3MaxFalse} báo động giả. ` +
     (baselineP95
       ? "Em so P95 với nền của từng đêm, và cả ba đêm, mỗi đêm một mức thường, đều thấy A trong hạn."
-      : "Em canh đủ ba triệu chứng: độ trễ, tỉ lệ từ chối và số chuỗi metric."),
+      : "Em canh đủ ba tín hiệu: độ trễ, tỉ lệ từ chối và số chuỗi metric."),
   quiet:
     "Đêm mẫu không có chỗ nào cô phải nhắc. Đêm ẩn khác đêm mẫu, nên em thử đổi một luật rồi chấm lại.",
 } as const;
@@ -341,7 +342,7 @@ export const CONTROL_HINTS_VI = {
   texts: [
     "Sự cố nào người dùng thấy mà máy chủ không báo lỗi?",
     "Trên bảng 14 ngày, xem hai cột đã tô đậm: Từ chối lớn nhất và Số chuỗi lớn nhất. Ngày nào chúng nhảy khỏi mức thường, và ngày đó cột 5xx có nhảy theo không?",
-    `Bốn luật, mỗi luật một triệu chứng: ${REFERENCE.map((rule, i) => `(${i + 1}) ${ruleText(rule)}`).join("; ")}. P95 so với nền vì mỗi đêm có mức thường riêng; cửa sổ dài và thời gian giữ để nhiễu 5 phút lúc vắng người không kêu; luật 5xx chưa cần cho A, B, C nhưng bài biến thể cần nó.`,
+    `Ba luật, mỗi luật một tín hiệu: ${WORKED_EXAMPLE.map((rule, i) => `(${i + 1}) ${ruleText(rule)}`).join("; ")}. P95 so với nền vì mỗi đêm có mức thường riêng; cửa sổ dài và thời gian giữ để nhiễu 5 phút lúc vắng người không kêu.`,
   ],
   lock2: "Gợi ý 2 mở khi bạn sửa một luật và xem lại đêm mẫu.",
   lock3: (star: number, fails: number) =>
@@ -385,10 +386,10 @@ export const CONTROL_BACKSIDE_VI = {
     "Mỗi tổ hợp giá trị nhãn là một chuỗi metric riêng, và nhiều dịch vụ giám sát tính tiền theo số chuỗi. Giữ nhãn ở một tập giá trị nhỏ và cố định (đường dẫn, mã lỗi, model); đặt user_id làm nhãn thì số chuỗi nổ theo số người dùng, như sự cố C, và định danh người dùng (PII) nằm lại trong kho metric.",
   vgameHeading: "V-Game thật đang giám sát thế nào",
   vgame: [
-    "V-Game chưa có luật báo động nào như trong màn này: API không xuất metric, nên không có P95, tỉ lệ từ chối hay số chuỗi nào được theo dõi tự động.",
-    "API chỉ ghi vài dòng log cảnh báo và lỗi lên Render. Lỗi gọi model chỉ ghi tên lỗi, model, mã trạng thái và thời gian nghỉ, không ghi thân lỗi hay key.",
-    "Render dùng /api/health làm health check của service. Trang đó trả ok khi tiến trình còn chạy, không đo chậm hay trả lời sai.",
-    "Thứ gần một báo động nhất là bài smoke test lúc 07:00 mỗi sáng: gọi trang chủ, /play, /api/health và /api/zones, hỏng thì GitHub gửi email cho chủ repo. Sau mỗi lần deploy production nó cũng chạy, nhưng chỉ để lại cảnh báo.",
-    "Chạy mỗi ngày một lần nghĩa là chuyện hỏng ngay sau 07:00 có thể nằm im gần 24 giờ, như một luật cửa sổ 1 ngày ở màn này.",
+    "V-Game chưa có luật báo động nào như trong màn này, và không nơi nào theo dõi tỉ lệ từ chối hay số chuỗi metric.",
+    "API không xuất metric: backend không dùng thư viện metric nào.",
+    "API ghi log lên Render: mỗi yêu cầu một dòng (đường dẫn và mã trạng thái), mỗi lượt chạy một dòng đếm lời gọi Gemini, cùng các dòng cảnh báo và lỗi. Không có gì tự đọc các dòng đó. Lỗi gọi model chỉ ghi tên lỗi, model, mã trạng thái và thời gian nghỉ, không ghi thân lỗi hay key.",
+    "Tab Metrics của Render được xem bằng tay. Render dùng /api/health làm health check; trang đó trả ok khi tiến trình còn chạy, không đo chậm hay trả lời sai.",
+    "Gần một báo động nhất là ba thứ: email cảnh báo của Render, nếu đã bật trong mục Notifications; bài smoke test lúc 07:00 mỗi sáng gọi trang chủ, /play, /api/health và /api/zones, hỏng thì GitHub gửi email cho chủ repo; và một monitor UptimeRobot tuỳ chọn trỏ vào /api/health.",
   ],
 } as const;

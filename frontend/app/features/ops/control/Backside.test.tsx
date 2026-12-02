@@ -9,8 +9,8 @@ import { CONTROL_BACKSIDE_VI } from "./copy";
 
 afterEach(cleanup);
 
-/** The repository root: vitest runs in frontend/. */
-const ROOT = path.resolve(process.cwd(), "..");
+/** The repository root, from this file: frontend/app/features/ops/control/ is five levels down. */
+const ROOT = path.resolve(import.meta.dirname, "../../../../..");
 const read = (file: string) => readFileSync(path.join(ROOT, file), "utf8");
 
 function walk(dir: string): string[] {
@@ -19,6 +19,18 @@ function walk(dir: string): string[] {
     return statSync(full).isDirectory() ? walk(full) : name.endsWith(".py") ? [full] : [];
   });
 }
+
+/** Metrics and alerting libraries, by their Python import names and their package names. */
+const METRIC_IMPORTS =
+  /^\s*(?:import|from)\s+(?:prometheus_client|opentelemetry|sentry_sdk|statsd|datadog|ddtrace|newrelic)\b/m;
+const METRIC_PACKAGES =
+  /^(?:prometheus-client|prometheus-fastapi-instrumentator|opentelemetry|sentry-sdk|statsd|datadog|ddtrace|newrelic)\b/;
+
+/** The quoted requirement names of pyproject.toml's dependency lists ("fastapi==…" → fastapi). */
+const requirements = (toml: string): string[] =>
+  [...toml.matchAll(/^\s*"([A-Za-z0-9_.-]+)(?:\[[^\]]*\])?\s*(?:[<>=!~;]|")/gm)].map((m) =>
+    (m[1] ?? "").toLowerCase(),
+  );
 
 describe("Lật mặt sau", () => {
   it("lays out the burn rate, symptoms, labels and V-Game, in that order", () => {
@@ -44,44 +56,62 @@ describe("Lật mặt sau", () => {
     expect(text).not.toContain("—");
   });
 
-  it("says V-Game has no alerting, as the code and docs say", () => {
+  it("says what V-Game watches, each line as the repository's config has it", () => {
     const { container } = render(<Backside id="side" />);
     const vgame = [...container.querySelectorAll("[data-cr-vgame] li")].map((li) => li.textContent);
     expect(vgame).toEqual([...CONTROL_BACKSIDE_VI.vgame]);
-    expect(vgame[0]).toBe(
-      "V-Game chưa có luật báo động nào như trong màn này: API không xuất metric, nên không có P95, tỉ lệ từ chối hay số chuỗi nào được theo dõi tự động.",
-    );
+    const [rules, metrics, logs, byHand, nearest] = vgame;
 
-    // No metrics or alerting library anywhere in the API's code or dependencies.
-    const sources = walk(path.join(ROOT, "backend/src")).map((f) => readFileSync(f, "utf8"));
-    const deps = read("backend/pyproject.toml");
-    for (const lib of ["prometheus", "opentelemetry", "sentry", "statsd", "datadog"]) {
-      expect(deps.toLowerCase()).not.toContain(lib);
-      for (const src of sources) expect(src.toLowerCase()).not.toContain(lib);
+    // No alert rule, nothing tracking refusals or series; and no claim about P95 elsewhere.
+    expect(rules).toBe(
+      "V-Game chưa có luật báo động nào như trong màn này, và không nơi nào theo dõi tỉ lệ từ chối hay số chuỗi metric.",
+    );
+    expect(vgame.join(" ")).not.toMatch(/không có P95|P95 .*không/);
+
+    // "API không xuất metric": no metrics or alerting library in the API's code or dependencies.
+    expect(metrics).toBe("API không xuất metric: backend không dùng thư viện metric nào.");
+    for (const file of walk(path.join(ROOT, "backend/src"))) {
+      expect(METRIC_IMPORTS.test(readFileSync(file, "utf8")), file).toBe(false);
     }
+    const deps = requirements(read("backend/pyproject.toml"));
+    expect(deps).toContain("fastapi"); // the parser reads the list at all
+    expect(deps.filter((d) => METRIC_PACKAGES.test(d))).toEqual([]);
 
-    // The health check, and what it answers.
-    expect(read("docs/deploy.md")).toContain("health check `/api/health`");
-    expect(read("render.yaml")).toContain("healthCheckPath: /api/health");
-    expect(read("backend/src/vgame/api/routes/health.py")).toContain(
-      'return HealthResponse(status="ok")',
+    // The logs: uvicorn's access line per request (the start command keeps it), the vgame logger
+    // at INFO so the per-run Gemini count reaches the log, and the model-call warning's fields.
+    expect(logs).toContain("mỗi yêu cầu một dòng (đường dẫn và mã trạng thái)");
+    expect(logs).toContain("mỗi lượt chạy một dòng đếm lời gọi Gemini");
+    expect(logs).toContain("Không có gì tự đọc các dòng đó.");
+    const start = /^\s*startCommand:\s*(.+)$/m.exec(read("render.yaml"))?.[1] ?? "";
+    expect(start).toMatch(/\buvicorn\b/);
+    expect(start).not.toMatch(/--no-access-log|--log-level[ =](?:warning|error|critical)/);
+    const main = read("backend/src/vgame/main.py");
+    expect(main).toMatch(
+      /def _show_app_logs\(\)[\s\S]*?getLogger\("vgame"\)[\s\S]*?setLevel\(logging\.INFO\)/,
+    );
+    expect(main).toMatch(/def create_app\([\s\S]*?\n\s+_show_app_logs\(\)/);
+    expect(read("backend/src/vgame/engine/runtime.py")).toMatch(
+      /logger\.info\(\s*"run %s llm reserved=%d committed=%d"/,
+    );
+    expect(read("backend/src/vgame/engine/llm.py")).toContain(
+      '"gemini call failed: %s model=%s status=%s cooldown_s=%.0f"',
     );
 
-    // The model-call log: name, model, status and cooldown, never the body (engine-v0.2).
-    expect(read("docs/design/engine-v0.2.md")).toContain(
-      "Log chỉ ghi `model`, `status`, `cooldown_s`, không ghi thân lỗi.",
+    // Render's Metrics tab by hand; the health check answers ok while the process runs.
+    expect(byHand).toContain("Tab Metrics của Render được xem bằng tay.");
+    expect(read("docs/deploy.md")).toMatch(/tab Metrics của Render/);
+    expect(read("render.yaml")).toMatch(/^\s*healthCheckPath:\s*\/api\/health\s*$/m);
+    expect(read("backend/src/vgame/api/routes/health.py")).toMatch(
+      /return HealthResponse\(status="ok"\)/,
     );
 
-    // The smoke test: 07:00 daily, those four paths, an email on a failed daily run, and only a
-    // warning after a deploy.
+    // The nearest things to an alert: Render's email alerts, the 07:00 smoke test, UptimeRobot.
+    expect(nearest).toMatch(/email cảnh báo của Render[\s\S]*07:00[\s\S]*UptimeRobot/);
     const deploy = read("docs/deploy.md");
-    expect(deploy).toContain("Nó cũng chạy mỗi sáng 07:00");
-    expect(deploy).toContain("Lỗi thì GitHub gửi email cho chủ repo.");
-    for (const p of ["trang chủ", "`/play`", "`/api/health`", "`/api/zones`"]) {
-      expect(deploy).toContain(p);
-    }
-    const smoke = read(".github/workflows/deploy-smoke.yml");
-    expect(smoke).toContain('cron: "0 0 * * *"'); // 00:00 UTC is 07:00 in Vietnam
-    expect(smoke).toContain("continue-on-error: ${{ github.event_name == 'deployment_status' }}");
+    expect(deploy).toMatch(/Notifications/);
+    expect(deploy).toMatch(/07:00/);
+    expect(deploy).toMatch(/UptimeRobot/);
+    // 00:00 UTC is 07:00 in Vietnam.
+    expect(read(".github/workflows/deploy-smoke.yml")).toMatch(/cron:\s*"0 0 \* \* \*"/);
   });
 });

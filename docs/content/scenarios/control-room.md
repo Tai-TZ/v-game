@@ -140,13 +140,13 @@ Sửa 2026-12-02: chấm theo metric, nên mỗi câu nêu metric của nó; câ
 **Gợi ý** (thang N16 như Giờ cao điểm; gợi ý 3 đưa lời giải nên đi qua cổng gợi ý 3 ở [overview §4](overview.md#4-các-luật-dùng-chung-cho-mọi-kịch-bản) luật 5):
 1. "Sự cố nào người dùng thấy mà máy chủ không báo lỗi?"
 2. Bảng tô đậm cột tỉ lệ từ chối và số chuỗi.
-3. Lời giải mẫu.
+3. Lời giải mẫu: ba luật đầu của lời giải mẫu §5, cho A, B, C (sửa 2026-12-02). Luật 5xx không nằm trong gợi ý: bắt sự cố D là việc của bài biến thể, tự làm không gợi ý.
 
 **Lật mặt sau: Ngoài đời thật:**
 - Báo động nhiều cửa sổ theo tốc độ đốt ngân sách SLO (Google SRE workbook): ví dụ cửa sổ 1 giờ và 5 phút với hệ số 14,4.
 - Báo theo triệu chứng, không theo nguyên nhân.
 - Giới hạn số giá trị của nhãn và không đặt định danh người dùng làm nhãn metric (PII).
-- Hiện trạng thật của V-Game: câu này phải đúng với code, nên builder đọc [engine-v0.2](../../design/engine-v0.2.md) và [deploy.md](../../deploy.md), không đoán. Đã xây (sửa 2026-12-02): V-Game chưa có luật báo động nào như trong màn này, vì API không xuất metric; chỉ có log cảnh báo và lỗi trên Render, health check `/api/health` trả ok khi tiến trình còn chạy, và bài smoke test 07:00 mỗi sáng gửi email khi hỏng.
+- Hiện trạng thật của V-Game: câu này phải đúng với code, nên builder đọc [engine-v0.2](../../design/engine-v0.2.md) và [deploy.md](../../deploy.md), không đoán. Đã xây (sửa 2026-12-02): V-Game chưa có luật báo động nào như trong màn này, và không nơi nào theo dõi tỉ lệ từ chối hay số chuỗi metric. API không xuất metric (backend không dùng thư viện metric nào); nó ghi log lên Render, mỗi yêu cầu một dòng (uvicorn, start command không tắt access log) và mỗi lượt chạy một dòng đếm lời gọi Gemini (logger `vgame` ở mức INFO, `main.py`), cùng cảnh báo và lỗi, nhưng không có gì tự đọc chúng. Tab Metrics của Render được xem bằng tay. Gần một báo động nhất là email cảnh báo của Render (nếu bật trong Notifications), smoke test 07:00 mỗi sáng và monitor UptimeRobot tuỳ chọn. Ghi chú: engine-v0.2 §14 ("uvicorn chỉ hiện WARNING trở lên") đã cũ so với `_show_app_logs`.
 - Lượt hỏi là tải, không phải triệu chứng: luật trên lượt hỏi không bắt được sự cố nào ở màn này (sửa 2026-12-02).
 
 ## 7. Kỹ thuật và kiểm chứng

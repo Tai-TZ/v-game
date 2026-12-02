@@ -9,6 +9,7 @@ import {
   STARTER,
   THRESHOLD_DOMAINS,
   VARIANT_SEED,
+  WORKED_EXAMPLE,
   type Rule,
 } from "./config";
 import { gradeNights, nightOf, ruleSetKey, runVariant, totalsOf } from "./controlNights";
@@ -129,17 +130,52 @@ describe("the sample against the hidden nights", () => {
 });
 
 describe("the praise's facts", () => {
-  it("knows a baseline P95 rule only when the set has one", () => {
+  it("credits the baseline only when its own rule saw A within the cap on every night", () => {
     expect(graded(REFERENCE).praise.baselineP95).toBe(true);
     expect(graded(STARTER).praise.baselineP95).toBe(false);
     // A ratio on another metric is not a baseline P95 rule.
     const other: Rule[] = [{ ...REFERENCE[1], kind: "so_voi_nen", threshold: 2 }];
     expect(graded(other).praise.baselineP95).toBe(false);
+
+    // Static and baseline P95 rules side by side: whichever caught A, only the baseline's own
+    // episodes count. A ×3 baseline never fires, so the static rule is all that saw A.
+    const staticP95: Rule = {
+      metric: "p95_ms",
+      kind: "nguong",
+      threshold: 4_000,
+      window: 60,
+      hold: 60,
+    };
+    const deafBaseline: Rule = { ...REFERENCE[0], threshold: 3 };
+    const loudStatic = graded([staticP95, deafBaseline, REFERENCE[1], REFERENCE[2]]);
+    expect(loudStatic.grade.worstTtd.A).not.toBeNull(); // A was caught, by the static rule
+    expect(loudStatic.praise.baselineP95).toBe(false);
+    // The reference's baseline beside a static line that never fires: the baseline saw A.
+    const quietStatic = { ...staticP95, threshold: 8_000 };
+    expect(graded([quietStatic, REFERENCE[0], REFERENCE[1], REFERENCE[2]]).praise.baselineP95).toBe(
+      true,
+    );
+    // A baseline that sees A only past its 16 h cap on some night earns no credit either.
+    const lateBaseline: Rule = { ...REFERENCE[0], threshold: 1.3 };
+    const late = graded([lateBaseline, REFERENCE[1], REFERENCE[2]]);
+    expect(late.grade.s2).toBe(false);
+    expect(late.praise.baselineP95).toBe(false);
   });
 
   it("can say each hidden night has its own P95 normal: the three differ", () => {
     const bases = HIDDEN_SEEDS.map((seed) => telemetry(seed).normal.p95BaseMs);
     expect(new Set(bases).size).toBe(3);
+  });
+});
+
+describe("hint 3's worked example", () => {
+  it("is the reference without its 5xx rule: 3 stars on the hidden nights, the variant left open", () => {
+    expect(WORKED_EXAMPLE).toEqual(REFERENCE.slice(0, 3));
+    expect(WORKED_EXAMPLE.some((r) => r.metric === "loi_5xx")).toBe(false);
+    expect(graded(WORKED_EXAMPLE).grade.stars).toBe(3);
+    for (const star of [1, 2, 3] as const) {
+      expect(runVariant(WORKED_EXAMPLE, star).passed).toBe(false);
+    }
   });
 });
 

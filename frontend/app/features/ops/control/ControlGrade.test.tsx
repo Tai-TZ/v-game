@@ -7,7 +7,15 @@ import { renderLesson } from "~/features/micro/test-render";
 import { PROGRESS_KEY, levelStars, readProgress } from "~/features/progress/progress";
 import type { SimulationLevel } from "~/features/workbench/api";
 
-import { HIDDEN_SEEDS, NAIVE, REFERENCE, SAMPLE_SEED, STARTER, type Rule } from "./config";
+import {
+  HIDDEN_SEEDS,
+  NAIVE,
+  REFERENCE,
+  SAMPLE_SEED,
+  STARTER,
+  WORKED_EXAMPLE,
+  type Rule,
+} from "./config";
 import ControlRoomPage from "./ControlRoomPage";
 import { ControlGrade } from "./ControlGrade";
 import { gradeNights, nightOf, ruleSetKey } from "./controlNights";
@@ -188,7 +196,7 @@ describe("grading on the hidden nights", () => {
     expect(win(true)).toContain("Em so P95 với nền của từng đêm");
     expect(win(false)).not.toContain("nền");
     expect(win(false)).toContain(
-      "Em canh đủ ba triệu chứng: độ trễ, tỉ lệ từ chối và số chuỗi metric.",
+      "Em canh đủ ba tín hiệu: độ trễ, tỉ lệ từ chối và số chuỗi metric.",
     );
     // Never one knob as the key to the stars.
     for (const text of [win(true), win(false)]) {
@@ -203,7 +211,7 @@ describe("grading on the hidden nights", () => {
     grade();
     expect(stars()).toBe("2/3 sao");
     expect(panel().querySelector("[data-ops-sample-only]")?.textContent).toBe(
-      "Sao 3 đạt trên đêm mẫu. Đêm mẫu ổn nhưng các đêm ẩn thì không: sự cố rơi vào giờ khác, lớn nhỏ khác, và mỗi đêm có mức P95 thường của riêng nó.",
+      "Sao 3 đạt trên đêm mẫu, nhưng các đêm ẩn thì chưa: sự cố rơi vào giờ khác, lớn nhỏ khác, và mỗi đêm có mức P95 thường của riêng nó.",
     );
     expect(panel().querySelector('[data-ops-diagnosis-line="load_rule"]')?.textContent).toBe(
       "Lượt hỏi là tải, không phải triệu chứng: luật trên lượt hỏi không bắt được sự cố nào ở đây.",
@@ -341,9 +349,15 @@ describe("the hint ladder on the page", () => {
     openHint(3);
     const hint3 = container.querySelector('[data-ops-hint="3"]')?.textContent ?? "";
     expect(hint3).toContain("Gợi ý 3 (lời giải mẫu)");
-    // The reference as config.ts has it, rule by rule.
-    for (const rule of REFERENCE) expect(hint3).toContain(ruleText(rule));
+    // The worked example as config.ts has it, rule by rule; the 5xx rule stays the variant's.
+    for (const rule of WORKED_EXAMPLE) expect(hint3).toContain(ruleText(rule));
     expect(hint3).toContain("P95 thời gian trả lời > nền × 1,10, cửa sổ 1 giờ, giữ 1 giờ");
+    expect(hint3).not.toContain(ruleText(REFERENCE[3]));
+    expect(hint3).not.toMatch(/5xx|biến thể/);
+    // Nor does the variant's own text hand over a rule: it names D, never a threshold.
+    const variant = container.querySelector("[data-ops-variant]")?.textContent ?? "";
+    expect(variant).toContain("tỉ lệ lỗi 5xx tăng thật trong 3 giờ");
+    expect(variant).not.toMatch(/cửa sổ|giữ \d|> \d/);
   });
 
   it("runs the variant night after hint 3 on the failing star, totals only, and keeps a pass", () => {

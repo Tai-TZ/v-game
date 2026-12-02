@@ -247,6 +247,13 @@ export const REFERENCE: readonly [Rule, Rule, Rule, Rule] = [
   { metric: "loi_5xx", kind: "nguong", threshold: 3, window: 60, hold: 15 },
 ];
 
+/**
+ * Hint 3's worked example (overview §4 rule 5): the reference's three rules for A, B and C, and
+ * not its 5xx rule, which is what the variant's D asks the learner to find unaided. Applied as
+ * is, it earns 3 stars on the hidden nights and fails the variant (controlNights.test).
+ */
+export const WORKED_EXAMPLE: readonly Rule[] = REFERENCE.slice(0, 3);
+
 export type NaiveId = "CR-N1" | "CR-N2" | "CR-N3" | "CR-N4" | "CR-N5";
 
 const [REF_P95, REF_TU_CHOI, REF_SO_CHUOI, REF_5XX] = REFERENCE;
