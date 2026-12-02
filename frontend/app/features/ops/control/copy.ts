@@ -221,8 +221,10 @@ export const STRIPS_VI = {
   legend: "Chú giải biểu đồ",
   hourly: "Giá trị theo giờ",
   spread: "Các điểm 5 phút trong giờ",
+  ruleValue: "Giá trị luật so sánh (mỗi luật một màu, ghi L1…L4)",
   threshold: "Ngưỡng của luật",
   baseline: "Nền nhân hệ số của luật",
+  clipped: "vùng nhạt bị cắt ở mép trên",
   episode: "Đợt báo động",
   weekend: "Cuối tuần",
   incident: "Sự cố",
@@ -233,5 +235,5 @@ export const STRIPS_VI = {
   day: "Ngày",
   strip: (metric: Metric) => `${METRIC_VI[metric].name} (${METRIC_VI[metric].unit})`,
   caption:
-    "Đường là giá trị theo giờ, như bảng; vùng nhạt là khoảng các điểm 5 phút trong giờ đó, thứ một luật cửa sổ 5 phút nhìn thấy. Vạch đứt là ngưỡng, đường chấm là nền nhân hệ số; mỗi luật ghi số của nó.",
+    "Đường mảnh không nhãn là giá trị theo giờ, như bảng. Vùng nhạt là khoảng các điểm 5 phút trong giờ đó, thứ luật cửa sổ 5 phút đọc; vùng nhạt bị cắt ở mép trên khi điểm cao hơn khung. Luật cửa sổ dài so trung bình cả cửa sổ của nó: đường màu L1…L4 là giá trị đó, đọc ở cuối mỗi giờ. Vạch đứt là ngưỡng, đường chấm là nền nhân hệ số; luật kêu khi đường của nó nằm trên vạch của nó đủ thời gian giữ.",
 } as const;

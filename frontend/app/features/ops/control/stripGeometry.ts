@@ -10,6 +10,12 @@
  *   over the hour (as rules.ts windows them);
  * - the spread: the lowest and highest 5-minute bucket of the hour, what a 5-minute rule reads.
  *
+ * Those two are context. What a rule compares is drawn from the rule itself (`ruleTrace`): its
+ * own trailing windowed value and its line (the threshold, or nền × k) read at each hour's last
+ * bucket, so the drawn value crosses the drawn line exactly where the rule's condition holds at
+ * that bucket (task-3 review: an hourly mean beside a 1-day rule crossed for 100 h that never
+ * fired).
+ *
  * The table's day rows read the same hourly values, so every number the line shows is in the
  * table: lượt hỏi is the day's total, the rest the day's largest hourly value.
  */
@@ -25,12 +31,13 @@ import {
   HOUR,
   METRICS,
   RATE_METRICS,
+  SAMPLE_SEED,
   type IncidentId,
   type Metric,
   type Rule,
 } from "./config";
 import type { Episode } from "./rules";
-import { baseline } from "./rules";
+import { baseline, windowed } from "./rules";
 import type { Series } from "./telemetry";
 
 export const HOURS = BUCKETS / HOUR; // 336
@@ -124,15 +131,15 @@ export function dayRows(series: Series, episodes: readonly Episode[]): DayRow[] 
 }
 
 /** The drawing's frame, in viewBox units. Lane rows are kept for 4 rules, so nothing jumps. */
-export const VIEW = { width: 720, left: 52, right: 12 } as const;
+export const VIEW = { width: 720, left: 60, right: 12 } as const;
 const RIGHT = VIEW.width - VIEW.right;
-export const LANE = { top: 26, row: 12, bar: 8, rows: 4 } as const;
-const STRIP_TOP = LANE.top + LANE.row * LANE.rows + 34;
-const STRIP_HEIGHT = 72;
-const STRIP_GAP = 34;
+export const LANE = { top: 34, row: 16, bar: 11, rows: 4 } as const;
+const STRIP_TOP = LANE.top + LANE.row * LANE.rows + 38;
+const STRIP_HEIGHT = 80;
+const STRIP_GAP = 38;
 export const stripTop = (index: number): number => STRIP_TOP + index * (STRIP_HEIGHT + STRIP_GAP);
 const PLOT_BOTTOM = stripTop(METRICS.length - 1) + STRIP_HEIGHT;
-export const AXIS_Y = PLOT_BOTTOM + 16;
+export const AXIS_Y = PLOT_BOTTOM + 18;
 export const VIEW_HEIGHT = AXIS_Y + 8;
 
 export interface ThresholdMark {
@@ -142,10 +149,20 @@ export interface ThresholdMark {
 
 export interface BaselineMark {
   rule: number;
-  /** The rule's nền × k by the hour (gaps where there is no nền yet). */
+  /** The rule's nền × k at each hour's end (gaps where there is no nền yet). */
   d: string;
   /** Where its label sits: the last hour drawn. */
   labelY: number;
+}
+
+/** A rule's own windowed value, drawn for windows longer than one bucket. */
+export interface ValueMark {
+  rule: number;
+  d: string;
+  /** Where its label sits: the first hour drawn, at the left. */
+  labelY: number;
+  /** The numbers drawn: the value and the line it is compared with, at each hour's end. */
+  trace: RuleTrace;
 }
 
 export interface StripGeometry {
@@ -158,6 +175,9 @@ export interface StripGeometry {
   spread: string;
   thresholds: ThresholdMark[];
   baselines: BaselineMark[];
+  values: ValueMark[];
+  /** Some 5-minute point lies above the strip's top: the spread is cut there. */
+  clipped: boolean;
 }
 
 export interface EpisodeMark {
@@ -191,23 +211,32 @@ export interface Geometry {
 export const xScale = (): ScaleLinear<number, number> =>
   scaleLinear().domain([0, BUCKETS]).range([VIEW.left, RIGHT]);
 
-/** The hourly nền × k of a `so_voi_nen` rule, NaN where the hour has no nền. */
-export function baselineHourly(series: Series, rule: Rule): Float64Array {
-  const b = baseline(series, rule.metric, rule.window);
-  const out = new Float64Array(HOURS);
-  for (let i = 0; i < HOURS; i++) {
-    let sum = 0;
-    let n = 0;
-    for (let t = i * HOUR; t < (i + 1) * HOUR; t++) {
-      const v = b[t] ?? Number.NaN;
-      if (!Number.isNaN(v)) {
-        sum += v;
-        n++;
-      }
-    }
-    out[i] = n > 0 ? (sum / n) * rule.threshold : Number.NaN;
+/** The bucket an hour is read at: its last one, where the rule has seen the whole hour. */
+export const hourEnd = (hour: number): number => (hour + 1) * HOUR - 1;
+
+export interface RuleTrace {
+  /** The rule's trailing windowed value at each hour's last bucket: what it compares. */
+  value: Float64Array;
+  /** What it is compared with there: the threshold, or k × nền (NaN with no nền yet). */
+  line: Float64Array;
+}
+
+/**
+ * What a rule compares, hour by hour, read at each hour's last bucket from the evaluator's own
+ * cached arrays (rules.ts): `value > line` there is exactly the rule's condition at that bucket.
+ */
+export function ruleTrace(series: Series, rule: Rule): RuleTrace {
+  const w = windowed(series, rule.metric, rule.window);
+  const b = rule.kind === "so_voi_nen" ? baseline(series, rule.metric, rule.window) : null;
+  const hours = Math.floor(series.buckets / HOUR);
+  const value = new Float64Array(hours);
+  const lineAt = new Float64Array(hours);
+  for (let i = 0; i < hours; i++) {
+    const t = hourEnd(i);
+    value[i] = w[t] ?? 0;
+    lineAt[i] = b ? rule.threshold * (b[t] ?? Number.NaN) : rule.threshold;
   }
-  return out;
+  return { value, line: lineAt };
 }
 
 const finite = (xs: Iterable<number>) => [...xs].filter((v) => Number.isFinite(v));
@@ -230,7 +259,11 @@ export function stripScale(
   return scaleLinear().domain([lo, hi]).nice(4).range([bottom, top]).clamp(true);
 }
 
-/** Every mark of the strips for this night and these rules. */
+/**
+ * Every mark of the strips for this night and these rules. Incident bands only with
+ * `showIncidents`, and only ever for the sample night: a hidden night's incidents are never drawn
+ * (spec §6), whatever the caller asks.
+ */
 export function geometry(
   series: Series,
   rules: readonly Rule[],
@@ -240,26 +273,33 @@ export function geometry(
   const x = xScale();
   const h = hourly(series);
   const hx = (i: number) => x(i * HOUR + HOUR / 2);
+  // A rule's hour is read at its last bucket: drawn at that bucket's end.
+  const ex = (i: number) => x(hourEnd(i) + 1);
 
   const strips = METRICS.map((metric, index): StripGeometry => {
     const top = stripTop(index);
     const bottom = top + STRIP_HEIGHT;
-    const mine = rules.map((rule, i) => ({ rule, i })).filter(({ rule }) => rule.metric === metric);
+    const mine = rules
+      .map((rule, i) => ({ rule, i, trace: ruleTrace(series, rule) }))
+      .filter(({ rule }) => rule.metric === metric);
     const statics = mine.filter(({ rule }) => rule.kind === "nguong");
-    const relative = mine
-      .filter(({ rule }) => rule.kind === "so_voi_nen")
-      .map(({ rule, i }) => ({ i, values: baselineHourly(series, rule) }));
-    const lines = [
-      ...statics.map(({ rule }) => rule.threshold),
-      ...relative.flatMap(({ values }) => {
-        const m = max(finite(values));
-        return m === undefined ? [] : [m];
-      }),
-    ];
-    if (metric === "p95_ms") {
-      for (const { values } of relative) {
-        const m = min(finite(values));
-        if (m !== undefined) lines.push(m);
+    const relative = mine.filter(({ rule }) => rule.kind === "so_voi_nen");
+    const long = mine.filter(({ rule }) => rule.window > 5);
+    const lines = statics.map(({ rule }) => rule.threshold);
+    for (const { trace } of relative) {
+      const m = max(finite(trace.line));
+      if (m !== undefined) lines.push(m);
+      if (metric === "p95_ms") {
+        const lo = min(finite(trace.line));
+        if (lo !== undefined) lines.push(lo);
+      }
+    }
+    for (const { trace } of long) {
+      const m = max(trace.value);
+      if (m !== undefined) lines.push(m);
+      if (metric === "p95_ms") {
+        const lo = min(trace.value);
+        if (lo !== undefined) lines.push(lo);
       }
     }
     const y = stripScale(metric, h[metric], lines, top, bottom);
@@ -271,9 +311,9 @@ export function geometry(
       .x((_, i) => hx(i))
       .y0((_, i) => y(h[metric].lo[i] ?? 0))
       .y1((_, i) => y(h[metric].hi[i] ?? 0));
-    const relLine = line<number>()
+    const atEnd = line<number>()
       .defined((v) => !Number.isNaN(v))
-      .x((_, i) => hx(i))
+      .x((_, i) => ex(i))
       .y((v) => y(v));
     return {
       metric,
@@ -283,14 +323,21 @@ export function geometry(
       line: valueLine(Array.from(h[metric].value)) ?? "",
       spread: spread(Array.from(h[metric].value)) ?? "",
       thresholds: statics.map(({ rule, i }) => ({ rule: i, y: y(rule.threshold) })),
-      baselines: relative.map(({ i, values }) => {
-        const last = finite(values).at(-1);
+      baselines: relative.map(({ i, trace }) => {
+        const last = finite(trace.line).at(-1);
         return {
           rule: i,
-          d: relLine(Array.from(values)) ?? "",
+          d: atEnd(Array.from(trace.line)) ?? "",
           labelY: last === undefined ? top : y(last),
         };
       }),
+      values: long.map(({ i, trace }) => ({
+        rule: i,
+        d: atEnd(Array.from(trace.value)) ?? "",
+        labelY: y(trace.value[0] ?? 0),
+        trace,
+      })),
+      clipped: h[metric].hi.some((v) => v > d1),
     };
   });
 
@@ -330,9 +377,10 @@ export function geometry(
   return {
     strips,
     episodes: marks,
-    incidents: showIncidents
-      ? series.incidents.map((inc) => ({ id: inc.id, ...band(inc.start, inc.end) }))
-      : [],
+    incidents:
+      showIncidents && series.seed === SAMPLE_SEED && series.shape === null
+        ? series.incidents.map((inc) => ({ id: inc.id, ...band(inc.start, inc.end) }))
+        : [],
     weekends,
     days: Array.from({ length: DAYS }, (_, d) => ({
       x: x(d * DAY + DAY / 2),

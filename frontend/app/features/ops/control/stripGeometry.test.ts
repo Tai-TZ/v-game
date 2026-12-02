@@ -3,26 +3,29 @@ import { describe, expect, it } from "vitest";
 import {
   BUCKETS,
   DAY,
+  HIDDEN_SEEDS,
   HOUR,
   METRICS,
   REFERENCE,
   SAMPLE_SEED,
   STARTER,
+  VARIANT_SEED,
   type Metric,
   type Rule,
 } from "./config";
-import { evaluate } from "./rules";
+import { evaluate, firingOf } from "./rules";
 import {
-  baselineHourly,
   dayRows,
   geometry,
+  hourEnd,
   hourly,
   HOURS,
+  ruleTrace,
   stripScale,
   stripTop,
   VIEW,
 } from "./stripGeometry";
-import { telemetry } from "./telemetry";
+import { generate, telemetry } from "./telemetry";
 
 const sample = () => telemetry(SAMPLE_SEED);
 const strip = (g: ReturnType<typeof geometry>, metric: Metric) => {
@@ -91,8 +94,9 @@ describe("geometry", () => {
     window: 60,
     hold: 60,
   };
+  const refusals: Rule = { metric: "tu_choi", kind: "nguong", threshold: 12, window: 60, hold: 15 };
   const rules: Rule[] = [
-    { metric: "tu_choi", kind: "nguong", threshold: 12, window: 60, hold: 15 },
+    refusals,
     relative,
     { metric: "tu_choi", kind: "nguong", threshold: 30, window: 5, hold: 0 },
   ];
@@ -112,10 +116,12 @@ describe("geometry", () => {
       expect(strip(g, m).baselines).toEqual([]);
 
     // The line sits at the threshold on the strip's own scale, inside the strip.
+    // Its lines: the two thresholds and the 1-hour rule's own value.
+    const own = Math.max(...ruleTrace(s, refusals).value);
     const y = stripScale(
       "tu_choi",
       hourly(s).tu_choi,
-      [12, 30],
+      [12, 30, own],
       stripTop(METRICS.indexOf("tu_choi")),
       tu.bottom,
     );
@@ -130,17 +136,93 @@ describe("geometry", () => {
     expect(tu.domain[1]).toBeGreaterThanOrEqual(30);
   });
 
-  it("draws nền × k from day 2 on, with a gap where there is no nền yet", () => {
+  it("draws nền × k from the first full previous window on, read at each hour's end", () => {
     const s = sample();
-    const values = baselineHourly(s, relative);
+    const { line: values } = ruleTrace(s, relative);
     expect(values).toHaveLength(HOURS);
-    expect(Number.isNaN(values[0])).toBe(true);
-    expect(Number.isNaN(values[23])).toBe(true);
+    // The 1-hour nền starts at day 2 00:55 (rules.ts): hour 24's last bucket, not before.
+    const first = values.findIndex((v) => !Number.isNaN(v));
+    expect(first).toBe(24);
+    expect(hourEnd(first)).toBe(DAY + HOUR - 1);
+    // The 1-day nền starts at day 2 23:55: hour 47.
+    const day = ruleTrace(s, { ...relative, window: 1440 }).line;
+    expect(day.findIndex((v) => !Number.isNaN(v))).toBe(47);
     expect(values[30]).toBeGreaterThan(2_000);
     const d = strip(geometry(s, rules, []), "p95_ms").baselines[0]?.d ?? "";
-    // d3's line starts a new subpath after the gap: one "M" for the day-2-on run.
+    // d3's line starts a new subpath after the gap: one "M" for the run from hour 24.
     expect(d.match(/M/g)).toHaveLength(1);
     expect(d).not.toContain("NaN");
+  });
+
+  it("draws each long-window rule's own value, and only those", () => {
+    const s = sample();
+    const g = geometry(s, rules, []);
+    // Rule 0 (1 h) and rule 1 (1 h) get their own line; rule 2 (5 min) reads the spread.
+    expect(strip(g, "tu_choi").values.map((v) => v.rule)).toEqual([0]);
+    expect(strip(g, "p95_ms").values.map((v) => v.rule)).toEqual([1]);
+    for (const m of ["luot_hoi", "loi_5xx", "so_chuoi"] as const)
+      expect(strip(g, m).values).toEqual([]);
+    const v = strip(g, "tu_choi").values[0];
+    expect(v?.d.match(/L/g)?.length).toBe(HOURS - 1);
+    expect(v?.trace).toEqual(ruleTrace(s, refusals));
+  });
+
+  // The review's cases: an hourly mean beside these crossed for up to 100 h with no page.
+  const compared: Rule[] = [
+    { metric: "luot_hoi", kind: "nguong", threshold: 200, window: 1440, hold: 0 },
+    { metric: "luot_hoi", kind: "so_voi_nen", threshold: 1.5, window: 1440, hold: 0 },
+    { metric: "luot_hoi", kind: "so_voi_nen", threshold: 1.5, window: 60, hold: 0 },
+    { metric: "p95_ms", kind: "so_voi_nen", threshold: 1.1, window: 1440, hold: 0 },
+    { metric: "tu_choi", kind: "nguong", threshold: 12, window: 1440, hold: 0 },
+    { metric: "tu_choi", kind: "nguong", threshold: 12, window: 60, hold: 0 },
+    { metric: "p95_ms", kind: "nguong", threshold: 3_800, window: 360, hold: 0 },
+    { metric: "loi_5xx", kind: "nguong", threshold: 1, window: 60, hold: 0 },
+  ];
+  const above = (t: { value: Float64Array; line: Float64Array }) =>
+    Array.from(t.value, (v, i) => v > (t.line[i] ?? Number.NaN));
+
+  it("draws a value over its line exactly where the rule's condition holds at the hour's end", () => {
+    const s = sample();
+    for (const rule of compared) {
+      const g = geometry(s, [rule], []);
+      const drawn = strip(g, rule.metric).values[0]?.trace;
+      if (!drawn) throw new Error("no value drawn");
+      const fire = firingOf(s, rule);
+      const want = Array.from({ length: HOURS }, (_, i) => fire[hourEnd(i)] === 1);
+      expect(above(drawn), JSON.stringify(rule)).toEqual(want);
+    }
+  });
+
+  it("puts the drawn crossings within an hour of the hours the rule fires, holds included", () => {
+    const s = sample();
+    const all: Rule[] = [...compared, ...REFERENCE.filter((r) => r.window > 5)];
+    let checked = 0;
+    for (const rule of all) {
+      const up = above(ruleTrace(s, rule));
+      const fire = firingOf(s, rule);
+      const fires = Array.from({ length: HOURS }, (_, i) => {
+        for (let t = i * HOUR; t <= hourEnd(i); t++) if (fire[t]) return true;
+        return false;
+      });
+      const near = (xs: boolean[], i: number) => [i - 1, i, i + 1].some((j) => xs[j] === true);
+      for (let i = 0; i < HOURS; i++) {
+        if (fires[i]) expect(near(up, i), `${JSON.stringify(rule)} fires in hour ${i}`).toBe(true);
+        if (up[i] && rule.hold === 0)
+          expect(near(fires, i), `${JSON.stringify(rule)} drawn over in hour ${i}`).toBe(true);
+      }
+      checked += fires.filter(Boolean).length;
+    }
+    expect(checked).toBeGreaterThan(50);
+  });
+
+  it("clips the 5-minute spread at the strip top and says so", () => {
+    const s = sample();
+    const g = geometry(s, STARTER, []);
+    // A 5xx blip of about 7 % against a strip that ends near 2,5 %.
+    const err = strip(g, "loi_5xx");
+    expect(err.clipped).toBe(true);
+    expect(Math.max(...hourly(s).loi_5xx.hi)).toBeGreaterThan(err.domain[1]);
+    expect(strip(g, "so_chuoi").clipped).toBe(false);
   });
 
   it("puts each rule's episodes in its own lane row, one mark per episode or merged run", () => {
@@ -166,6 +248,14 @@ describe("geometry", () => {
     expect(shown.map((b) => b.id)).toEqual(["A", "B", "C"]);
     const c = shown[2];
     expect((c?.x ?? 0) + (c?.width ?? 0)).toBeCloseTo(VIEW.width - VIEW.right, 9);
+  });
+
+  it("never draws a hidden night's or the variant's incidents, even when asked", () => {
+    for (const seed of HIDDEN_SEEDS)
+      expect(geometry(telemetry(seed), REFERENCE, [], true).incidents).toEqual([]);
+    expect(geometry(telemetry(VARIANT_SEED, "variant"), REFERENCE, [], true).incidents).toEqual([]);
+    // A sample-seeded night generated afresh is still the sample.
+    expect(geometry(generate(SAMPLE_SEED), REFERENCE, [], true).incidents).toHaveLength(3);
   });
 
   it("stays a few hundred marks even for four rules paging as often as they can", () => {

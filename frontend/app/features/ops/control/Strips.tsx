@@ -10,6 +10,19 @@ import type { Series } from "./telemetry";
 
 const RIGHT = VIEW.width - VIEW.right;
 
+/**
+ * Each rule's tone, shared by its value, its line and its labels (L1…L4): the label carries the
+ * rule's number, so the tone is never the only cue.
+ */
+export const RULE_TONES: readonly { stroke: string; fill: string }[] = [
+  { stroke: "stroke-danger", fill: "fill-danger" },
+  { stroke: "stroke-warning", fill: "fill-warning" },
+  { stroke: "stroke-success", fill: "fill-success" },
+  { stroke: "stroke-ink", fill: "fill-ink" },
+];
+const FALLBACK_TONE = { stroke: "stroke-danger", fill: "fill-danger" };
+const tone = (rule: number) => RULE_TONES[rule % RULE_TONES.length] ?? FALLBACK_TONE;
+
 /** An axis number in its metric's own form: whole numbers with dots, rates with a comma. */
 const tick = (v: number) => (Number.isInteger(v) ? integer(v) : decimal(v));
 
@@ -81,7 +94,7 @@ export function Strips({
                 height={g.bottom - g.top}
                 className="fill-accent-tint"
               />
-              <text x={band.x + 3} y={g.top + 9} className="fill-fg text-[11px] font-semibold">
+              <text x={band.x + 3} y={g.top + 11} className="fill-fg text-[14px] font-semibold">
                 {band.id}
               </text>
             </g>
@@ -89,11 +102,11 @@ export function Strips({
           <path d={g.grid} fill="none" strokeWidth={1} className="stroke-line" />
 
           {/* The episode lane: one row per rule, at the top. */}
-          <text x={0} y={LANE.top - 12} className="fill-fg text-[13px] font-semibold">
+          <text x={0} y={LANE.top - 12} className="fill-fg text-[15px] font-semibold">
             {STRIPS_VI.lane}
           </text>
           {rules.length === 0 && (
-            <text x={VIEW.left} y={LANE.top + 8} className="fill-fg-muted text-[11px]">
+            <text x={VIEW.left} y={LANE.top + 10} className="fill-fg-muted text-[14px]">
               {STRIPS_VI.noRules}
             </text>
           )}
@@ -103,7 +116,7 @@ export function Strips({
               x={VIEW.left - 6}
               y={LANE.top + i * LANE.row + LANE.bar}
               textAnchor="end"
-              className="fill-fg-muted text-[10px]"
+              className="fill-fg-muted text-[14px]"
             >
               {STRIPS_VI.row(i)}
             </text>
@@ -124,14 +137,19 @@ export function Strips({
 
           {g.strips.map((s) => (
             <g key={s.metric} data-cr-strip={s.metric}>
-              <text x={0} y={s.top - 10} className="fill-fg text-[13px] font-semibold">
+              <text x={0} y={s.top - 10} className="fill-fg text-[15px] font-semibold">
                 {STRIPS_VI.strip(s.metric)}
+                {s.clipped && (
+                  <tspan data-cr-clipped="" className="fill-fg-muted text-[14px] font-normal">
+                    {` · ${STRIPS_VI.clipped}`}
+                  </tspan>
+                )}
               </text>
               <text
                 x={VIEW.left - 6}
                 y={s.top + 4}
                 textAnchor="end"
-                className="fill-fg-muted text-[11px] tabular-nums"
+                className="fill-fg-muted text-[14px] tabular-nums"
               >
                 {tick(s.domain[1])}
               </text>
@@ -139,7 +157,7 @@ export function Strips({
                 x={VIEW.left - 6}
                 y={s.bottom}
                 textAnchor="end"
-                className="fill-fg-muted text-[11px] tabular-nums"
+                className="fill-fg-muted text-[14px] tabular-nums"
               >
                 {tick(s.domain[0])}
               </text>
@@ -155,9 +173,22 @@ export function Strips({
                 data-cr-line=""
                 d={s.line}
                 fill="none"
-                strokeWidth={1.5}
-                className="stroke-brand"
+                strokeWidth={1}
+                className="stroke-brand/60"
               />
+              {/* What each long-window rule compares: its own trailing value. */}
+              {s.values.map((v) => (
+                <g key={v.rule} data-cr-rule-value={v.rule}>
+                  <path d={v.d} fill="none" strokeWidth={1.5} className={tone(v.rule).stroke} />
+                  <text
+                    x={VIEW.left + 2}
+                    y={v.labelY - 4}
+                    className={`${tone(v.rule).fill} text-[14px] font-semibold`}
+                  >
+                    {STRIPS_VI.mark(v.rule)}
+                  </text>
+                </g>
+              ))}
               {s.baselines.map((b) => (
                 <g key={b.rule} data-cr-baseline={b.rule}>
                   <path
@@ -165,13 +196,13 @@ export function Strips({
                     fill="none"
                     strokeWidth={1.5}
                     strokeDasharray="2 3"
-                    className="stroke-warning"
+                    className={tone(b.rule).stroke}
                   />
                   <text
                     x={RIGHT - 2}
                     y={b.labelY - 4}
                     textAnchor="end"
-                    className="fill-warning text-[10px] font-semibold"
+                    className={`${tone(b.rule).fill} text-[14px] font-semibold`}
                   >
                     {STRIPS_VI.mark(b.rule)}
                   </text>
@@ -186,13 +217,13 @@ export function Strips({
                     y2={t.y}
                     strokeWidth={1.5}
                     strokeDasharray="6 4"
-                    className="stroke-danger"
+                    className={tone(t.rule).stroke}
                   />
                   <text
                     x={RIGHT - 2}
                     y={t.y - 4}
                     textAnchor="end"
-                    className="fill-danger text-[10px] font-semibold"
+                    className={`${tone(t.rule).fill} text-[14px] font-semibold`}
                   >
                     {STRIPS_VI.mark(t.rule)}
                   </text>
@@ -202,7 +233,7 @@ export function Strips({
           ))}
 
           {/* The shared 14-day axis. */}
-          <text x={0} y={AXIS_Y} className="fill-fg-muted text-[11px]">
+          <text x={0} y={AXIS_Y} className="fill-fg-muted text-[14px]">
             {STRIPS_VI.day}
           </text>
           {g.days.map((d, index) => (
@@ -211,7 +242,7 @@ export function Strips({
               x={d.x}
               y={AXIS_Y}
               textAnchor={index === lastDay ? "end" : "middle"}
-              className="fill-fg-muted text-[11px] tabular-nums"
+              className="fill-fg-muted text-[14px] tabular-nums"
             >
               {d.label}
             </text>
@@ -238,10 +269,11 @@ const DOTTED = "inline-block w-4 shrink-0 border-t-2 border-dotted";
 const BOX = "inline-block size-3 shrink-0";
 
 const LEGEND: readonly LegendItem[] = [
-  { label: STRIPS_VI.hourly, mark: `${LINE} bg-brand` },
+  { label: STRIPS_VI.hourly, mark: `${LINE} bg-brand/60` },
   { label: STRIPS_VI.spread, mark: `${BOX} bg-brand/15` },
-  { label: STRIPS_VI.threshold, mark: `${DASHED} border-danger` },
-  { label: STRIPS_VI.baseline, mark: `${DOTTED} border-warning` },
+  { label: STRIPS_VI.ruleValue, mark: `${LINE} bg-fg` },
+  { label: STRIPS_VI.threshold, mark: `${DASHED} border-fg` },
+  { label: STRIPS_VI.baseline, mark: `${DOTTED} border-fg` },
   { label: STRIPS_VI.episode, mark: `${BOX} bg-danger` },
   { label: STRIPS_VI.weekend, mark: `${BOX} bg-subtle border border-line` },
 ];

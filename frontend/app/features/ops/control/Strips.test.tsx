@@ -35,6 +35,34 @@ describe("the strips", () => {
     expect(container.querySelector('[data-cr-baseline="0"] path')?.getAttribute("d")).toMatch(/^M/);
   });
 
+  it("draws each long-window rule's own value on its strip, in its tone, labelled L{n}", () => {
+    const { container } = show(REFERENCE);
+    const values = [...container.querySelectorAll("[data-cr-rule-value]")].map(
+      (node) =>
+        `${node.getAttribute("data-cr-rule-value")}@${node.closest("[data-cr-strip]")?.getAttribute("data-cr-strip")}`,
+    );
+    // REFERENCE: P95 (1 h), tu_choi (1 h) and 5xx (1 h); số chuỗi is a 5-minute rule.
+    expect(values.sort()).toEqual(["0@p95_ms", "1@tu_choi", "3@loi_5xx"]);
+    const first = container.querySelector('[data-cr-rule-value="1"]');
+    expect(first?.querySelector("path")?.getAttribute("class")).toBe("stroke-warning");
+    expect(first?.textContent).toBe("L2");
+    expect(container.querySelector('[data-cr-threshold="1"] line')?.getAttribute("class")).toBe(
+      "stroke-warning",
+    );
+  });
+
+  it("writes every label at 14 units or more (about 12 px beside the table at 1280), and says where the spread is cut", () => {
+    const { container } = show(STARTER);
+    const sizes = [...container.querySelectorAll("svg text, svg tspan")].map((node) =>
+      Number(/text-\[(\d+)px\]/.exec(node.getAttribute("class") ?? "")?.[1]),
+    );
+    expect(sizes.length).toBeGreaterThan(20);
+    for (const size of sizes) expect(size).toBeGreaterThanOrEqual(14);
+    const clipped = container.querySelector('[data-cr-strip="loi_5xx"] [data-cr-clipped]');
+    expect(clipped?.textContent).toBe(" · vùng nhạt bị cắt ở mép trên");
+    expect(container.querySelector('[data-cr-strip="so_chuoi"] [data-cr-clipped]')).toBeNull();
+  });
+
   it("marks every episode in the lane, by rule, with the merged count", () => {
     const { container, episodes } = show(STARTER);
     const marks = [...container.querySelectorAll("rect[data-cr-episode]")];
