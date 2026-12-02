@@ -125,7 +125,7 @@ Bốn người đứng trong khuôn viên, nói được ngay cả khi khu của
 
 ### Cô Thục (`operator`): trực trạm vận hành
 
-- **Vai:** trực trạm chiller sau nhà chính; chi phí, độ trễ theo phân vị, báo động, che PII trong log.
+- **Vai:** trực trạm chiller sau nhà chính; chi phí, độ trễ theo phân vị, báo động, nhãn metric và PII.
 - **Giọng:** điềm tĩnh, nói bằng xác suất và phân vị, không thích chữ "trung bình". Xưng "cô", gọi "em".
 - **Áo:** áo khoác mỏng xanh xô thơm, quần tối.
 - **Lời chào (sửa 2026-12-02, khi Phòng điều khiển xây xong):** hai lượt, chỉ hứa điều hai màn của khu dạy: giữ trợ lý chạy ổn lúc đông người (Giờ cao điểm) và đặt báo động (Phòng điều khiển). Câu về báo động là một trong ba lượt cũ được đưa lại.
@@ -133,7 +133,7 @@ Bốn người đứng trong khuôn viên, nói được ngay cả khi khu của
   - "Cô dạy hai việc: giữ trợ lý chạy ổn lúc đông người, và đặt báo động để biết nó hỏng trước khi người dùng kịp kêu. Con số cô tin là của người chờ lâu nhất, không phải trung bình."
 - **Khi Trạm vận hành mở (thêm 2026-12-02, sửa 2026-12-02 khi có Phòng điều khiển):** cô dẫn tới khu `operations` (nút "Vào Trạm vận hành" trong hộp thoại), bàn giao Giờ cao điểm cho anh Tùng và giữ Phòng điều khiển cho mình. Trạm không có toà nhà: nhãn "Trạm vận hành" trên khuôn viên đứng ngay trên đầu cô. Ba lượt khi khu mở, mỗi lần ghé một lượt; mỗi lượt xưng "cô" hoặc gọi "em":
   - Hai phòng (giữ ý cũ về thử lại): "Trạm có hai phòng rồi: anh Tùng đang chờ em ở bảng đèn giờ cao điểm, còn phòng điều khiển cô giữ. Thử lại dồn dập lúc máy chủ quá tải chỉ làm hàng chờ dài thêm."
-  - Báo động ồn và rò rỉ chậm (lượt cũ **"Báo động theo điều người dùng thấy, đừng theo từng con số nhảy…"**, sửa 2026-12-02): "Cô chỉ báo động theo P95 người dùng thấy, không theo từng điểm nhảy: đêm nào cũng kêu thì chẳng ai dậy nữa. Chỗ rò chậm thì ngưỡng cố định bỏ lỡ, em thử so với cùng giờ tuần trước." Ứng với mục tiêu học 1, 3 và 4 của [control-room.md](control-room.md).
+  - Báo động ồn và rò rỉ chậm (lượt cũ **"Báo động theo điều người dùng thấy, đừng theo từng con số nhảy…"**, sửa 2026-12-02; sửa lần hai: nhắc cả tỉ lệ từ chối, vì chất lượng là một metric, và chú giải P95): "Cô báo động theo điều người dùng thấy, như P95 (người thứ 95 trong 100 phải chờ bao lâu) và tỉ lệ từ chối, không theo từng điểm nhảy: đêm nào cũng kêu thì chẳng ai dậy nữa. Chỗ rò chậm thì ngưỡng cố định bỏ lỡ, em thử so với cùng giờ của 7 ngày trước." Ứng với mục tiêu học 1 đến 4 của [control-room.md](control-room.md); nền là trung vị của cùng khung giờ trong 7 ngày trước.
   - Nhãn metric và PII (lượt cũ **"Che số điện thoại trước khi ghi log, đừng để sau…"**, sửa 2026-12-02): "Em đừng gắn mã người dùng làm nhãn metric: vừa tốn tiền, vừa lộ người dùng. Mỗi người một nhãn là mỗi người một chuỗi số riêng, hoá đơn giám sát phình theo." Ứng với mục tiêu học 5 của control-room.md; lượt che số điện thoại trong log không còn, vì màn này không dạy nó.
   - Ba lượt cũ về báo động và PII (lời chào thứ hai và hai lượt khi khu mở) đã được đưa lại, mỗi lượt viết lại cho khớp màn. Hai lượt cũ của Giờ cao điểm nhường chỗ: phân vị thứ 95 ("một trăm người thì người thứ chín mươi lăm chờ bao nhiêu giây") đã nằm trong lượt báo động, còn chuyện model dự phòng đã có ở chính màn Giờ cao điểm. Bài test giữ mỗi bộ lượt ở ba (`npcs.test.ts`).
 

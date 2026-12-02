@@ -143,8 +143,24 @@ describe("linesFor", () => {
       expect(alerts).toMatch(/báo động/u);
       expect(alerts).toMatch(/đêm nào cũng kêu/u);
       expect(alerts).toMatch(/rò chậm/u);
-      expect(alerts).toMatch(/cùng giờ/u);
+      // The grader's baseline: the median of the same time slot over the previous 7 days.
+      expect(alerts).toContain("cùng giờ của 7 ngày trước");
+      expect(` ${operator.open.join(" ")}`).not.toMatch(/tuần trước/u);
       expect(operator.greeting[1]).toMatch(/báo động/u);
+    });
+
+    it("names quality beside latency: the refusal rate, and never a lone P95 rule", () => {
+      // Lesson 2 of control-room.md: refusals are a metric no 5xx reports, and one P95 rule
+      // loses star 1. Her lines say so somewhere, and none says she alerts on P95 alone.
+      expect(turns.some((line) => line.includes("tỉ lệ từ chối"))).toBe(true);
+      for (const line of turns) {
+        expect(line, line).not.toMatch(/chỉ[^.?!:]*P95/u);
+        expect(line, line).not.toMatch(/P95[^.?!:]*(là đủ|thôi)/u);
+      }
+    });
+
+    it("glosses P95 in the alert turn: the 95th person of a hundred", () => {
+      expect(operator.open[1]).toContain("người thứ 95 trong 100");
     });
 
     it("gives the label turn back: a user id as a metric label costs money and exposes people", () => {

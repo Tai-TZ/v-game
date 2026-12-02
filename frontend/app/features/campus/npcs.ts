@@ -80,7 +80,7 @@ export const NPC_ROLES: Readonly<Record<NpcId, NpcRole>> = {
     ],
     open: [
       "Trạm có hai phòng rồi: anh Tùng đang chờ em ở bảng đèn giờ cao điểm, còn phòng điều khiển cô giữ. Thử lại dồn dập lúc máy chủ quá tải chỉ làm hàng chờ dài thêm.",
-      "Cô chỉ báo động theo P95 người dùng thấy, không theo từng điểm nhảy: đêm nào cũng kêu thì chẳng ai dậy nữa. Chỗ rò chậm thì ngưỡng cố định bỏ lỡ, em thử so với cùng giờ tuần trước.",
+      "Cô báo động theo điều người dùng thấy, như P95 (người thứ 95 trong 100 phải chờ bao lâu) và tỉ lệ từ chối, không theo từng điểm nhảy: đêm nào cũng kêu thì chẳng ai dậy nữa. Chỗ rò chậm thì ngưỡng cố định bỏ lỡ, em thử so với cùng giờ của 7 ngày trước.",
       "Em đừng gắn mã người dùng làm nhãn metric: vừa tốn tiền, vừa lộ người dùng. Mỗi người một nhãn là mỗi người một chuỗi số riêng, hoá đơn giám sát phình theo.",
     ],
   },

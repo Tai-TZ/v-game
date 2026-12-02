@@ -3,7 +3,7 @@
 - **Ngày:** 2026-12-02.
 - **Trạng thái:** chủ dự án chọn "Phòng điều khiển" sau PR #117. Chủ dự án đã giao builder tự chọn cách làm từ yêu cầu trước ("bạn tự chọn rồi làm luôn đi"), nên mọi điểm ở đây là quyết định của builder; chủ dự án có thể đổi.
 - **Nguồn:**
-  - phác thảo ở [`rush-hour.md` §10](../../content/scenarios/rush-hour.md#10-level-thứ-hai-của-khu-phác-thảo-phòng-điều-khiển);
+  - phác thảo ở [`rush-hour.md` §10](../../content/scenarios/rush-hour.md#10-level-thứ-hai-của-khu-phòng-điều-khiển-đã-xây-2026-12-02);
   - vai cô Thục ở [`npc-cast.md`](../../content/scenarios/npc-cast.md) (báo động, chi phí, che PII trong log);
   - kiến trúc màn mô phỏng của [Giờ cao điểm](2026-12-01-ops-rush-hour-design.md).
 - **Tài liệu này là kịch bản.** Bản sao để đọc nằm ở `docs/content/scenarios/control-room.md` (Task 1 viết).
