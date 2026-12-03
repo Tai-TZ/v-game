@@ -75,9 +75,10 @@ Giữ đúng kịch bản §7:
   - không bản ghi hết hạn, hỏng mã hoá, hoặc chứa PII chưa che nào nằm trong top 3;
   - top 3 không có hai bản cùng nội dung (so sau NFC).
 - **Sao 1:** ≥ 8/10 câu đạt.
-- **Sao 2:** sau hai lần chạy, kho có đúng số bản ghi hợp lệ và lần chạy thứ hai không thêm bản nào.
+- **Sao 2** (sửa 2026-12-03): sau hai lần chạy, kho chứa đúng tập bản ghi hợp lệ, mỗi bản ghi một lần, không có hai bản cùng nội dung (so sau NFC), và lần chạy thứ hai thêm 0 bản. Chỉ đếm số bản ghi thì không đủ: lưới dò tìm ra những cấu hình đủ số bản mà vẫn sai một bài học §2.
 - **Sao 3:** cả hai câu bẫy đạt, và kho không có PII chưa che.
 - Sao 2 và 3 chỉ tính khi có sao 1.
+- **Truy xuất** (sửa 2026-12-03): top 3 hiện mỗi mã bản ghi một lần; khi `noi_them` cất một mã hai lần, bản cất trước thắng. Kho nhân đôi vì thế không chiếm thùng của câu hỏi mà trượt sao 2. Hai mã khác nhau cùng nội dung, như `tb-07` và `tb-07b`, vẫn là hai ứng viên.
 
 **Cổng hiệu chỉnh** (test bảng):
 - Lời giải mẫu đạt 3 sao.

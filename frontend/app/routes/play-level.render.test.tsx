@@ -36,7 +36,7 @@ describe("the level route for a simulation level", () => {
     // The Suspense fallback first: the level's name and brief, never the workbench.
     expect(container.querySelector("[data-ops-placeholder]")).not.toBeNull();
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Giờ cao điểm");
-    expect(screen.getByText("Đang mở trạm…").getAttribute("role")).toBe("status");
+    expect(screen.getByText("Đang mở màn…").getAttribute("role")).toBe("status");
     expect(container.querySelector("[style]")).toBeNull();
     // The page's own width, so nothing jumps when the page replaces it.
     const width = () => container.querySelector("main")?.className.match(/max-w-\w+/)?.[0];

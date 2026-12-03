@@ -1,3 +1,4 @@
+import type { SimulationLevel } from "~/features/workbench/api";
 import type { Zone } from "~/features/zones/schema";
 
 import { SIM_LEVELS } from "./levels";
@@ -44,4 +45,16 @@ export function simZone(zoneId: string): Zone | null {
       status: "open" as const,
     }));
   return { id: zoneId, ...zone, concepts: [...zone.concepts], status: "open", levels };
+}
+
+/**
+ * The simulation levels of a zone the API draws, such as the Library's Cổng nạp liệu: what its
+ * page can still offer while the API sleeps (final review M1). Empty for a zone with none, and
+ * for a zone with a bundled page, which `simZone` draws whole.
+ */
+export function simLevelsIn(zoneId: string): SimulationLevel[] {
+  if (Object.hasOwn(SIM_ZONES, zoneId)) return [];
+  return Object.entries(SIM_LEVELS)
+    .filter(([, level]) => level.zoneId === zoneId)
+    .map(([id, level]) => ({ id, ...level, concepts: [...level.concepts] }));
 }

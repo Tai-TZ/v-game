@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 
+import { mulberry32, type Rng } from "../ops/rng";
 import {
+  FIELDS,
   MIN_WORDS_VALUES,
   moveStation,
   NAIVE,
+  PII_MODES,
   REFERENCE,
   STARTER,
   STATION_KINDS,
+  UPSERT_MODES,
   WORKED_EXAMPLE,
   withStation,
   type Pipeline,
+  type Station,
 } from "./config";
 import { CASES, RECORDS } from "./content";
 import {
@@ -24,27 +29,44 @@ import {
 import { gradeCases } from "./grade";
 import { runTwice } from "./pipeline";
 
-/** A small deterministic generator, so the sweep is the same on every run. */
-function* pipelines(count: number): Generator<Pipeline> {
-  let seed = 7;
-  const next = (n: number) => {
-    seed = (seed * 1103515245 + 12345) % 2147483648;
-    return seed % n;
+/** A random station setting: on or off, with knobs drawn whatever the switch says. */
+function randomStation(rng: Rng, on: boolean): Partial<Station> {
+  return {
+    on,
+    fields: FIELDS.filter(() => rng.next() < 0.5),
+    min: MIN_WORDS_VALUES[rng.int(0, MIN_WORDS_VALUES.length - 1)] ?? 0,
+    mode: PII_MODES[rng.int(0, PII_MODES.length - 1)] ?? "che",
   };
-  for (let i = 0; i < count; i += 1) {
-    let p: Pipeline = { ...STARTER, upsert: next(2) === 0 ? "noi_them" : "ghi_de_theo_ma" };
-    for (const kind of STATION_KINDS) {
-      p = withStation(p, kind, {
-        on: next(2) === 0,
-        fields: (["noi_dung", "ngay_ban_hanh", "hieu_luc_den"] as const).filter(
-          () => next(2) === 0,
-        ),
-        min: MIN_WORDS_VALUES[next(MIN_WORDS_VALUES.length)] ?? 0,
-        mode: next(2) === 0 ? "che" : "chan",
-      });
+}
+
+/**
+ * A deterministic sweep (mulberry32, so the same pipelines on every run). Each random pipeline
+ * is followed by a twin that differs only in what cannot act: the off stations' knobs and
+ * places. The twins make sure the sweep meets the same key twice; the random orders make
+ * sure two different orders of the same acting stations meet too.
+ */
+function* pipelines(count: number): Generator<Pipeline> {
+  const rng = mulberry32(7);
+  for (let i = 0; i < count; i += 2) {
+    let p: Pipeline = { ...STARTER, upsert: UPSERT_MODES[rng.int(0, 1)] ?? "noi_them" };
+    for (const kind of STATION_KINDS)
+      p = withStation(p, kind, randomStation(rng, rng.next() < 0.6));
+    const shuffled = [...p.order];
+    for (let j = shuffled.length - 1; j > 0; j -= 1) {
+      const k = rng.int(0, j);
+      const a = shuffled[j];
+      const b = shuffled[k];
+      if (a && b) [shuffled[j], shuffled[k]] = [b, a];
     }
-    for (let k = 0; k < 4; k += 1) p = moveStation(p, STATION_KINDS[next(7)] ?? "pii", next(7));
+    p = { ...p, order: shuffled };
     yield p;
+    if (i + 1 >= count) break;
+    let twin = p;
+    for (const s of p.order.filter((st) => !st.on)) {
+      twin = withStation(twin, s.kind, randomStation(rng, false));
+      twin = moveStation(twin, s.kind, rng.int(0, STATION_KINDS.length - 1));
+    }
+    yield twin;
   }
 }
 
@@ -95,15 +117,36 @@ describe("the pipeline's key", () => {
   });
 
   it("is canonical: one key, one run and one grade, over a sweep of pipelines", () => {
+    const count = 400;
     const byKey = new Map<string, string>();
-    for (const p of pipelines(400)) {
+    const seen = { append: 0, overwrite: 0, mask: 0, block: 0, mixed: 0, orders: 0 };
+    const orderOf = new Map<string, string>();
+    for (const p of pipelines(count)) {
       const key = pipelineKey(p);
-      const seen = byKey.get(key);
+      const before = byKey.get(key);
       const out = outcome(p);
-      if (seen !== undefined) expect(out, key).toBe(seen);
+      if (before !== undefined) expect(out, key).toBe(before);
       byKey.set(key, out);
+      seen[p.upsert === "noi_them" ? "append" : "overwrite"] += 1;
+      const pii = p.order.find((s) => s.kind === "pii");
+      if (pii?.on) seen[pii.mode === "chan" ? "block" : "mask"] += 1;
+      if (p.order.some((s) => s.on) && p.order.some((s) => !s.on)) seen.mixed += 1;
+      // Two keys with the same acting stations in another order.
+      const set = key.split("|")[0]?.split(".").sort().join(".") ?? "";
+      const other = orderOf.get(set);
+      if (other !== undefined && other !== key) seen.orders += 1;
+      orderOf.set(set, key);
     }
-    expect(byKey.size).toBeGreaterThan(100); // the sweep did reach many pipelines
+    // The sweep reached many pipelines, and met keys more than once.
+    expect(byKey.size).toBeGreaterThan(150);
+    expect(byKey.size).toBeLessThan(count);
+    // Both upsert modes, both PII modes, and conveyors mixing on and off stations.
+    expect(seen.append).toBeGreaterThan(50);
+    expect(seen.overwrite).toBeGreaterThan(50);
+    expect(seen.mask).toBeGreaterThan(30);
+    expect(seen.block).toBeGreaterThan(30);
+    expect(seen.mixed).toBeGreaterThan(count / 2);
+    expect(seen.orders).toBeGreaterThan(10);
   });
 });
 

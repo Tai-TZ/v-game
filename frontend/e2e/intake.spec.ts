@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
-import type { Page } from "@playwright/test";
+import type { Page, Route } from "@playwright/test";
 
-import { bundleReport, expect, mockApi, test } from "./fixtures";
+import { bundleReport, expect, mockApi, seedDetail, test } from "./fixtures";
 
 /**
  * Thư viện · Cổng nạp liệu (intake-gate.md; library-intake design §3): a 0-call simulation in
@@ -46,6 +46,26 @@ for (const viewport of VIEWPORTS) {
         "Em nạp hết cho nhanh ạ. Lọc làm gì cho mất công.",
       );
       expect(asked.filter((path) => !path.startsWith("/api/health"))).toEqual([]);
+    });
+
+    test("opens from the Library's page while every zone request is aborted", async ({ page }) => {
+      // A sleeping API (final review M1): the Library's page cannot load, yet its intake room
+      // runs in the browser, so the page lists it and it opens.
+      await page.route("**/api/zones**", (route) => route.abort());
+      await page.goto("/play/library");
+      const waking = page.locator("[data-zone-waking]");
+      await expect(waking.getByText("Các màn không cần máy chủ vào được ngay:")).toBeVisible();
+      await expect(waking.getByRole("button", { name: "Thử lại" })).toBeVisible();
+      await expect(waking.getByRole("link", { name: /^Vào màn / })).toHaveCount(1);
+      expect(await sideways(page)).toBe(0);
+      const axe = await new AxeBuilder({ page }).analyze();
+      expect(
+        axe.violations.filter((v) => v.impact === "serious" || v.impact === "critical"),
+      ).toEqual([]);
+      await waking.getByRole("link", { name: "Vào màn Cổng nạp liệu" }).click();
+      await expect(page).toHaveURL(/\/play\/library\/library-intake$/);
+      await expect(page.getByRole("heading", { level: 1, name: "Cổng nạp liệu" })).toBeVisible();
+      await expect(page.locator("[data-intake-station]")).toHaveCount(7);
     });
 
     test("reorders by keyboard, runs twice and lights the 3 visible cases, within the width", async ({
@@ -337,3 +357,30 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+test("the Library's page lists the intake room while the server wakes, then the whole zone", async ({
+  page,
+  consoleErrors,
+}) => {
+  // The zone request hangs like a sleeping free instance, then answers.
+  let held: Route | undefined;
+  await page.route("**/api/zones/*", (route) => {
+    held = route;
+  });
+  await page.goto("/play/library");
+  const waking = page.locator("[data-zone-waking]");
+  await expect(
+    page.getByRole("heading", { level: 1, name: "Máy chủ đang khởi động" }),
+  ).toBeVisible();
+  await expect(waking.getByRole("link", { name: "Vào màn Cổng nạp liệu" })).toHaveAttribute(
+    "href",
+    "/play/library/library-intake",
+  );
+  await expect(waking.getByText("khi máy chủ sẵn sàng")).toBeVisible();
+  const reply = seedDetail("library");
+  await held?.fulfill({ status: reply.status, json: reply.body });
+  await expect(page.getByRole("heading", { level: 1, name: "Thư viện" })).toBeVisible();
+  await expect(page.locator("[data-zone-waking]")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /^Vào màn / })).toHaveCount(4);
+  expect(consoleErrors).toEqual([]);
+});

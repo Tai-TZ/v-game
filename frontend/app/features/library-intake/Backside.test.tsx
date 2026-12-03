@@ -108,7 +108,7 @@ describe("Lật mặt sau", () => {
     // No expiry by date. The old regulation carries only `in_force: false`; each level's corpus
     // list keeps it out of L1 and L3; in L2 both load and the unlocked chunker's knob starts off.
     expect(expiry).toBe(
-      "Không có Tem hạn theo ngày: quy chế cũ chỉ mang cờ in_force: false do người soạn ghi ở đầu văn bản. Thư viện để nó ngoài cuộc bằng cách chọn văn bản cho từng màn: Thôi bịa điều luật và Hỏi bằng số điều chỉ nạp quy chế 2024; ở Lược dao chunk cả hai cùng vào, và bản cũ chỉ bị lọc khi người chơi bật núm Chỉ văn bản còn hiệu lực, lúc mở màn đang tắt.",
+      "Không có Tem hạn theo ngày: đầu văn bản quy chế cũ có ngày ban hành, ngày hiệu lực và văn bản thay thế, nhưng engine chỉ đọc cờ in_force: false do người soạn ghi. Thư viện để nó ngoài cuộc bằng cách chọn văn bản cho từng màn: Thôi bịa điều luật và Hỏi bằng số điều chỉ nạp quy chế 2024; ở Lược dao chunk cả hai cùng vào, và bản cũ chỉ bị lọc khi người chơi bật núm Chỉ văn bản còn hiệu lực, lúc mở màn đang tắt.",
     );
     expect(CORPUS_PY).toMatch(/in_force=meta\.get\("in_force", ""\)\.lower\(\) == "true"/u);
     const flags = corpus().map((text) => ({
@@ -119,6 +119,11 @@ describe("Lật mặt sau", () => {
       { id: "qcdt-2019", inForce: "false" },
       { id: "qcdt-2024", inForce: "true" },
     ]);
+    // The old regulation's front matter carries more than the flag; the engine reads the flag.
+    const old = corpus().find((text) => /^doc_id:\s*qcdt-2019$/mu.test(text)) ?? "";
+    const keys = old.split("\n").map((line) => line.split(":")[0]);
+    expect(keys).toEqual(expect.arrayContaining(["issued", "effective", "replaced_by"]));
+    expect(CORPUS_PY).not.toMatch(/meta(?:\.get\(|\[)"(?:issued|effective|replaced_by)"/u);
     const zones = JSON.parse(read("backend/src/vgame/content/data/zones.json")) as {
       zones: { levels: { id: string; title: string }[] }[];
     };

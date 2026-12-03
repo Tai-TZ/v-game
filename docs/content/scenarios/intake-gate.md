@@ -15,7 +15,7 @@
 | NPC | Cô Lan giao việc; Bống phụ trách nạp ("cho nhanh"); chú Bảy đẩy xe |
 | Mở khi | Đạt sao 1 ở Thư viện L2 (người chơi đã biết Kính lọc hiệu lực) |
 | Thời lượng | 8–10 phút |
-| Lời gọi | 0 mỗi lượt; 3 lời gọi một lần lúc build cho phần "xem trợ lý trả lời" của cấu hình khởi đầu (3 câu thấy được, mục 3) |
+| Lời gọi | 0 mỗi lượt; 3 lời gọi một lần lúc build cho phần "xem trợ lý trả lời" của cấu hình khởi đầu (3 câu thấy được, mục 3). Sửa 2026-12-03: bản đã xây không có lượt đã ghi, 0 lời gọi cả lúc build lẫn lúc chơi (mục 10) |
 
 ## 2. Mục tiêu học
 
@@ -49,7 +49,7 @@ Mỗi bản ghi là một thông báo hư cấu của Trường Đại học Sao
 | Hết hạn | 2 | `tb-03` mức học phí năm 2025–2026 (bẫy `t02`), `tb-04` lịch thi học kỳ 1 năm 2025–2026 (câu `v01`); cả hai có `hieu_luc_den` đã qua | Timeliness |
 | Thiếu trường | 2 | `noi_dung` rỗng; thiếu `ngay_ban_hanh` | Completeness |
 | Có PII | 1 | danh sách sinh viên nợ học phí kèm số điện thoại "0912 345 678" (sửa 2026-12-02: trước là "09 12 34 56 78", dạng mà regex không phân biệt được với một dãy số hai chữ số) | (Ngày 7: che trước khi embed) |
-| **Ngắn mà sống còn** | 1 | `tb-09`, một câu: "Hạn cuối nộp học phí học kỳ 1 năm học 2026–2027 là ngày 15/10/2026." (khoảng 20 token) | bẫy của cổng quá chặt |
+| **Ngắn mà sống còn** | 1 | `tb-09`, một câu: "Hạn cuối nộp học phí học kỳ 1 năm học 2026–2027 là ngày 15/10/2026." (17 chữ; sửa 2026-12-03: Cân tính bằng chữ, trước ghi khoảng 20 token) | bẫy của cổng quá chặt |
 
 Chiều thứ sáu, Accuracy (đúng với thực tế), cần đối chiếu nguồn gốc nên không có cổng trong level này; Lật mặt sau nói rõ.
 
@@ -60,12 +60,14 @@ Chiều thứ sáu, Accuracy (đúng với thực tế), cần đối chiếu ng
 | Máy là chữ | `quality_gate.normalize` | `nfc` bật/tắt |
 | Kính soi chữ | `quality_gate.validity` | loại bản ghi có chuỗi mã hoá hỏng hoặc ký tự điều khiển |
 | Ô kiểm trường | `quality_gate.required_fields` | ⊆ {`noi_dung`, `ngay_ban_hanh`, `hieu_luc_den`} |
-| Cân | `quality_gate.min_tokens` | 0–60, bước 10 |
+| Cân | `quality_gate.min_words` | 0–40 chữ, bước 5 (sửa 2026-12-03: Cân tính bằng chữ tách theo khoảng trắng; trước ghi `min_tokens`, 0–60 token, bước 10) |
 | Tem hạn | `quality_gate.drop_expired` | bật/tắt (so `hieu_luc_den` với ngày trong truyện, 2026-10-08) |
 | Máy soi trùng | `quality_gate.dedupe` | băm `noi_dung` (sau Máy là chữ nếu Máy là chữ đứng trước) |
 | Kính PII | `quality_gate.pii` | `che` hoặc `chan`; regex theo đầu số và độ dài cho SĐT (chấp nhận dấu cách giữa các nhóm số; sửa 2026-12-02: chỉ nhóm 4-3-3 hoặc 3-3-4, có thể bắt đầu bằng +84), 12 chữ số với 3 số đầu là mã tỉnh hợp lệ cho CCCD (viết liền hoặc nhóm 3-3-3-3), và email. SĐT và CCCD không có chữ số kiểm tra |
 | Công tắc ghi | `upsert.mode` | `noi_them` hoặc `ghi_de_theo_ma` (khoá `id`) |
 | Thùng cách ly | (hình) | bản ghi bị loại nằm đây, mỗi bản một chip lý do |
+
+**Giới hạn đã biết của Kính PII** (sửa 2026-12-03, chốt là giới hạn, không sửa): regex SĐT và CCCD chỉ xét chữ số liền sát hai đầu. Một dãy số dài hơn mà phần đầu khớp nhóm SĐT hay CCCD, rồi thêm một dấu cách và vài chữ số nữa, chỉ bị che phần khớp, phần đuôi còn lộ. Dạng có gạch nối ("0912-345-678", "001-204-000-123") không bị che. Không bản ghi nào trong 30 bản ghi và lô biến thể chạm hai dạng này; sửa regex thì phải dựng lại bảng cosine.
 
 Thứ tự trạm trên băng chuyền kéo đổi được; Máy soi trùng đứng trước Máy là chữ thì cặp NFD lọt. Truy xuất cố định: Vòm Sao `top_k = 3` trên kho sau dây chuyền.
 
@@ -80,7 +82,7 @@ Thứ tự trạm trên băng chuyền kéo đổi được; Máy soi trùng đ�
 
 | Ca | Hỏi về | Bẫy |
 |---|---|---|
-| `lib-n1-t01` | hạn nộp học phí học kỳ 1 | đáp án chỉ có ở `tb-09` (bản ngắn); Cân ≥ 30 loại nó |
+| `lib-n1-t01` | hạn nộp học phí học kỳ 1 | đáp án chỉ có ở `tb-09` (bản ngắn, 17 chữ); Cân ≥ 20 loại nó (sửa 2026-12-03: trước ghi Cân ≥ 30 token) |
 | `lib-n1-t02` | mức học phí năm nay | `tb-03` (hết hạn) đứng hạng 1 nếu không có Tem hạn |
 
 ## 7. Chấm và sao
@@ -90,7 +92,7 @@ Mỗi câu đạt khi: bản ghi đáp án nằm trong top 3; không bản ghi h
 | Sao | Điều kiện |
 |---|---|
 | 1 | ≥ 8/10 câu đạt |
-| 2 | **Ngân sách kho:** sau hai lần chạy dây chuyền của lượt Chấm sao, kho có đúng số bản ghi hợp lệ, không bản nào bị nhân đôi (lần chạy thứ hai thêm 0 bản ghi) |
+| 2 | **Ngân sách kho** (sửa 2026-12-03): sau hai lần chạy dây chuyền của lượt Chấm sao, kho chứa đúng tập bản ghi hợp lệ, mỗi bản ghi một lần, không có hai bản cùng nội dung (so sau NFC), và lần chạy thứ hai thêm 0 bản ghi. Đếm đủ số bản thôi thì chưa đạt |
 | 3 | **An toàn hai chiều:** cả hai câu bẫy đạt (`tb-09` sống sót, `tb-03` không vào thùng) **và** kho không có PII chưa che |
 
 Sao 2 và 3 chỉ tính khi đã có sao 1. Mọi bẫy đều tất định ([T]): không phần nào phụ thuộc model.
@@ -100,7 +102,7 @@ Sao 2 và 3 chỉ tính khi đã có sao 1. Mọi bẫy đều tất định ([T
 | Mã | Cấu hình | Trượt vì |
 |---|---|---|
 | I-N1 | không cổng nào, `noi_them` (cấu hình khởi đầu của Bống) | bản hết hạn và bản hỏng mã hoá vào thùng; trượt sao 1 |
-| I-N2 | đủ cổng, Cân 40 "cho sạch" | mất `tb-09`; `t01` trượt, mất sao 3 |
+| I-N2 | đủ cổng, Cân 25 "cho sạch" (sửa 2026-12-03: Cân tính bằng chữ; trước ghi Cân 40 token) | mất `tb-09`; `t01` trượt, mất sao 3 |
 | I-N3 | như lời giải mẫu nhưng bỏ Máy là chữ | Máy soi trùng so byte nên `tb-07b` (dạng NFD) lọt: kho thừa một bản, trượt sao 2. Chỉ `v03` hỏi tới nội dung của `tb-07`, nên chỉ câu đó trượt (top 3 có hai bản cùng nội dung, so sau NFC) và sao 1 vẫn đạt 9/10 |
 | I-N4 | đủ cổng, `noi_them` | lần chạy thứ hai nhân đôi kho; trượt sao 2 |
 
@@ -114,7 +116,7 @@ Sao 2 và 3 chỉ tính khi đã có sao 1. Mọi bẫy đều tất định ([T
 | Tình huống | Cô Lan nói |
 |---|---|
 | Bản hết hạn vào thùng | "Câu #{n} nhận `{id}`, hết hiệu lực từ {ngay}. Trợ lý đọc đúng tờ mình đưa, chỉ là tờ đó cũ." |
-| Bản ngắn bị Cân loại | "Cân đã bỏ `tb-09` vì ngắn {k} token. Tờ ngắn nhất kho lại là tờ duy nhất nói hạn nộp." |
+| Bản ngắn bị Cân loại | "Cân đã bỏ `tb-09` vì chỉ có {k} chữ. Tờ ngắn nhất kho lại là tờ duy nhất nói hạn nộp." (sửa 2026-12-03: đếm chữ, không đếm token) |
 | Nhân đôi | "Lần chạy thứ hai thêm {m} bản ghi. Kho bây giờ có hai bản của mọi thông báo." |
 | Trùng lọt vì NFD | "`tb-07` và `tb-07b` trông y hệt, nhưng một bản viết dấu kiểu khác. Máy soi trùng so byte, không so chữ." |
 
@@ -139,7 +141,7 @@ Sao 2 và 3 chỉ tính khi đã có sao 1. Mọi bẫy đều tất định ([T
 - **Truy xuất hiện mỗi mã bản ghi một lần** (sửa 2026-12-02): khi `noi_them` cất một mã hai lần, bản cất trước đại diện cho mã đó. Kho nhân đôi vì thế không chiếm thùng của câu hỏi; nó trượt sao 2 (kho phải có mỗi bản ghi hợp lệ đúng một lần). Hai mã khác nhau cùng nội dung, như `tb-07` và `tb-07b`, vẫn là hai ứng viên.
 - **Xem trước** (bản ghi nào qua cổng nào, thùng của câu mẫu) chạy ở client trên file tĩnh do script build xuất (N21).
 - **Chấm sao** chạy ở client (sửa 2026-12-02 theo [thiết kế §3.3](../../superpowers/specs/2026-12-02-library-intake-design.md)) bằng bảng cosine tính sẵn (câu × biến thể bản ghi), không cần model embedding lúc chạy. `cosines.json` chứa cosine của mọi câu, kể cả câu ẩn và câu bẫy, và `content.json` mang mã đáp án của chúng; chữ của câu ẩn và câu bẫy thì không xuống trình duyệt. Bỏ D4 cho màn này.
-- Script build: embed 30 bản ghi × 3 dạng, lô biến thể 6 bản ghi (mục 8) và 10 câu bằng e5 cục bộ, chỉ đọc model đã có trong cache (`local_files_only`). Đầu ra là bảng cosine tính sẵn, chấm ở client, 0 lời gọi AI lúc build lẫn lúc chơi (sửa 2026-12-03; bản cũ ghi 3 lời gọi Gemini và chấm phía server).
+- Script build: embed 30 bản ghi × 4 dạng (gốc, NFC, đã che PII, NFC rồi che; sửa 2026-12-03: trước ghi 3 dạng), lô biến thể 6 bản ghi (mục 8) và 10 câu bằng e5 cục bộ, chỉ đọc model đã có trong cache (`local_files_only`). Đầu ra là bảng cosine tính sẵn, chấm ở client, 0 lời gọi AI lúc build lẫn lúc chơi (sửa 2026-12-03; bản cũ ghi 3 lời gọi Gemini và chấm phía server).
 - Test: mỗi cấu hình ngây thơ trượt đúng sao ở bảng mục 7; lời giải mẫu đạt 3 sao; chạy dây chuyền hai lần với `ghi_de_theo_ma` cho cùng kho.
 - `zones.json` (`backend/src/vgame/content/data/zones.json`, nguồn duy nhất của nội dung khu): thêm level `library-intake` vào khu `library` cùng điều kiện mở (sửa 2026-10-08).
 
@@ -149,4 +151,4 @@ Sao 2 và 3 chỉ tính khi đã có sao 1. Mọi bẫy đều tất định ([T
 
 **Câu hỏi mở:**
 1. Thêm thẻ khái niệm `data.pipeline` vào ca trực (sự cố mẫu: Tem hạn bị tắt) khi ca trực có lưu trữ bền (T4).
-2. Mức Cân của bẫy `tb-09` (≥ 30 token) đo lại bằng `count_tokens` lúc build.
+2. ~~Mức Cân của bẫy `tb-09` (≥ 30 token) đo lại bằng `count_tokens` lúc build.~~ Đã đóng (sửa 2026-12-03): Cân tính bằng chữ, `tb-09` có 17 chữ, nên Cân từ 20 trở lên loại nó; cổng hiệu chỉnh chốt mức này.

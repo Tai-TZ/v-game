@@ -7,7 +7,8 @@ import type { SimulationLevel } from "~/features/workbench/api";
 
 /**
  * A simulation level's page while its lazy chunk (OpsLevelPage) loads: the Suspense fallback of
- * the level route. It names the level and says the station is opening; never the workbench. The
+ * the level route. It names the level and says it is opening, in words that fit every zone (an ops
+ * station or the Library's intake room); never the workbench. The
  * frame is the page's own width (6xl), so nothing jumps when the page replaces it. `failed`:
  * the chunk could not load (offline, a stale hash after a deploy) or the page threw.
  */
@@ -26,7 +27,7 @@ export function OpsLevelPlaceholder({
         {failed ? (
           <div role="alert" className="mt-8">
             <p className="text-base font-semibold text-fg">
-              Trạm chưa mở được: phần mô phỏng chưa tải xong.
+              Màn chưa mở được: phần mô phỏng chưa tải xong.
             </p>
             <button
               type="button"
@@ -38,7 +39,7 @@ export function OpsLevelPlaceholder({
           </div>
         ) : (
           <p role="status" className="mt-8 text-base font-semibold text-fg">
-            Đang mở trạm…
+            Đang mở màn…
           </p>
         )}
       </div>
@@ -47,7 +48,7 @@ export function OpsLevelPlaceholder({
 }
 
 /**
- * Keeps the level's name on screen when the station cannot open (final review M6), as
+ * Keeps the level's name on screen when the level cannot open (final review M6), as
  * NightBoundary does for W1's night: the placeholder stays, with a way to try again.
  */
 export class OpsBoundary extends Component<
@@ -61,7 +62,7 @@ export class OpsBoundary extends Component<
   }
 
   override componentDidCatch(error: unknown) {
-    console.error("Operations page failed to open", error);
+    console.error("Simulation level failed to open", error);
   }
 
   override render() {
