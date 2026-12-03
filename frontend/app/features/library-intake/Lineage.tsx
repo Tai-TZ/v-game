@@ -34,7 +34,9 @@ function Item({ item, on }: { item: LineageItem; on: readonly StationKind[] }): 
           <span className="text-fg-muted">
             {LINEAGE_VI.shouldCatch}:{" "}
             <span className="font-semibold text-fg">
-              {item.nfd ? LINEAGE_VI.nfdStation : stationVi("dedupe", on)}
+              {item.nfd
+                ? LINEAGE_VI.nfdStation(stationVi("normalize", on), stationVi("dedupe", on))
+                : stationVi("dedupe", on)}
             </span>
             .
           </span>

@@ -232,7 +232,7 @@ describe("the lineage", () => {
       "tb-04 vào top 3: hết hạn 10/01/2026. Trạm lẽ ra phải chặn: Tem hạn (đang tắt).",
     );
     expect(rows[2]?.textContent).toContain(
-      "tb-07 và tb-07b cùng vào top 3 với cùng nội dung. Trạm lẽ ra phải chặn: Máy là chữ, đặt trước Máy soi trùng.",
+      "tb-07 và tb-07b cùng vào top 3 với cùng nội dung. Trạm lẽ ra phải chặn: Máy là chữ (đang tắt), đặt trước Máy soi trùng (đang tắt).",
     );
     // A hidden case: its number, the record id and the station; no other text.
     expect(rows[3]?.textContent).toBe(
@@ -240,6 +240,21 @@ describe("the lineage", () => {
     );
     for (const row of rows.slice(3)) expect(row.querySelectorAll("p")).toHaveLength(1);
     expectNoHiddenText(container);
+  });
+
+  it("says which of the NFD pair's stations is off", () => {
+    const { container } = show();
+    arrange(NAIVE["I-N3"]); // Máy là chữ off, Máy soi trùng on
+    grade();
+    fireEvent.click(lineageButton());
+    expect(container.querySelector('[data-intake-lineage-case="3"]')?.textContent).toContain(
+      "Trạm lẽ ra phải chặn: Máy là chữ (đang tắt), đặt trước Máy soi trùng.",
+    );
+    arrange(NAIVE["I-N5"]); // both on, Máy soi trùng first
+    grade();
+    expect(container.querySelector('[data-intake-lineage-case="3"]')?.textContent).toContain(
+      "Trạm lẽ ra phải chặn: Máy là chữ, đặt trước Máy soi trùng.",
+    );
   });
 
   it("says which station dropped a missing answer, without naming it", () => {
@@ -339,6 +354,56 @@ describe("the hint ladder on the page", () => {
     light(); // no store yet since the edits: the light is off and no look
     run();
     expect(screen.getByRole("button", { name: "Mở gợi ý 3" })).toBeTruthy();
+  });
+});
+
+describe("hint 1's case", () => {
+  it("comes from the last graded pipeline, never the conveyor's ungraded state", () => {
+    const { container } = show();
+    grade(); // the starter: case #1 holds an expired notice
+    arrange(REFERENCE); // passes every case, but is not graded
+    openHint(1);
+    const hint = () => container.querySelector('[data-ops-hint="1"]')?.textContent;
+    expect(hint()).toBe(`Gợi ý 1: ${HINTS_VI.first(1)}`);
+    expect(hint()).not.toContain("câu nào cũng đạt");
+    fireEvent.click(screen.getByRole("button", { name: "Đưa Kính PII lên" })); // more edits
+    expect(hint()).toBe(`Gợi ý 1: ${HINTS_VI.first(1)}`);
+    grade(); // now the reference is the last graded: 3 stars, the ladder is done
+    expect(container.querySelector('[data-ops-hint="1"]')?.textContent).toBe(
+      `Gợi ý 1: ${HINTS_VI.first(null)}`,
+    );
+  });
+
+  it("after a reload, reads the stored grade, not the starter on the conveyor", () => {
+    show();
+    arrange(NAIVE["I-N4"]); // every case passes; star 2 fails on the doubled store
+    grade();
+    cleanup();
+    const { container } = show(); // a new visit: the conveyor holds the starter again
+    expect(readIntake().grades.at(-1)?.configKey).toBe(pipelineKey(NAIVE["I-N4"]));
+    openHint(1);
+    expect(container.querySelector("[data-ops-hints]")?.textContent).toContain("Gợi ý cho sao 2");
+    expect(container.querySelector('[data-ops-hint="1"]')?.textContent).toBe(
+      `Gợi ý 1: ${HINTS_VI.first(null)}`,
+    );
+  });
+
+  it("is neutral when the stored grade cannot be read back", () => {
+    window.localStorage.setItem(
+      INTAKE_KEY,
+      JSON.stringify({
+        grades: [{ configKey: "q.z|g", s1: false, s2: false, s3: false, at: 1 }],
+        hintsOpened: 0,
+        lookedAfterHint1: false,
+        lookedAfterHint2: false,
+        variant: null,
+      }),
+    );
+    const { container } = show();
+    openHint(1);
+    expect(container.querySelector('[data-ops-hint="1"]')?.textContent).toBe(
+      `Gợi ý 1: ${HINTS_VI.neutral}`,
+    );
   });
 });
 

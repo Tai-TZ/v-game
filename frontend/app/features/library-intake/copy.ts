@@ -123,12 +123,15 @@ export function spellPipeline(p: Pipeline): string {
 /** The hint ladder's words (§8, N16). Hint 3 is the worked example (config.ts WORKED_EXAMPLE). */
 export const HINTS_VI = {
   /**
-   * Hint 1 names a failed case: scenario §8's line when an expired notice is in its top 3, a
-   * question about its lineage otherwise, and the store when every case passed.
+   * Hint 1 names a failed case of the last graded pipeline: scenario §8's line when an expired
+   * notice is in its top 3, a question about its lineage otherwise, and the store when every case
+   * passed. `neutral` when no graded pipeline can be read back.
    */
+  neutral:
+    "Mở dòng dõi của lần chấm gần nhất: tờ nào lẽ ra phải bị chặn, hay tờ nào lẽ ra phải được qua?",
   first: (n: number | null, expired = true): string =>
     n === null
-      ? "Câu nào cũng đạt rồi. Xem kho sau lần chạy 2: có tờ nào nằm đó hai lần, hay còn tờ chưa che dữ liệu cá nhân?"
+      ? "Lần chấm gần nhất, câu nào cũng đạt. Xem kho sau lần chạy 2: có tờ nào nằm đó hai lần, hay còn tờ chưa che dữ liệu cá nhân?"
       : expired
         ? `Câu #${n} trượt. Tờ trong thùng của nó còn hiệu lực không?`
         : `Câu #${n} trượt. Lần theo dòng dõi của nó: tờ nào lẽ ra phải bị chặn, hay tờ nào lẽ ra phải được qua?`,
@@ -137,8 +140,11 @@ export const HINTS_VI = {
   third: spellPipeline(WORKED_EXAMPLE),
 } as const;
 
-/** The ladder's copy for the shared HintLadder, with hint 1 on the given case. */
-export function ladderCopy(first: { n: number; expired: boolean } | null): LadderCopy {
+/**
+ * The ladder's copy for the shared HintLadder, with hint 1 on the last graded pipeline's case:
+ * `null` when none of its cases failed, `undefined` when there is no graded pipeline to read.
+ */
+export function ladderCopy(first: { n: number; expired: boolean } | null | undefined): LadderCopy {
   return {
     heading: "Gợi ý",
     lede: (star) => `Gợi ý cho sao ${star}, mở từng nấc khi bạn cần.`,
@@ -146,7 +152,7 @@ export function ladderCopy(first: { n: number; expired: boolean } | null): Ladde
     open: (n) => `Mở gợi ý ${n}`,
     label: (n) => (n === 3 ? "Gợi ý 3 (lời giải mẫu)" : `Gợi ý ${n}`),
     texts: [
-      HINTS_VI.first(first?.n ?? null, first?.expired ?? true),
+      first === undefined ? HINTS_VI.neutral : HINTS_VI.first(first?.n ?? null, first?.expired),
       HINTS_VI.second,
       HINTS_VI.third,
     ],
@@ -406,7 +412,7 @@ export const LINEAGE_VI = {
   unranked: "Tờ trả lời câu này có trong kho nhưng không vào top 3.",
   shouldCatch: "Trạm lẽ ra phải chặn",
   dropper: "Trạm đã loại nó",
-  nfdStation: `${STATION_VI.normalize.name}, đặt trước ${STATION_VI.dedupe.name}`,
+  nfdStation: (normalize: string, dedupe: string): string => `${normalize}, đặt trước ${dedupe}`,
   off: "đang tắt",
 } as const;
 
@@ -442,7 +448,7 @@ export const BACKSIDE_VI = {
     "Thư viện thật dựng chỉ mục một lần lúc build, bằng lệnh vgame-build-index, từ hai văn bản quy chế cố định, rồi commit chỉ mục cùng mã. Máy chủ chỉ đọc chỉ mục đã dựng sẵn, không embed gì lúc chạy.",
     "Máy là chữ có thật ở đó: mỗi văn bản được chuẩn hóa NFC ngay khi nạp, và câu hỏi cũng được chuẩn hóa NFC trước khi tra vector của nó.",
     "Không có Máy soi trùng theo nội dung: lệnh dựng chỉ dừng với lỗi khi hai tệp cùng doc_id. Đoạn chữ giống hệt nhau chỉ được embed một lần, nhưng đó là để khỏi tính lại, không phải để lọc.",
-    "Không có Tem hạn theo ngày: hiệu lực là cờ in_force người soạn ghi ở đầu mỗi văn bản, và chỉ được lọc khi người chơi bật núm Chỉ văn bản còn hiệu lực, mặc định tắt.",
+    "Không có Tem hạn theo ngày: quy chế cũ chỉ mang cờ in_force: false do người soạn ghi ở đầu văn bản. Thư viện để nó ngoài cuộc bằng cách chọn văn bản cho từng màn: Thôi bịa điều luật và Hỏi bằng số điều chỉ nạp quy chế 2024; ở Lược dao chunk cả hai cùng vào, và bản cũ chỉ bị lọc khi người chơi bật núm Chỉ văn bản còn hiệu lực, lúc mở màn đang tắt.",
     "Không có Kính PII: đường dựng chỉ mục không che gì, và kho chỉ có quy chế hư cấu, không chứa số điện thoại, số căn cước hay email.",
     "Không có upsert theo mã: mỗi lần dựng ghi lại cả bộ tệp chỉ mục, nên dựng lại không nhân đôi gì. Vector đã có được dùng lại theo chính đoạn chữ, chỉ đoạn mới mới phải embed.",
     "Khi kho quy chế đổi mà chưa dựng lại, máy chủ thấy mã băm của kho khác lúc dựng và báo chỉ mục đã cũ; nó không tự dựng lại.",

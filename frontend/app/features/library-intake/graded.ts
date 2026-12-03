@@ -8,7 +8,15 @@
  * record ids that broke it and the station that should have caught them, never the answer's id.
  */
 
-import { FIELDS, SHORT_LIFELINE, type Pipeline, type StationKind } from "./config";
+import {
+  FIELDS,
+  MIN_WORDS_VALUES,
+  SHORT_LIFELINE,
+  STATION_KINDS,
+  type Pipeline,
+  type Station,
+  type StationKind,
+} from "./config";
 import { CASES, RECORDS, type CaseKind } from "./content";
 import { diagnose, type DiagnosisLine } from "./diagnose";
 import { gradeCases, type Grade, type Offence } from "./grade";
@@ -55,6 +63,61 @@ export function pipelineKey(p: Pipeline): string {
     }
   });
   return `${parts.length === 0 ? "-" : parts.join(".")}|${p.upsert === "ghi_de_theo_ma" ? "g" : "a"}`;
+}
+
+const KIND_CODE: Readonly<Record<string, StationKind>> = {
+  n: "normalize",
+  v: "validity",
+  f: "required_fields",
+  w: "min_words",
+  e: "drop_expired",
+  d: "dedupe",
+  p: "pii",
+};
+
+/** A station at rest and off, as the starter lays it out. */
+function offStation(kind: StationKind): Station {
+  if (kind === "required_fields") return { kind, on: false, fields: [] };
+  if (kind === "min_words") return { kind, on: false, min: 0 };
+  if (kind === "pii") return { kind, on: false, mode: "che" };
+  return { kind, on: false };
+}
+
+/**
+ * The pipeline a stored key stands for: its acting stations in order with their settings, the
+ * others off after them. The key is canonical, so this pipeline runs and grades exactly as the
+ * one that was graded. Null for anything `pipelineKey` would not have written.
+ */
+export function pipelineFromKey(key: string): Pipeline | null {
+  const [body = "", mode, ...rest] = key.split("|");
+  if (rest.length > 0 || (mode !== "a" && mode !== "g")) return null;
+  const acting: Station[] = [];
+  if (body !== "-") {
+    for (const part of body.split(".")) {
+      const kind = KIND_CODE[part.charAt(0)];
+      const arg = part.slice(1);
+      if (!kind || acting.some((s) => s.kind === kind)) return null;
+      if (kind === "required_fields") {
+        const fields = FIELDS.filter((f) => arg.includes(FIELD_CODE[f]));
+        acting.push({ kind, on: true, fields });
+      } else if (kind === "min_words") {
+        const min = Number(arg);
+        if (!MIN_WORDS_VALUES.includes(min)) return null;
+        acting.push({ kind, on: true, min });
+      } else if (kind === "pii") {
+        if (arg !== "c" && arg !== "x") return null;
+        acting.push({ kind, on: true, mode: arg === "x" ? "chan" : "che" });
+      } else {
+        acting.push({ kind, on: true });
+      }
+    }
+  }
+  const off = STATION_KINDS.filter((k) => !acting.some((s) => s.kind === k)).map(offStation);
+  const p: Pipeline = {
+    order: [...acting, ...off],
+    upsert: mode === "g" ? "ghi_de_theo_ma" : "noi_them",
+  };
+  return pipelineKey(p) === key ? p : null;
 }
 
 export interface KindTotal {

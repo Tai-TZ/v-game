@@ -12,7 +12,15 @@ import {
   type Pipeline,
 } from "./config";
 import { CASES, RECORDS } from "./content";
-import { gradeIntake, hintCase, lineageOf, pipelineKey, praiseOf, totalsOf } from "./graded";
+import {
+  gradeIntake,
+  hintCase,
+  lineageOf,
+  pipelineFromKey,
+  pipelineKey,
+  praiseOf,
+  totalsOf,
+} from "./graded";
 import { gradeCases } from "./grade";
 import { runTwice } from "./pipeline";
 
@@ -96,6 +104,45 @@ describe("the pipeline's key", () => {
       byKey.set(key, out);
     }
     expect(byKey.size).toBeGreaterThan(100); // the sweep did reach many pipelines
+  });
+});
+
+describe("a key read back", () => {
+  it("is a pipeline with the same key, run and grade, over the sweep", () => {
+    for (const p of [
+      STARTER,
+      REFERENCE,
+      WORKED_EXAMPLE,
+      ...Object.values(NAIVE),
+      ...pipelines(200),
+    ]) {
+      const key = pipelineKey(p);
+      const back = pipelineFromKey(key);
+      expect(back, key).not.toBeNull();
+      if (!back) continue;
+      expect(pipelineKey(back)).toBe(key);
+      expect(outcome(back), key).toBe(outcome(p));
+      expect(back.order.map((s) => s.kind).sort()).toEqual([...STATION_KINDS].sort());
+    }
+  });
+
+  it("refuses what pipelineKey never writes", () => {
+    for (const key of [
+      "",
+      "-",
+      "n|",
+      "n|x",
+      "n.n|g",
+      "w7|g",
+      "w0|g",
+      "f|g",
+      "pz|g",
+      "q|a",
+      "n|g|g",
+      "fbc|g",
+    ]) {
+      expect(pipelineFromKey(key), key).toBeNull();
+    }
   });
 });
 

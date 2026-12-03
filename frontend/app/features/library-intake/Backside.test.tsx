@@ -105,11 +105,46 @@ describe("Lật mặt sau", () => {
     expect(INDEX_PY).toContain("unique = list(dict.fromkeys(");
     for (const file of INGEST) expect(file).not.toMatch(/dedup/iu);
 
-    // No expiry by date: in_force from the front matter, filtered only by an off-by-default knob.
-    expect(expiry).toContain("mặc định tắt");
+    // No expiry by date. The old regulation carries only `in_force: false`; each level's corpus
+    // list keeps it out of L1 and L3; in L2 both load and the unlocked chunker's knob starts off.
+    expect(expiry).toBe(
+      "Không có Tem hạn theo ngày: quy chế cũ chỉ mang cờ in_force: false do người soạn ghi ở đầu văn bản. Thư viện để nó ngoài cuộc bằng cách chọn văn bản cho từng màn: Thôi bịa điều luật và Hỏi bằng số điều chỉ nạp quy chế 2024; ở Lược dao chunk cả hai cùng vào, và bản cũ chỉ bị lọc khi người chơi bật núm Chỉ văn bản còn hiệu lực, lúc mở màn đang tắt.",
+    );
     expect(CORPUS_PY).toMatch(/in_force=meta\.get\("in_force", ""\)\.lower\(\) == "true"/u);
+    const flags = corpus().map((text) => ({
+      id: /^doc_id:\s*(\S+)$/mu.exec(text)?.[1],
+      inForce: /^in_force:\s*(\S+)$/mu.exec(text)?.[1],
+    }));
+    expect(flags.sort((a, b) => String(a.id).localeCompare(String(b.id)))).toEqual([
+      { id: "qcdt-2019", inForce: "false" },
+      { id: "qcdt-2024", inForce: "true" },
+    ]);
+    const zones = JSON.parse(read("backend/src/vgame/content/data/zones.json")) as {
+      zones: { levels: { id: string; title: string }[] }[];
+    };
+    const title = (id: string) =>
+      zones.zones.flatMap((z) => z.levels).find((l) => l.id === id)?.title ?? "?";
+    const level = (id: string) =>
+      JSON.parse(read(`${ENGINE}/levels/${id}.json`)) as {
+        corpus: string[];
+        locked_nodes: string[];
+        starter_graph: { nodes: { id: string; type: string; params?: Record<string, unknown> }[] };
+      };
+    for (const id of ["grounded-citation", "article-number-lookup"]) {
+      expect(expiry).toContain(title(id));
+      expect(level(id).corpus, id).toEqual(["qcdt-2024"]);
+    }
+    const l2 = level("chunk-tuning");
+    expect(expiry).toContain(`ở ${title("chunk-tuning")} cả hai cùng vào`);
+    expect([...l2.corpus].sort()).toEqual(["qcdt-2019", "qcdt-2024"]);
+    const chunker = l2.starter_graph.nodes.find((n) => n.type === "chunker");
+    expect(chunker?.params?.only_in_force).toBe(false);
+    expect(l2.locked_nodes).not.toContain(chunker?.id);
     expect(read(`${ENGINE}/blocks.py`)).toContain(
       'only_in_force: bool = Field(False, title="Chỉ văn bản còn hiệu lực")',
+    );
+    expect(read(`${ENGINE}/index.py`)).toMatch(
+      /if c\.doc_id in handle\.docs and \(c\.hieu_luc or not handle\.only_in_force\)/u,
     );
     for (const file of INGEST) expect(file).not.toMatch(/hieu_luc_den|ngay_ban_hanh/u);
     for (const file of [CORPUS_PY, CHUNKING_PY]) expect(file).not.toMatch(/\bdate(time)?\b/u);

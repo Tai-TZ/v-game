@@ -23,7 +23,7 @@ import {
   RUN_VI,
   VARIANT_VI,
 } from "./copy";
-import { gradeIntake, hintCase, type IntakeView } from "./graded";
+import { gradeIntake, hintCase, pipelineFromKey, type IntakeView } from "./graded";
 import { IntakeGrade } from "./IntakeGrade";
 import { evaluateLot, type LotResult } from "./lot";
 import { runTwice, type RunResult } from "./pipeline";
@@ -143,6 +143,15 @@ export default function IntakePage({ level }: { level: SimulationLevel }): React
   useEffect(() => {
     if (gradeCount > 0) resultRef.current?.focus();
   }, [gradeCount]);
+
+  // Hint 1 reads the last graded pipeline, as the record keeps it (its key is canonical, so the
+  // pipeline read back grades the same): never the conveyor's live state, which may not be graded
+  // yet, nor another visit's star.
+  const lastKey = record.grades.at(-1)?.configKey;
+  const hint1 = useMemo(() => {
+    const p = lastKey === undefined ? null : pipelineFromKey(lastKey);
+    return p ? hintCase(gradeIntake(p)) : undefined;
+  }, [lastKey]);
 
   const runLot = () => {
     if (!record.variant) return;
@@ -285,7 +294,7 @@ export default function IntakePage({ level }: { level: SimulationLevel }): React
           <>
             <HintLadder
               record={record}
-              copy={ladderCopy(hintCase(graded?.view ?? current))}
+              copy={ladderCopy(hint1)}
               variantCopy={VARIANT_VI}
               starLabel={() => VARIANT_VI.label}
               variantRun={
