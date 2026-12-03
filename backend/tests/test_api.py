@@ -28,7 +28,7 @@ def test_list_zones_returns_summaries_in_content_order(client: TestClient) -> No
         "concepts": library["concepts"],
         "location": "library",
         "status": "open",
-        "level_count": 3,
+        "level_count": 4,
     }
     assert "levels" not in library
     assert zones[3] == {
@@ -62,9 +62,12 @@ def test_zone_detail_includes_ordered_levels(client: TestClient) -> None:
     zone = load_catalog().find_zone("library")
     assert zone is not None
     assert body == zone.model_dump()
-    assert [level["order"] for level in body["levels"]] == [1, 2, 3]
+    assert [level["order"] for level in body["levels"]] == [1, 2, 3, 4]
     assert body["levels"][0]["title"] == "Thôi bịa điều luật"
     assert body["levels"][2]["kind"] == "incident"
+    # Cổng nạp liệu (library-intake design §3.1): a simulation after the incident, open at once.
+    assert (body["levels"][3]["id"], body["levels"][3]["kind"]) == ("library-intake", "simulation")
+    assert body["levels"][3]["status"] == "open"
 
 
 def test_unknown_zone_returns_404_with_vietnamese_detail(client: TestClient) -> None:

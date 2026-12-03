@@ -6,7 +6,7 @@
 
 ## 1. Từng ngày học và chỗ của nó trong V-Game
 
-"V-Game đang có" gồm cả level ở dạng kế hoạch hay kịch bản; tới 2026-10-08 chỉ Thư viện L1–L3 đã xây.
+"V-Game đang có" gồm cả level ở dạng kế hoạch hay kịch bản; tới 2026-10-08 chỉ Thư viện L1–L3 đã xây; từ 2026-12-03 có thêm Cổng nạp liệu (Thư viện, màn 4).
 
 | Ngày | Nội dung chính | V-Game đang có | Độ phủ | Lấp bằng |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@
 | 7. Embedding, vector store | 3 loại dữ liệu, che PII trước khi embed, chia đoạn, P@k, R@k, MRR, khi nào không dùng RAG | **Thư viện L1–L2 (đã xây)** | Mạnh, một phần | Vi mô "Ba loại dữ liệu"; Cổng nạp liệu (che PII) |
 | 8. RAG pipeline | dense và BM25, RRF k = 60, rerank, biến đổi truy vấn, agentic RAG, RAGAS | **Thư viện L1–L3 (đã xây)** | Mạnh | Câu hỏi hai ý (T21); vi mô "Tự tay trộn RRF", "Đọc vị bảng điểm RAG", "Tách câu hỏi" |
 | 9. Đa agent, MCP, A2A | supervisor-worker, phản mẫu, `tools/list`, hợp đồng A2A | Đề xuất "Dây chuyền hay đội nhóm" (D2) | Một phần | Vi mô "MCP hay A2A?" ở lại trong thoại NPC (khó thấy nhân quả trong một engine đơn) |
-| 10. Data pipeline | ETL và ELT, upsert idempotent, NFC cho tiếng Việt, 6 chiều chất lượng, cổng chất lượng, "trông như bịa nhưng là lỗi pipeline" | **Kịch bản [Cổng nạp liệu](scenarios/intake-gate.md) (2026-10-08)**; trước đó chỉ có bẫy văn bản 2019 ở L2 | Chưa có màn; đã có kịch bản | Cổng nạp liệu (T20); vi mô "Chạy lại hai lần" |
+| 10. Data pipeline | ETL và ELT, upsert idempotent, NFC cho tiếng Việt, 6 chiều chất lượng, cổng chất lượng, "trông như bịa nhưng là lỗi pipeline" | **Màn [Cổng nạp liệu](scenarios/intake-gate.md) (đã xây 2026-12-03, `library-intake`, màn 4 của Thư viện, 0 lời gọi AI)**; trước đó chỉ có bẫy văn bản 2019 ở L2 | Một phần: cổng chất lượng hai chiều (mã hoá hỏng, trường thiếu, hết hạn, ngắn quá, trùng), NFC trước khi bỏ trùng, che PII (số điện thoại, CCCD, email) trước khi embed, upsert idempotent, chạy lại hai lần, dòng dõi "trông như bịa nhưng là lỗi pipeline" | ETL và ELT, các chiều chất lượng còn lại; vi mô "Chạy lại hai lần" |
 | 11. Guardrail | OWASP LLM 2025, injection, rate limit, HITL theo độ tin, trust UX, thiên lệch | Tháp W1–W3 | Mạnh, một phần | Bàn duyệt (T22), Đổi tên đổi kết quả? (D14); vi mô "Luật AI Việt Nam xếp hạng", "Lỗi hay tấn công?", "Nhãn tự tin" |
 | 12. Triển khai | 12-factor, rate limiter, cost guard, health check, cold start 5–15 s | **Màn [Giờ cao điểm](scenarios/rush-hour.md) (đã xây 2026-12-02, PR #117)** | Một phần: rate limit theo người, thử lại và chờ đúng hẹn 429, cầu dao, model dự phòng, chuông đánh thức (cold start), P95/P99 và SLO 20 s | 12-factor, cost guard theo tiền |
 | 13. Giám sát | P50, P95, P99, TTFT, SLO, burn rate, cardinality, che PII trong log, Observathon | **Màn [Phòng điều khiển](scenarios/control-room.md) (đã xây 2026-12-02)**, theo phác thảo ở [rush-hour §10](scenarios/rush-hour.md#10-level-thứ-hai-của-khu-phòng-điều-khiển-đã-xây-2026-12-02) | Một phần: P95, báo theo triệu chứng, so với nền, nhãn metric và PII ở mức nhận biết, burn rate ở Lật mặt sau; **chưa có** TTFT, Observathon | Còn lại: vi mô "P99 của 10 lượt chat", "Ngân sách lỗi", "Nhãn nổ hoá đơn", "Che trước khi ghi" |

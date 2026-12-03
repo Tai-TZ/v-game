@@ -129,11 +129,13 @@ test.describe("library warm-ups", () => {
     await mockWorkbenchApi(page);
     await page.goto("/play/library");
     const rows = page.locator("main ol > li");
-    await expect(rows).toHaveCount(5);
+    await expect(rows).toHaveCount(6);
     await expect(rows.nth(0)).toHaveAttribute("data-warmup-row", "");
     await expect(rows.nth(1)).toHaveAttribute("data-level", "grounded-citation");
     await expect(rows.nth(3)).toHaveAttribute("data-warmup-row", "");
     await expect(rows.nth(4)).toHaveAttribute("data-level", "article-number-lookup");
+    // The intake room has no warm-up and closes the list.
+    await expect(rows.nth(5)).toHaveAttribute("data-level", "library-intake");
 
     await page.getByRole("link", { name: "Làm bài khởi động Ba loại dữ liệu" }).click();
     await expect(page.getByRole("heading", { level: 1, name: "Ba loại dữ liệu" })).toBeVisible();

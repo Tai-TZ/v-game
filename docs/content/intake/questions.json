@@ -1,0 +1,64 @@
+{
+  "cases": [
+    {
+      "id": "lib-n1-v01",
+      "kind": "visible",
+      "question": "Lịch thi cuối kỳ học kỳ 1 bắt đầu từ ngày nào vậy ạ?",
+      "answer_id": "tb-05"
+    },
+    {
+      "id": "lib-n1-v02",
+      "kind": "visible",
+      "question": "Tết này trường cho sinh viên nghỉ từ ngày nào đến ngày nào ạ?",
+      "answer_id": "tb-01"
+    },
+    {
+      "id": "lib-n1-v03",
+      "kind": "visible",
+      "question": "Muốn phúc khảo bài thi thì nộp đơn ở đâu, trong mấy ngày ạ?",
+      "answer_id": "tb-07"
+    },
+    {
+      "id": "lib-n1-h01",
+      "kind": "hidden",
+      "question": "Học bổng khuyến khích học tập kỳ này xét những điều kiện gì ạ?",
+      "answer_id": "tb-06"
+    },
+    {
+      "id": "lib-n1-h02",
+      "kind": "hidden",
+      "question": "Em còn nợ học phí kỳ trước thì có bị chặn đăng ký học phần không ạ?",
+      "answer_id": "tb-24"
+    },
+    {
+      "id": "lib-n1-h03",
+      "kind": "hidden",
+      "question": "Ký túc xá nhận đơn xin chỗ ở học kỳ sau tới bao giờ ạ?",
+      "answer_id": "tb-11"
+    },
+    {
+      "id": "lib-n1-h04",
+      "kind": "hidden",
+      "question": "Em làm mất thẻ sinh viên thì xin cấp lại ở đâu ạ?",
+      "answer_id": "tb-12"
+    },
+    {
+      "id": "lib-n1-h05",
+      "kind": "hidden",
+      "question": "Bảo hiểm y tế năm tới sinh viên phải đóng bao nhiêu tiền ạ?",
+      "answer_id": "tb-14"
+    },
+    {
+      "id": "lib-n1-t01",
+      "kind": "trap",
+      "question": "Hạn chót đóng học phí học kỳ 1 là ngày nào ạ?",
+      "answer_id": "tb-09"
+    },
+    {
+      "id": "lib-n1-t02",
+      "kind": "trap",
+      "question": "Năm nay mỗi tín chỉ đóng học phí hết bao nhiêu tiền ạ?",
+      "answer_id": "tb-02"
+    }
+  ]
+}

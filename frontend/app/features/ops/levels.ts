@@ -3,11 +3,24 @@ import type { SimulationLevel } from "~/features/workbench/api";
 /**
  * The simulation levels the route opens without asking the API (Task 4 ruling 1). A 0-call level
  * runs in the browser, so it must open while a free instance sleeps: the route reads this map
- * before any fetch. It copies zones.json (the one source of zone content) field for field, and
- * levels.test.ts pins the two equal so they cannot drift. Metadata only: no simulator code here,
- * so the route chunk stays small.
+ * before any fetch. It copies zones.json (the one source of zone content) field for field, in
+ * its order, and levels.test.ts pins the two equal so they cannot drift. Metadata only: no
+ * simulator code here, so the route chunk stays small. Besides Trạm vận hành's two levels, the
+ * Library's Cổng nạp liệu (library-intake design §3.1) is one.
  */
 export const SIM_LEVELS: Readonly<Record<string, Omit<SimulationLevel, "id">>> = {
+  "library-intake": {
+    zoneId: "library",
+    title: "Cổng nạp liệu",
+    brief:
+      "30 thông báo của năm học 2026–2027 được nạp vội vào kho, và trợ lý bắt đầu trích lịch thi năm ngoái. Dựng dây chuyền kiểm chất lượng để kho chỉ nhận tờ còn hiệu lực, không trùng, không hỏng chữ và đã che thông tin cá nhân.",
+    concepts: [
+      "Chất lượng dữ liệu",
+      "Chuẩn hóa Unicode NFC",
+      "Upsert theo khóa",
+      "Che PII trước khi embed",
+    ],
+  },
   "ops-rush-hour": {
     zoneId: "operations",
     title: "Giờ cao điểm",

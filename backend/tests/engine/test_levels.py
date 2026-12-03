@@ -66,7 +66,10 @@ def test_library_level_ids_come_from_the_zone_catalog() -> None:
 
     library = load_catalog().find_zone("library")
     assert library is not None
-    expected = tuple(lv.id for lv in sorted(library.levels, key=lambda lv: lv.order))
+    expected = tuple(
+        lv.id for lv in sorted(library.levels, key=lambda lv: lv.order) if lv.kind != "simulation"
+    )
+    assert expected == ("grounded-citation", "chunk-tuning", "article-number-lookup")
     assert library_level_ids() == expected
     assert expected == static_viz.LEVEL_IDS
     assert expected == recorded.LEVEL_IDS

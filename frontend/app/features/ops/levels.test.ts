@@ -42,8 +42,12 @@ describe("the static simulation levels", () => {
     expect(mine).toEqual(seedSimulations);
   });
 
-  it("list both of the operations zone's levels, in zones.json's order", () => {
-    expect(Object.keys(SIM_LEVELS)).toEqual(["ops-rush-hour", "ops-control-room"]);
+  it("list the Library's intake and both of the operations zone's levels, in zones.json's order", () => {
+    expect(Object.keys(SIM_LEVELS)).toEqual([
+      "library-intake",
+      "ops-rush-hour",
+      "ops-control-room",
+    ]);
   });
 
   it("open a known simulation in its own zone only", () => {
@@ -54,5 +58,7 @@ describe("the static simulation levels", () => {
     expect(simLevel("operations", "grounded-citation")).toBeNull();
     expect(simLevel("operations", "constructor")).toBeNull();
     expect(simLevel(undefined, "ops-rush-hour")).toBeNull();
+    expect(simLevel("library", "library-intake")?.title).toBe("Cổng nạp liệu");
+    expect(simLevel("operations", "library-intake")).toBeNull();
   });
 });

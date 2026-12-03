@@ -22,9 +22,12 @@ def test_bundled_catalog_satisfies_invariants() -> None:
     assert len(set(level_ids)) == len(level_ids)
     for zone in catalog.zones:
         assert [level.order for level in zone.levels] == list(range(1, len(zone.levels) + 1))
-        # An engine zone ends on its incident; the operations zone is simulations only.
+        # An engine zone's engine levels end on its incident; a simulation may follow it (the
+        # Library's Cổng nạp liệu), and the operations zone is simulations only.
+        engine = [level for level in zone.levels if level.kind != "simulation"]
         if zone.id != "operations":
-            assert zone.levels[-1].kind == "incident"
+            assert engine[-1].kind == "incident"
+            assert zone.levels[: len(engine)] == engine
     assert {zone.id: zone.status for zone in catalog.zones} == {
         "library": "open",
         "watchtower": "open",
@@ -83,6 +86,27 @@ def test_the_operations_zone_opens_on_two_simulation_levels() -> None:
     ]
 
 
+def test_the_library_ends_on_cong_nap_lieu_open_at_once() -> None:
+    """library-intake design §3.1: order 4 in the Library, a simulation, and open without a
+    star at L2 (a learner has 4 calls a day, so many have none)."""
+    library = load_catalog().find_zone("library")
+    assert library is not None
+    intake = library.levels[-1]
+    assert (intake.id, intake.order, intake.title, intake.kind, intake.status) == (
+        "library-intake",
+        4,
+        "Cổng nạp liệu",
+        "simulation",
+        "open",
+    )
+    assert intake.concepts == [
+        "Chất lượng dữ liệu",
+        "Chuẩn hóa Unicode NFC",
+        "Upsert theo khóa",
+        "Che PII trước khi embed",
+    ]
+
+
 def test_a_simulation_level_has_no_engine_level_file() -> None:
     """It runs in the browser with 0 calls: an engine file under its id would be a second,
     unused source the runs route could reach."""
@@ -92,7 +116,7 @@ def test_a_simulation_level_has_no_engine_level_file() -> None:
         for level in zone.levels
         if level.kind == "simulation"
     ]
-    assert simulations == ["ops-rush-hour", "ops-control-room"]
+    assert simulations == ["library-intake", "ops-rush-hour", "ops-control-room"]
     for level_id in simulations:
         with pytest.raises(KeyError):
             load_level(level_id)

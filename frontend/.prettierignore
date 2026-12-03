@@ -11,4 +11,6 @@ public/models/*.json
 public/runs/*.json
 # Static visualisation data: canonical minified output of `uv run vgame-export-static-viz`
 public/viz/*.json
+# Cổng nạp liệu's cosine table: canonical minified output of `uv run vgame-build-intake-cosines`
+app/features/library-intake/data/*.json
 .vercel/

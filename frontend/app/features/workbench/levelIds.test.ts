@@ -25,11 +25,12 @@ const seed = v.parse(
 const openLevels = (zoneId: string) =>
   [...(seed.zones.find((z) => z.id === zoneId)?.levels ?? [])]
     .sort((a, b) => a.order - b.order)
-    .filter((level) => level.status === "open")
+    // A simulation (the Library's Cổng nạp liệu) has no bench and no engine file.
+    .filter((level) => level.status === "open" && level.kind !== "simulation")
     .map((level) => level.id);
 
 describe("the fixtures' level lists", () => {
-  it("are the open levels of each zone, in play order", () => {
+  it("are the open engine levels of each zone, in play order", () => {
     expect([...LEVEL_IDS]).toEqual(openLevels("library"));
     expect([...WATCHTOWER_IDS]).toEqual(openLevels("watchtower"));
   });

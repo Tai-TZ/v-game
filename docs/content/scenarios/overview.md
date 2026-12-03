@@ -14,7 +14,7 @@
 | [other-levels-outline.md](other-levels-outline.md) | Phác thảo 3 level Chợ model và 3 level Tháp canh; các quyết định cần chủ dự án |
 | [daily-shift.md](daily-shift.md) | Ca trực hằng ngày 5 phút: chọn sự cố (móc FSRS), quỹ chạy thật theo ngày, thẻ chia sẻ, 3 ca mẫu |
 | [brainstorm-room.md](brainstorm-room.md) | Phòng ý tưởng: luồng, mẫu thẻ ý tưởng, 8 câu Socratic, nhận xét của giáo viên, 2 thẻ mẫu, thẻ quyết định "Prompt, RAG, tool hay fine-tune?" |
-| [intake-gate.md](intake-gate.md) | Thư viện · phòng phụ Cổng nạp liệu: data pipeline, cổng chất lượng, upsert (kịch bản, 0 lời gọi) |
+| [intake-gate.md](intake-gate.md) | Thư viện · màn 4 Cổng nạp liệu: data pipeline, cổng chất lượng, upsert (kịch bản, đã xây 2026-12-03, 0 lời gọi) |
 | [grading-room.md](grading-room.md) | Khu 4 Phòng chấm: Sổ lỗi, Giám khảo cũng phải thi (kịch bản), Đấu mù (phác thảo) |
 | [rush-hour.md](rush-hour.md) | Trạm vận hành (khu `operations`, ~~ứng viên khu 5~~ sửa 2026-12-02): Giờ cao điểm (mô phỏng, đã xây 2026-12-02), [Phòng điều khiển](control-room.md) (mô phỏng, đã xây 2026-12-02) |
 | [teach-back.md](teach-back.md) | Dạy lại cho Bống: khuôn nhập máy chấm được, rubric từng level, bài mẫu đã chấm, kiểm tra 60 giây |

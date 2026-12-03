@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
@@ -70,6 +70,90 @@ function WarmupDone({ lessonId }: { lessonId: string }) {
 function useMyRecord() {
   const [record] = useState(() => ({ progress: readProgress(), visit: readVisit() }));
   return useProjector().on ? null : record;
+}
+
+type WakingData = Extract<ZonePageData, { kind: "waking" }>;
+
+/**
+ * The zone page while the API sleeps (final review M1): the levels that run in the browser,
+ * open now, and a word that the rest comes once the server is up. When the fetch still on its
+ * way brings the zone, the whole page replaces this one; when it fails, a way to try again.
+ */
+function WakingZone({ data, onRetry }: { data: WakingData; onRetry: () => void }) {
+  const mine = useMyRecord();
+  const [settled, setSettled] = useState<{ from: WakingData; page: ZonePageData } | null>(null);
+  useEffect(() => {
+    let live = true;
+    void data.later?.then((page) => {
+      if (live) setSettled({ from: data, page });
+    });
+    return () => {
+      live = false;
+    };
+  }, [data]);
+  const page = settled?.from === data ? settled.page : null;
+  if (page && page.kind !== "error") return <ZonePage data={page} onRetry={onRetry} />;
+  const failed = !data.later || page?.kind === "error";
+  return (
+    <Frame back={hubAt(null)}>
+      <div data-zone-waking={failed ? "failed" : ""}>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+          {failed ? "Chưa tải được thông tin khu này" : "Máy chủ đang khởi động"}
+        </h1>
+        <p className="mt-3 max-w-prose text-lg text-fg-muted">
+          Các màn không cần máy chủ vào được ngay:
+        </p>
+        <ul className="mt-8 space-y-4">
+          {data.levels.map((level, index) => (
+            <li
+              key={level.id}
+              data-level={level.id}
+              data-level-status="open"
+              className="grid grid-cols-1 gap-x-4 rounded-md border border-line bg-surface p-5 sm:grid-cols-[1fr_auto]"
+            >
+              <div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <h2 className="text-lg font-semibold">{level.title}</h2>
+                  {mine && <StarRow stars={levelStars(mine.progress, data.zoneId, level.id)} />}
+                </div>
+                <p className="mt-1 text-fg-muted">{level.brief}</p>
+                <ConceptChips concepts={level.concepts} className="mt-3" renderConcept={termChip} />
+              </div>
+              <div className="mt-4 sm:mt-0">
+                <ProjectorLink
+                  to={`/play/${data.zoneId}/${level.id}`}
+                  aria-label={`Vào màn ${level.title}`}
+                  className={buttonClass(index === 0 ? "primary" : "secondary", "w-full sm:w-auto")}
+                >
+                  Vào màn
+                </ProjectorLink>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {failed ? (
+          <div role="alert" className="mt-8 rounded-md border border-line bg-warning-tint p-5">
+            <p className="text-base font-semibold text-fg">
+              Các màn còn lại của khu cần máy chủ, mà máy chủ chưa trả lời.
+            </p>
+            <p className="mt-1 text-sm text-fg-muted">Kiểm tra kết nối rồi thử lại.</p>
+            <button type="button" onClick={onRetry} className={buttonClass("secondary", "mt-4")}>
+              Thử lại
+            </button>
+          </div>
+        ) : (
+          <p role="status" className="mt-8 max-w-prose text-fg-muted">
+            Các màn còn lại của khu hiện ra ở đây khi máy chủ sẵn sàng, thường sau 30 đến 60 giây.
+          </p>
+        )}
+        <div className="mt-10 flex flex-wrap gap-3">
+          <ProjectorLink to={hubAt(null)} className={buttonClass("secondary")}>
+            {BACK_LABEL}
+          </ProjectorLink>
+        </div>
+      </div>
+    </Frame>
+  );
 }
 
 const byOrder = (zone: Zone) => [...zone.levels].sort((a, b) => a.order - b.order);
@@ -222,6 +306,9 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
           </ProjectorLink>
         </Frame>
       );
+
+    case "waking":
+      return <WakingZone data={data} onRetry={onRetry} />;
 
     case "error":
       return (

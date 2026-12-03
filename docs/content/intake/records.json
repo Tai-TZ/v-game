@@ -1,0 +1,244 @@
+{
+  "records": [
+    {
+      "id": "tb-01",
+      "tieu_de": "Lịch nghỉ Tết Nguyên đán Đinh Mùi 2027",
+      "noi_dung": "Sinh viên toàn trường được nghỉ Tết Nguyên đán Đinh Mùi từ ngày 01/02/2027 đến hết ngày 14/02/2027. Các lớp học phần trở lại học bình thường từ thứ Hai, ngày 15/02/2027. Sinh viên ở ký túc xá muốn ở lại trong dịp Tết cần đăng ký với ban quản lý trước ngày 20/01/2027 để được bố trí phòng.",
+      "ngay_ban_hanh": "2026-10-01",
+      "hieu_luc_den": "2027-02-15",
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-02",
+      "tieu_de": "Các khoản thu năm học 2026–2027",
+      "noi_dung": "Nhà trường thông báo các khoản thu của sinh viên chính quy năm học 2026–2027. Học phí tính theo tín chỉ: 520.000 đồng một tín chỉ với khối ngành kinh tế, 560.000 đồng một tín chỉ với khối ngành kỹ thuật. Ngoài học phí, sinh viên đóng bảo hiểm y tế theo quy định, lệ phí thẻ thư viện 50.000 đồng một năm và tiền ở ký túc xá nếu có đăng ký. Sinh viên thuộc diện miễn, giảm nộp hồ sơ tại phòng Công tác sinh viên.",
+      "ngay_ban_hanh": "2026-08-15",
+      "hieu_luc_den": "2027-08-31",
+      "nguon": "Phòng Kế hoạch – Tài chính"
+    },
+    {
+      "id": "tb-03",
+      "tieu_de": "Học phí mỗi tín chỉ năm học 2025–2026",
+      "noi_dung": "Năm học 2025–2026, mỗi tín chỉ sinh viên chính quy đóng học phí 480.000 đồng với khối ngành kinh tế và 510.000 đồng với khối ngành kỹ thuật. Học phí của học phần học lại, học cải thiện tính bằng đúng mức một tín chỉ của học kỳ chính. Mức học phí này giữ nguyên trong cả năm học, không điều chỉnh giữa kỳ.",
+      "ngay_ban_hanh": "2025-08-10",
+      "hieu_luc_den": "2026-06-30",
+      "nguon": "Phòng Kế hoạch – Tài chính"
+    },
+    {
+      "id": "tb-04",
+      "tieu_de": "Lịch thi cuối kỳ học kỳ 1 năm học 2025–2026",
+      "noi_dung": "Kỳ thi cuối kỳ học kỳ 1 năm học 2025–2026 bắt đầu từ ngày 22/12/2025 và kết thúc ngày 10/01/2026. Lịch thi chi tiết từng học phần, phòng thi và số báo danh được đăng trên cổng thông tin sinh viên. Sinh viên có mặt trước giờ thi 15 phút, mang theo thẻ sinh viên và chỉ dùng tài liệu khi đề thi cho phép.",
+      "ngay_ban_hanh": "2025-11-20",
+      "hieu_luc_den": "2026-01-10",
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-05",
+      "tieu_de": "Kế hoạch thi kết thúc học phần học kỳ 1 năm học 2026–2027",
+      "noi_dung": "Phòng Đào tạo thông báo kế hoạch thi kết thúc học phần học kỳ 1 năm học 2026–2027. Các học phần thi tập trung từ ngày 21/12/2026 đến ngày 09/01/2027; học phần thực hành thi tại phòng máy theo lịch riêng của khoa. Danh sách phòng thi được công bố trên cổng thông tin sinh viên trước kỳ thi hai tuần. Sinh viên không đủ điều kiện dự thi sẽ có tên trong danh sách gửi về các khoa.",
+      "ngay_ban_hanh": "2026-09-25",
+      "hieu_luc_den": "2027-01-09",
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-06",
+      "tieu_de": "Xét học bổng khuyến khích học tập học kỳ 1 năm học 2026–2027",
+      "noi_dung": "Học bổng khuyến khích học tập học kỳ 1 năm học 2026–2027 xét theo kết quả học tập và rèn luyện của học kỳ 2 năm học 2025–2026. Sinh viên có điểm trung bình học kỳ từ 3,2 trở lên, điểm rèn luyện từ loại tốt, không có học phần nào dưới điểm C và đã đăng ký tối thiểu 15 tín chỉ thì thuộc diện xét. Danh sách dự kiến công bố ngày 30/10/2026; sinh viên kiểm tra và phản hồi trong năm ngày làm việc.",
+      "ngay_ban_hanh": "2026-09-15",
+      "hieu_luc_den": "2026-11-30",
+      "nguon": "Phòng Công tác sinh viên"
+    },
+    {
+      "id": "tb-07",
+      "tieu_de": "Thủ tục phúc khảo bài thi kết thúc học phần",
+      "noi_dung": "Sinh viên muốn phúc khảo bài thi kết thúc học phần nộp đơn trực tuyến trên cổng thông tin sinh viên trong vòng 7 ngày kể từ ngày công bố điểm. Lệ phí phúc khảo là 30.000 đồng một bài. Kết quả phúc khảo được gửi qua email sinh viên trong 15 ngày làm việc. Bài thi vấn đáp và bài thực hành không được phúc khảo.",
+      "ngay_ban_hanh": "2026-09-05",
+      "hieu_luc_den": null,
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-07b",
+      "tieu_de": "Thủ tục phúc khảo bài thi kết thúc học phần",
+      "noi_dung": "Sinh viên muốn phúc khảo bài thi kết thúc học phần nộp đơn trực tuyến trên cổng thông tin sinh viên trong vòng 7 ngày kể từ ngày công bố điểm. Lệ phí phúc khảo là 30.000 đồng một bài. Kết quả phúc khảo được gửi qua email sinh viên trong 15 ngày làm việc. Bài thi vấn đáp và bài thực hành không được phúc khảo.",
+      "ngay_ban_hanh": "2026-09-05",
+      "hieu_luc_den": null,
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-08",
+      "tieu_de": "Đăng ký học phần học kỳ 2 năm học 2026–2027",
+      "noi_dung": "Sinh viên đăng ký học phần học kỳ 2 năm học 2026–2027 trên cổng thông tin từ 8 giờ ngày 16/11/2026 đến 17 giờ ngày 27/11/2026. Mỗi khóa được mở cổng theo một khung giờ riêng để tránh quá tải. Sau thời hạn trên, sinh viên chỉ được điều chỉnh lớp học phần trong tuần đầu của học kỳ và phải có xác nhận của cố vấn học tập.",
+      "ngay_ban_hanh": "2026-10-02",
+      "hieu_luc_den": "2026-11-27",
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-09",
+      "tieu_de": "Hạn nộp học phí học kỳ 1",
+      "noi_dung": "Hạn cuối nộp học phí học kỳ 1 năm học 2026–2027 là ngày 15/10/2026, không gia hạn.",
+      "ngay_ban_hanh": "2026-09-20",
+      "hieu_luc_den": "2026-10-15",
+      "nguon": "Phòng Kế hoạch – Tài chính"
+    },
+    {
+      "id": "tb-10",
+      "tieu_de": "Giờ phục vụ của Trung tâm Thư viện năm học 2026–2027",
+      "noi_dung": "Trung tâm Thư viện mở cửa từ 7 giờ đến 21 giờ các ngày từ thứ Hai đến thứ Bảy, Chủ nhật mở từ 8 giờ đến 17 giờ. Phòng đọc tầng 3 dành cho tự học nhóm, cần đặt chỗ trước trên trang của thư viện. Sinh viên mượn tối đa năm cuốn sách trong 14 ngày, gia hạn trực tuyến được một lần.",
+      "ngay_ban_hanh": "2026-08-25",
+      "hieu_luc_den": null,
+      "nguon": "Trung tâm Thư viện"
+    },
+    {
+      "id": "tb-11",
+      "tieu_de": "Đăng ký chỗ ở ký túc xá học kỳ 2 năm học 2026–2027",
+      "noi_dung": "Ký túc xá nhận đơn đăng ký chỗ ở cho học kỳ 2 năm học 2026–2027 từ ngày 01/11/2026 đến ngày 30/11/2026. Ưu tiên tân sinh viên ở tỉnh xa, sinh viên thuộc diện chính sách và sinh viên đang ở ký túc xá muốn gia hạn. Giá phòng bốn người là 450.000 đồng một tháng, đã gồm điện nước trong định mức.",
+      "ngay_ban_hanh": "2026-10-05",
+      "hieu_luc_den": "2026-11-30",
+      "nguon": "Ban quản lý Ký túc xá"
+    },
+    {
+      "id": "tb-12",
+      "tieu_de": "Cấp lại thẻ sinh viên",
+      "noi_dung": "Sinh viên làm mất hoặc làm hỏng thẻ sinh viên đăng ký cấp lại tại bộ phận một cửa, tầng trệt nhà A, kèm một ảnh 3x4 chụp trong sáu tháng gần nhất. Lệ phí cấp lại là 40.000 đồng. Thẻ mới được trả sau năm ngày làm việc; trong thời gian chờ, sinh viên dùng giấy hẹn để vào thư viện và phòng thi.",
+      "ngay_ban_hanh": "2026-08-20",
+      "hieu_luc_den": null,
+      "nguon": "Phòng Công tác sinh viên"
+    },
+    {
+      "id": "tb-12",
+      "tieu_de": "Cấp lại thẻ sinh viên",
+      "noi_dung": "Sinh viên làm mất hoặc làm hỏng thẻ sinh viên đăng ký cấp lại tại bộ phận một cửa, tầng trệt nhà A, kèm một ảnh 3x4 chụp trong sáu tháng gần nhất. Lệ phí cấp lại là 40.000 đồng. Thẻ mới được trả sau năm ngày làm việc; trong thời gian chờ, sinh viên dùng giấy hẹn để vào thư viện và phòng thi.",
+      "ngay_ban_hanh": "2026-08-20",
+      "hieu_luc_den": null,
+      "nguon": "Phòng Công tác sinh viên"
+    },
+    {
+      "id": "tb-13",
+      "tieu_de": "Khám sức khỏe đầu khóa cho tân sinh viên khóa 2026",
+      "noi_dung": "Tân sinh viên khóa 2026 khám sức khỏe đầu khóa tại Trạm Y tế của trường từ ngày 12/10/2026 đến ngày 24/10/2026 theo lịch của từng khoa. Sinh viên nhịn ăn sáng để xét nghiệm máu, mang theo căn cước và giấy báo nhập học. Sinh viên không khám đúng lịch phải tự khám tại bệnh viện tuyến quận trở lên và nộp kết quả trước ngày 15/11/2026.",
+      "ngay_ban_hanh": "2026-09-30",
+      "hieu_luc_den": "2026-11-15",
+      "nguon": "Trạm Y tế"
+    },
+    {
+      "id": "tb-14",
+      "tieu_de": "Thu bảo hiểm y tế sinh viên năm 2027",
+      "noi_dung": "Sinh viên chưa có thẻ bảo hiểm y tế từ nguồn khác đóng bảo hiểm y tế năm 2027 qua trường, mức đóng cho 12 tháng là 1.263.600 đồng. Nhà trường thu cùng đợt học phí học kỳ 2 và chuyển danh sách cho cơ quan bảo hiểm xã hội. Sinh viên đã có thẻ theo hộ gia đình nộp bản chụp thẻ cho lớp trưởng để được miễn đóng.",
+      "ngay_ban_hanh": "2026-10-03",
+      "hieu_luc_den": "2027-03-31",
+      "nguon": "Phòng Công tác sinh viên"
+    },
+    {
+      "id": "tb-15",
+      "tieu_de": "Hội thao sinh viên năm 2026",
+      "noi_dung": "Hội thao sinh viên năm 2026 diễn ra từ ngày 02/11/2026 đến ngày 22/11/2026 với các môn bóng đá nam, bóng chuyền nữ, cầu lông và cờ vua. Mỗi khoa đăng ký tối đa hai đội cho mỗi môn tập thể, nộp danh sách cho Đoàn trường trước ngày 25/10/2026. Đội giành giải nhất toàn đoàn nhận cúp và phần thưởng 5.000.000 đồng.",
+      "ngay_ban_hanh": "2026-10-06",
+      "hieu_luc_den": "2026-11-22",
+      "nguon": "Đoàn trường"
+    },
+    {
+      "id": "tb-16",
+      "tieu_de": "Lịch học giáo dục quốc phòng và an ninh khóa 2026",
+      "noi_dung": "Sinh viên khóa 2026 học giáo dục quốc phòng và an ninh tập trung bốn tuần tại trung tâm của trường ở cơ sở 2, chia làm hai đợt: đợt 1 từ ngày 04/01/2027, đợt 2 từ ngày 01/03/2027. Sinh viên ở nội trú trong thời gian học, mang theo đồ dùng cá nhân theo danh sách phát ở lớp. Danh sách chia đợt theo khoa được gửi về email sinh viên.",
+      "ngay_ban_hanh": "2026-09-28",
+      "hieu_luc_den": "2027-03-31",
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-17",
+      "tieu_de": "Kích hoạt tài khoản email và cổng thông tin sinh viên",
+      "noi_dung": "Tân sinh viên nhận tài khoản email của trường và tài khoản cổng thông tin trong tuần sinh hoạt công dân đầu khóa. Lần đăng nhập đầu tiên phải đổi mật khẩu và bật xác thực hai lớp. Sinh viên quên mật khẩu tự khôi phục qua số điện thoại đã khai khi nhập học hoặc đến phòng Công nghệ thông tin, tầng 2 nhà B, trong giờ hành chính.",
+      "ngay_ban_hanh": "2026-08-28",
+      "hieu_luc_den": null,
+      "nguon": "Phòng Công nghệ thông tin"
+    },
+    {
+      "id": "tb-18",
+      "tieu_de": "Chương trình trao đổi sinh viên học kỳ 2 năm học 2026–2027",
+      "noi_dung": "Nhà trường tuyển 12 sinh viên đi học trao đổi một học kỳ tại các trường đối tác ở Hàn Quốc và Nhật Bản. Điều kiện: đang học năm hai hoặc năm ba, điểm trung bình tích lũy từ 3,0, có chứng chỉ ngoại ngữ đạt mức trường bạn yêu cầu. Hồ sơ nộp tại phòng Hợp tác quốc tế trước ngày 31/10/2026; tín chỉ học ở trường bạn được xét chuyển đổi khi về.",
+      "ngay_ban_hanh": "2026-09-18",
+      "hieu_luc_den": "2026-10-31",
+      "nguon": "Phòng Hợp tác quốc tế"
+    },
+    {
+      "id": "tb-19",
+      "tieu_de": "Kế hoạch đánh giá điểm rèn luyện học kỳ 1 năm học 2026–2027",
+      "noi_dung": "Sinh viên tự đánh giá điểm rèn luyện học kỳ 1 năm học 2026–2027 trên cổng thông tin từ ngày 04/01/2027 đến ngày 15/01/2027. Lớp họp xét vào tuần kế tiếp, cố vấn học tập duyệt và gửi khoa trước ngày 29/01/2027. Sinh viên không tự đánh giá đúng hạn bị tính điểm rèn luyện loại yếu cho học kỳ đó.",
+      "ngay_ban_hanh": "2026-10-01",
+      "hieu_luc_den": "2027-01-29",
+      "nguon": "Phòng Công tác sinh viên"
+    },
+    {
+      "id": "tb-20",
+      "tieu_de": "Hồ sơ vay vốn tín dụng sinh viên",
+      "noi_dung": "Sinh viên có hoàn cảnh khó khăn được vay vốn tín dụng ưu đãi để trang trải chi phí học tập và sinh hoạt. Sinh viên lấy mẫu xác nhận của trường tại bộ phận một cửa, sau đó cùng gia đình nộp hồ sơ tại ngân hàng chính sách xã hội nơi cư trú. Nhà trường ký xác nhận trong ba ngày làm việc kể từ khi nhận đơn.",
+      "ngay_ban_hanh": "2026-09-02",
+      "hieu_luc_den": null,
+      "nguon": "Phòng Công tác sinh viên"
+    },
+    {
+      "id": "tb-21",
+      "tieu_de": "Lễ trao bằng tốt nghiệp đợt tháng 12 năm 2026",
+      "noi_dung": "Lễ trao bằng tốt nghiệp đợt tháng 12 năm 2026 tổ chức ngày 19/12/2026 tại hội trường lớn. Tân cử nhân, tân kỹ sư nhận lễ phục tại phòng Công tác sinh viên từ ngày 10/12/2026 và trả lại ngay sau buổi lễ. Mỗi sinh viên được mời tối đa hai người thân; thẻ mời phát kèm lễ phục.",
+      "ngay_ban_hanh": "2026-10-07",
+      "hieu_luc_den": "2026-12-19",
+      "nguon": "Phòng Công tác sinh viên"
+    },
+    {
+      "id": "tb-22",
+      "tieu_de": "Tuyển thành viên các câu lạc bộ học thuật",
+      "noi_dung": "Các câu lạc bộ học thuật của trường tuyển thành viên mới cho năm học 2026–2027, gồm câu lạc bộ Lập trình, Tiếng Anh, Kinh tế trẻ và Nghiên cứu khoa học. Sinh viên điền đơn trên trang của Đoàn trường đến ngày 30/10/2026, mỗi người đăng ký tối đa hai câu lạc bộ. Buổi gặp mặt thành viên mới diễn ra tối thứ Sáu đầu tháng 11.",
+      "ngay_ban_hanh": "2026-09-22",
+      "hieu_luc_den": "2026-10-30",
+      "nguon": "Đoàn trường"
+    },
+    {
+      "id": "tb-23",
+      "tieu_de": "Đăng ký thực tập tốt nghiệp học kỳ 2 năm học 2026–2027",
+      "noi_dung": "Sinh viên năm cuối đăng ký đơn vị thực tập tốt nghiệp cho học kỳ 2 năm học 2026–2027 với khoa trước ngày 15/11/2026. Sinh viên tự tìm đơn vị nộp kèm giấy tiếp nhận có dấu của đơn vị; sinh viên chưa có nơi thực tập được khoa giới thiệu theo danh sách doanh nghiệp đối tác. Thời gian thực tập là tám tuần, bắt đầu từ ngày 08/03/2027.",
+      "ngay_ban_hanh": "2026-10-04",
+      "hieu_luc_den": "2026-11-15",
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-24",
+      "tieu_de": "Danh sách sinh viên còn nợ học phí học kỳ 2 năm học 2025–2026",
+      "noi_dung": "Phòng Kế hoạch – Tài chính thông báo danh sách sinh viên còn nợ học phí học kỳ 2 năm học 2025–2026. Sinh viên có tên bị tạm khóa đăng ký học phần học kỳ 2 năm học 2026–2027 cho tới khi nộp đủ số còn nợ. Danh sách ghi kèm liên hệ sinh viên đã khai khi nhập học: dòng 1, điện thoại 0912 345 678; dòng 2, email tran.minh.k23@sinhvien.saomai.example. Sinh viên thắc mắc liên hệ trực tiếp phòng Kế hoạch – Tài chính.",
+      "ngay_ban_hanh": "2026-09-28",
+      "hieu_luc_den": "2026-11-16",
+      "nguon": "Phòng Kế hoạch – Tài chính"
+    },
+    {
+      "id": "tb-25",
+      "tieu_de": "Lịch trực Tết của các phòng ban",
+      "noi_dung": "Trong thá»i gian nghá»‰ Táº¿t NguyÃªn Ä‘Ã¡n Äinh MÃ¹i, cÃ¡c phÃ²ng ban bá»‘ trÃ­ ngÆ°á»i trá»±c tá»« 8 giá» Ä‘áº¿n 11 giá» háº±ng ngÃ y. Sinh viÃªn cáº§n giáº£i quyáº¿t viá»‡c gáº¥p liÃªn há»‡ phÃ²ng trá»±c táº¡i táº§ng trá»‡t nhÃ  A. Báº£o vá»‡ vÃ  kÃ½ tÃºc xÃ¡ trá»±c cáº£ ngÃ y láº«n Ä‘Ãªm trong suá»‘t ká»³ nghá»‰, ká»ƒ cáº£ Ä‘Ãªm giao thá»«a.",
+      "ngay_ban_hanh": "2026-10-02",
+      "hieu_luc_den": "2027-02-15",
+      "nguon": "Phòng Hành chính"
+    },
+    {
+      "id": "tb-26",
+      "tieu_de": "Há»c phÃ­ há»c ká»³ 1 ná»™p qua ngÃ¢n hÃ ng",
+      "noi_dung": "Há»c phÃ­ há»c ká»³ 1 nÄƒm há»c 2026â€“2027 ná»™p báº±ng chuyá»ƒn khoáº£n vÃ o tÃ i khoáº£n cá»§a trÆ°á»ng táº¡i ngÃ¢n hÃ ng Ä‘á»‘i tÃ¡c hoáº·c qua cá»•ng thanh toÃ¡n trÃªn trang sinh viÃªn. Ná»™i dung chuyá»ƒn khoáº£n ghi rÃµ mÃ£ sinh viÃªn vÃ  há» tÃªn. NhÃ  trÆ°á»ng khÃ´ng thu tiá»n máº·t táº¡i phÃ²ng Káº¿ hoáº¡ch â€“ TÃ i chÃ­nh ká»ƒ tá»« nÄƒm há»c nÃ y.",
+      "ngay_ban_hanh": "2026-09-10",
+      "hieu_luc_den": "2027-01-31",
+      "nguon": "Phòng Kế hoạch – Tài chính"
+    },
+    {
+      "id": "tb-27",
+      "tieu_de": "Thông báo lịch thi bổ sung",
+      "noi_dung": "",
+      "ngay_ban_hanh": "2026-10-06",
+      "hieu_luc_den": "2027-01-09",
+      "nguon": "Phòng Đào tạo"
+    },
+    {
+      "id": "tb-28",
+      "tieu_de": "Tuyển cộng tác viên Trung tâm Thư viện",
+      "noi_dung": "Trung tâm Thư viện tuyển sáu cộng tác viên là sinh viên năm hai trở lên, làm việc bán thời gian tại quầy mượn trả và phòng đọc, mỗi tuần tối thiểu ba ca. Cộng tác viên được trả thù lao theo giờ và được cộng điểm rèn luyện. Sinh viên gửi đơn và lịch học dự kiến cho thủ thư tại quầy tầng 1.",
+      "ngay_ban_hanh": null,
+      "hieu_luc_den": "2026-11-30",
+      "nguon": "Trung tâm Thư viện"
+    }
+  ]
+}

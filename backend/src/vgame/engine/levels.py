@@ -128,12 +128,16 @@ class LevelSpec(_Strict):
 
 
 def open_level_ids(zone_id: str) -> tuple[str, ...]:
-    """A zone's open levels in play order, from zones.json (the one source of zone content)."""
+    """A zone's open engine levels in play order, from zones.json (the one source of zone
+    content). A simulation level (Cổng nạp liệu in the Library) runs in the browser and has no
+    engine file, so the exporters and oracles never see it."""
     zone = load_catalog().find_zone(zone_id)
     if zone is None:
         return ()
     return tuple(
-        lv.id for lv in sorted(zone.levels, key=lambda lv: lv.order) if lv.status == "open"
+        lv.id
+        for lv in sorted(zone.levels, key=lambda lv: lv.order)
+        if lv.status == "open" and lv.kind != "simulation"
     )
 
 

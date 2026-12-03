@@ -232,7 +232,7 @@ npm run dev             # http://localhost:5173/play, /api proxy sang :8000
 
 ## Trạng thái và lộ trình
 
-- [x] Khu Thư viện: ba level L1–L3 chơi trọn trên bàn thợ, có sao và chẩn đoán
+- [x] Khu Thư viện: ba level L1–L3 chơi trọn trên bàn thợ, có sao và chẩn đoán; màn thứ tư Cổng nạp liệu (data pipeline, 0 lời gọi AI)
 - [x] Hub v0.4: xoay 360°, NPC, props CC0, thời tiết và giờ thật, màn chờ "Sa bàn đang dựng"
 - [x] Engine không nạp model chạy trên Render free, production ở <https://vgame.ai20k.cloud>
 - [x] Bàn thợ đợt B: phiếu đoán và cược tự tin, bằng chứng từ trace, lịch sử 5 lượt, thử 3 câu mẫu, lượt đã ghi, dải đoạn tĩnh
