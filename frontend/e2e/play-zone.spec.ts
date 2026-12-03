@@ -1,7 +1,7 @@
 import { expect, mockApi, seedDetail, test } from "./fixtures";
 
 test.describe("zone page", () => {
-  test("lists the library's three levels in order, each with a way into its workbench", async ({
+  test("lists the library's four levels in order, each with a way into its workbench", async ({
     page,
     consoleErrors,
   }) => {
@@ -9,20 +9,25 @@ test.describe("zone page", () => {
     await page.goto("/play/library");
 
     await expect(page.getByRole("heading", { level: 1, name: "Thư viện" })).toBeVisible();
-    // The levels, without the warm-up rows that sit before L1 and L3 (plan v0.7 4.5).
+    // The levels, without the warm-up rows that sit before L1 and L3 (plan v0.7 4.5). The fourth is
+    // the intake room, a simulation (library-intake design).
     const levels = page.locator("main ol > li[data-level]");
-    await expect(levels).toHaveCount(3);
+    await expect(levels).toHaveCount(4);
     await expect(levels.getByRole("heading", { level: 2 })).toHaveText([
       "Thôi bịa điều luật",
       "Lược dao chunk",
       "Hỏi bằng số điều",
+      "Cổng nạp liệu",
     ]);
     await expect(levels.nth(2).getByText("Sự cố", { exact: true })).toBeVisible();
     await expect(levels.nth(0).getByText("Sự cố", { exact: true })).toHaveCount(0);
     const enter = levels.getByRole("link", { name: /^Vào màn / });
-    await expect(enter).toHaveCount(3);
+    await expect(enter).toHaveCount(4);
     await expect(enter.nth(0)).toHaveAttribute("href", "/play/library/grounded-citation");
     await expect(enter.nth(2)).toHaveAccessibleName("Vào màn Hỏi bằng số điều");
+    await expect(enter.nth(3)).toHaveAttribute("href", "/play/library/library-intake");
+    await expect(enter.nth(3)).toHaveAccessibleName("Vào màn Cổng nạp liệu");
+    await expect(levels.nth(3)).toHaveAttribute("data-level", "library-intake");
 
     await page.getByRole("main").getByRole("link", { name: "Về khuôn viên" }).click();
     await expect(page).toHaveURL(/\/play\?at=library$/);

@@ -128,7 +128,7 @@ for (const viewport of [
       await mockApi(page);
       await seedPlayer(page);
       await page.goto("/play/library?chieu=1");
-      await expect(page.locator("[data-level]")).toHaveCount(3);
+      await expect(page.locator("[data-level]")).toHaveCount(4);
       await expect(page.locator("[data-stars]")).toHaveCount(0);
       await expect(page.locator("[data-last-visited]")).toHaveCount(0);
       await expect(page.getByRole("link", { name: "Mở sổ ôn" })).toHaveCount(0);
