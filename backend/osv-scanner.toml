@@ -11,3 +11,15 @@ reason = """pillow arrives only through fastembed in the offline "models" group 
 loads it, and the index build embeds text, not images. fastembed 0.8.1 caps pillow below 13. \
 Moving to fastembed 0.9.1 needs the slow bit-equality tests run on the machine that built the \
 shipped index, because the vectors must stay byte-identical."""
+
+[[PackageOverrides]]
+name = "orjson"
+ecosystem = "PyPI"
+vulnerability.ignore = true
+effectiveUntil = 2027-01-15
+reason = """PYSEC-2026-4403..4406 (published 2026-12-08/10) affect orjson up to 3.13.0, which is \
+the latest release as of 2026-12-13: there is no fixed version to move to. orjson reaches the \
+server only through langsmith (tracing, never enabled: no LANGSMITH_* or LANGCHAIN_TRACING in \
+render.yaml or the code) and langgraph-sdk (the LangGraph Platform client, not imported by \
+src/). The engine's own JSON goes through the standard library. Remove this entry once a fixed \
+orjson ships; dependabot will open the bump."""
