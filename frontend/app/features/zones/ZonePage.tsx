@@ -38,7 +38,7 @@ function ZoneHeader({ zone }: { zone: Zone }) {
     <>
       <div aria-hidden="true" className={`h-[5px] w-12 ${zoneBar(zone.location)}`} />
       <div className="mt-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{zone.name}</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{zone.name}</h1>
         <ZoneStatusText status={zone.status} className="text-sm" />
       </div>
       <p className="mt-3 max-w-prose text-lg text-fg-muted">
@@ -97,7 +97,7 @@ function WakingZone({ data, onRetry }: { data: WakingData; onRetry: () => void }
   return (
     <Frame back={hubAt(null)}>
       <div data-zone-waking={failed ? "failed" : ""}>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
           {failed ? "Chưa tải được thông tin khu này" : "Máy chủ đang khởi động"}
         </h1>
         <p className="mt-3 max-w-prose text-lg text-fg-muted">

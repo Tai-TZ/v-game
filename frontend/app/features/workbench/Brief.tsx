@@ -33,7 +33,9 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
       <div className="max-w-prose">
         <div aria-hidden="true" className="h-[5px] w-12 bg-brand" />
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{level.title}</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+            {level.title}
+          </h1>
           {level.kind === "incident" && <IncidentBadge />}
         </div>
         <p className="mt-3 text-lg text-fg-muted">

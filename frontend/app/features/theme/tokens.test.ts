@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -41,6 +41,7 @@ function pairs(fgs: string[], bgs: string[], min: number) {
 }
 pairs(["text", "text-muted"], ["canvas", "surface", "subtle"], 4.5);
 pairs(["on-brand"], ["brand", "brand-strong"], 4.5);
+pairs(["on-ink-muted"], ["ink", "ink-soft"], 4.5);
 pairs(["brand", "accent"], ["canvas", "surface"], 4.5);
 pairs(["text"], ["highlight"], 4.5);
 pairs(["edge", "border-strong"], ["canvas", "surface"], 3);
@@ -69,11 +70,54 @@ describe("theme tokens", () => {
         failures.push(`${fg} on ${bg}: token missing`);
         continue;
       }
-      // var() and rgb(... / a) have no contrast of their own to check.
-      if (!HEX.test(a) || !HEX.test(b)) continue;
+      // var() points at another token; anything else unreadable must not pass unchecked.
+      if (a.startsWith("var(") || b.startsWith("var(")) continue;
+      if (!HEX.test(a) || !HEX.test(b)) {
+        failures.push(`${fg} ${a} on ${bg} ${b}: not #rrggbb`);
+        continue;
+      }
       const got = ratio(a, b);
       if (got < min) failures.push(`${fg} ${a} on ${bg} ${b}: ${got.toFixed(2)} < ${min}`);
     }
     expect(failures).toEqual([]);
+  });
+});
+
+describe("display font", () => {
+  const css = readFileSync(join(root, "town", "theme.css"), "utf8");
+  const faces = (css.match(/@font-face\s*\{[^}]*\}/g) ?? []).filter((face) =>
+    face.includes('font-family: "Bricolage Grotesque"'),
+  );
+
+  it("ships the 800 weight in three swapping subsets", () => {
+    expect(faces).toHaveLength(3);
+    for (const face of faces) {
+      expect(face).toContain("font-weight: 800;");
+      expect(face).toContain("font-display: swap;");
+    }
+    expect(faces.filter((face) => face.includes("U+1EA0-1EF9"))).toHaveLength(1);
+  });
+
+  it("points every font url at a file in the pack", () => {
+    const urls = Array.from(css.matchAll(/url\("(fonts\/[^"]+)"\)/g), (m) => String(m[1]));
+    expect(urls.length).toBeGreaterThan(0);
+    expect(urls.filter((url) => !existsSync(join(root, "town", url)))).toEqual([]);
+  });
+
+  it("leads the town display stack", () => {
+    expect(tokens("town").get("--vg-font-display")).toMatch(/^"Bricolage Grotesque"/);
+  });
+});
+
+describe("display leading", () => {
+  const css = readFileSync(join(process.cwd(), "app/app.css"), "utf8");
+
+  // Vietnamese stacks diacritics: less leading than this lets two lines of a title touch.
+  it.each([
+    ["--text-display-lg--line-height", 1.12],
+    ["--text-display--line-height", 1.18],
+  ])("keeps %s at %s or more", (name, min) => {
+    const line = css.split("\n").find((l) => l.trim().startsWith(`${name}:`));
+    expect(Number(line?.split(":")[1]?.replace(";", ""))).toBeGreaterThanOrEqual(min);
   });
 });
