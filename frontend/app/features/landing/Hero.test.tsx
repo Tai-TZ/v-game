@@ -78,7 +78,7 @@ describe("Hero", () => {
     expect(art).toContain("lg:size-full");
   });
 
-  it("keeps the whole text column on at least 85 % ink from lg", () => {
+  it("keeps the whole text column on at least 90 % ink from lg", () => {
     const container = show();
     const classes = container.querySelector("[data-hero-scrim]")?.className.split(/\s+/) ?? [];
     const lowest = Math.min(
