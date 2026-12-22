@@ -10,6 +10,7 @@ import {
 
 import type { Route } from "./+types/root";
 import "./app.css";
+import { LoadingMaquette } from "./components/LoadingMaquette";
 import { themeBootstrapScript } from "./features/theme/bootstrap";
 import { loadThemeCatalog } from "./features/theme/catalog.server";
 import { ThemeProvider } from "./features/theme/context";
@@ -103,8 +104,13 @@ export default function App({ loaderData }: Route.ComponentProps) {
 
 export function HydrateFallback() {
   return (
-    <div className="grid min-h-dvh place-items-center">
-      <p className="text-sm text-fg-muted">Đang tải V-Game…</p>
+    <div className="grid min-h-dvh place-items-center bg-canvas">
+      <div className="flex flex-col items-center gap-4">
+        <LoadingMaquette />
+        <p role="status" className="text-sm text-fg-muted">
+          Đang tải V-Game…
+        </p>
+      </div>
     </div>
   );
 }
