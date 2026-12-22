@@ -361,6 +361,13 @@
   }
 }
 
+/* In utilities, not base: it has to beat the badge's own border-edge (art §5.10). */
+@layer utilities {
+  [data-sky="night"] [data-badge] {
+    border-color: var(--color-surface);
+  }
+}
+
 @layer components {
   /* Section marker: a short accent bar before the heading. */
   .section-heading {

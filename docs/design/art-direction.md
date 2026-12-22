@@ -502,8 +502,8 @@ Gốc ở chân, mặt hướng `+z` cục bộ (`rotation.y = heading` của `m
 | Thứ | Spec |
 |---|---|
 | Vòng tương tác (`D-ring`) | `RingGeometry(0.55, 0.66, 40)` nằm ngang, `y = 0.052`, `MeshBasicMaterial({ color: player })` đục. Đặt tại điểm tương tác gần nhất (`NPC_SPOT` hoặc `site.door`) khi người chơi trong `INTERACT_RADIUS`; ẩn khi không có. |
-| Huy hiệu "!" (DOM) | neo thế giới `(NPC_SPOT.x, 1.85, NPC_SPOT.z)`. Hộp `28×28`, `grid size-7 place-items-center rounded-sm border-2 border-surface bg-accent text-on-brand text-lg font-bold leading-none` (viền `surface` từ 2026-10-09, luôn có: `accent` trên đường ban đêm chỉ 1.1:1). Chỉ hiện khi chưa gặp cô Lan trong phiên. Không nhảy, không nhấp nháy. |
-| Nhãn khu (DOM) | neo: Thư viện `(−8.5, 4.1, 2.0)`, Tháp canh `(8.8, 6.95, 1.7)`, Chợ `(0, 3.6, 7.6)`. Chữ: `zone.name` (API; nếu chưa có thì dùng tên trong §4) + `" · "` + `"Đang mở"` (`text-success font-semibold`) hoặc `"Sắp mở"` (`text-fg-muted font-medium`). Hộp `rounded-sm border border-line bg-surface px-2 py-1 text-xs font-semibold text-fg whitespace-nowrap`. Landmark không có nhãn (không tương tác). |
+| Huy hiệu "!" (DOM) | neo thế giới `(NPC_SPOT.x, 1.85, NPC_SPOT.z)`. Hộp `28×28`, `grid size-7 place-items-center rounded-md border-2 border-edge bg-accent text-on-brand text-lg font-bold leading-none`. Ban ngày viền `edge`; ban đêm (`[data-sky="night"] [data-badge]` trong `app.css`) viền `surface`, vì `accent` trên đường ban đêm chỉ 1.1:1 và viền `edge` gần như chìm vào trời đêm (khoảng 1:1). Chỉ hiện khi chưa gặp cô Lan trong phiên. Không nhảy, không nhấp nháy. |
+| Nhãn khu (DOM) | neo: Thư viện `(−8.5, 4.1, 2.0)`, Tháp canh `(8.8, 6.95, 1.7)`, Chợ `(0, 3.6, 7.6)`. Chữ: `zone.name` (API; nếu chưa có thì dùng tên trong §4) + `" · "` + `"Đang mở"` (`text-success font-semibold`) hoặc `"Sắp mở"` (`text-fg-muted font-medium`). Hộp `rounded-md border-2 border-edge bg-surface px-2 py-1 text-xs font-semibold text-fg whitespace-nowrap`. Landmark không có nhãn (không tương tác). |
 | Lớp DOM thế giới | một `div` `pointer-events-none absolute inset-0 z-10`, `aria-hidden="true"`. Mỗi phần tử đặt bằng `el.style.transform = translate3d(px, py, 0) translate(−50%, −100%)` qua ref (CSSOM, hợp CSP), chỉ cập nhật trong frame đã có render (khi camera đổi). Ở follow mode, ẩn phần tử có neo nằm ngoài màn hình quá 24 px. |
 
 ---
@@ -914,7 +914,7 @@ Nguồn: `docs/superpowers/specs/2026-12-22-pho-nang-ui-design.md`. Chủ dự �
    - Nút (`buttonClass`): `primary`, `secondary`, `on-ink` có viền 2 px và cạnh đáy 4 px, góc `radius-md`. Viền `primary` là `brand-strong`, viền `secondary` là `edge`. `quiet` và `inline` không viền.
    - Bấm thì nút lún 2 px trong 75 ms. Đây là chuyển động trả lời một lần bấm, hợp §7. Giảm chuyển động hoặc nút bị khoá thì không lún.
    - Chip và nhãn HUD trên khuôn viên: viền `edge` 2 px, góc `radius-md`.
-   - `vg-card`: viền `edge` 2 px, đáy 4 px, `radius-md`, nền `surface`. Dùng cho thẻ khu, thẻ màn, cột Mục tiêu ở đầu màn và các hộp kết quả.
+   - `vg-card`: viền `edge` 2 px, đáy 4 px, `radius-md`, nền `surface`. Dùng cho thẻ khu, thẻ màn, cột Mục tiêu ở đầu màn, các hộp kết quả, vòng học và các khu học ở trang chủ, và sổ tay.
    - Không `box-shadow`, không bóng mờ.
 6. **Màn chờ:** khung dự phòng khi tải có một sa bàn tĩnh vẽ bằng SVG (class token, không thuộc tính `style`) trên nền `canvas`, dòng "Đang tải V-Game…" là vùng `status`. Sa bàn chỉ nhấp nhô khi đang tải và khi người xem không bật giảm chuyển động.
 7. **Ảnh mở đầu nắng.** Ảnh hero của gói thị trấn vẽ lại theo bảng màu này. Dưới `lg`, ảnh là một dải riêng phía trên chữ, chữ nằm trên nền `ink` đặc. Từ `lg`, ảnh phủ cả khối dưới một lớp `ink` đậm ít nhất 90 % suốt cột chữ.

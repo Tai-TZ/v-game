@@ -43,6 +43,7 @@ describe("shape language", () => {
           "active:translate-y-0.5",
           "motion-reduce:active:translate-y-0",
           "disabled:active:translate-y-0",
+          "aria-disabled:active:translate-y-0",
         ]),
       );
     }

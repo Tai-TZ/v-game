@@ -84,7 +84,7 @@ describe("Hero", () => {
     const lowest = Math.min(
       ...Array.from({ length: 60 }, (_, i) => inkAt(classes, (i / 59) * COLUMN_END)),
     );
-    expect(lowest).toBeGreaterThanOrEqual(0.85);
+    expect(lowest).toBeGreaterThanOrEqual(0.9);
     // And it does clear past the column, so the art on the right reads.
     expect(inkAt(classes, 0.85)).toBeLessThan(0.4);
   });

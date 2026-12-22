@@ -136,6 +136,7 @@ describe("display leading", () => {
     "ops/OpsLevelPage.tsx",
     "ops/control/ControlRoomPage.tsx",
     "library-intake/IntakePage.tsx",
+    "workbench/Brief.tsx",
   ])("opens up the sm leading of every display title in %s", (file) => {
     const source = readFileSync(join(process.cwd(), "app/features", file), "utf8");
     const titles = Array.from(source.matchAll(/<h1 className="([^"]*)"/g), (m) =>
@@ -143,5 +144,26 @@ describe("display leading", () => {
     ).filter((names) => names.includes("font-display") && names.includes("sm:text-4xl"));
     expect(titles.length).toBeGreaterThan(0);
     for (const names of titles) expect(names).toContain("sm:leading-tight");
+  });
+});
+
+// The badge's edge ring all but vanishes on the night sky (about 1:1), so night rings it in the
+// surface colour (art §5.10). jsdom applies no stylesheet, so the rule and its hook are pinned.
+describe("night badge ring", () => {
+  it("rings the badge in the surface colour, in a layer that beats its border utility", () => {
+    const css = readFileSync(join(process.cwd(), "app/app.css"), "utf8");
+    const at = css.indexOf(
+      '[data-sky="night"] [data-badge] {\n    border-color: var(--color-surface);',
+    );
+    expect(at).toBeGreaterThan(-1);
+    // In the base layer the border-edge utility would override it.
+    const layer = css.slice(css.lastIndexOf("\n@layer ", at)).trimStart();
+    expect(layer.startsWith("@layer utilities")).toBe(true);
+
+    const labels = readFileSync(
+      join(process.cwd(), "app/features/campus/scene/WorldLabels.tsx"),
+      "utf8",
+    );
+    expect(labels).toContain("data-badge={who}");
   });
 });
