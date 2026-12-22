@@ -32,10 +32,10 @@ const register = (id: LabelId) => (element: HTMLElement | null) => {
 };
 
 const LABEL =
-  "pointer-events-auto cursor-pointer rounded-sm border border-line bg-surface px-2 py-1 text-xs font-semibold whitespace-nowrap text-fg";
+  "pointer-events-auto cursor-pointer rounded-md border-2 border-edge bg-surface px-2 py-1 text-xs font-semibold whitespace-nowrap text-fg";
 
 const BADGE =
-  "pointer-events-auto grid size-7 cursor-pointer place-items-center rounded-sm border-2 border-surface bg-accent text-lg leading-none font-bold text-on-brand";
+  "pointer-events-auto grid size-7 cursor-pointer place-items-center rounded-md border-2 border-edge bg-accent text-lg leading-none font-bold text-on-brand";
 
 /**
  * Building labels and the people's "!" badges as plain DOM (no text in WebGL). The librarian's

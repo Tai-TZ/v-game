@@ -225,6 +225,14 @@
   --radius-md: var(--vg-radius-md);
 }
 
+/* A card with the same chunky edge as the buttons: zone, level and result boxes. */
+@utility vg-card {
+  border: 2px solid var(--color-edge);
+  border-bottom-width: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
 @layer base {
   /* Safe fallbacks in case a theme stylesheet fails to load. */
   :root {

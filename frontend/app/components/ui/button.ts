@@ -7,13 +7,14 @@ export type ButtonVariant = "primary" | "secondary" | "on-ink" | "quiet" | "inli
 // column in the history strip, caught by an audit of B3) gets a taller button instead of
 // overprinted glyphs.
 const base =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-sm text-sm font-semibold transition-[color,background-color,border-color] duration-150 disabled:cursor-not-allowed disabled:opacity-50";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-md text-sm font-semibold transition-[color,background-color,border-color,translate] duration-150 active:translate-y-0.5 motion-reduce:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0";
 
 // Padding lives in the variant: an extra `px-3` cannot beat a base `px-5` in the generated CSS.
 const variants: Record<ButtonVariant, string> = {
-  primary: "px-5 bg-brand text-on-brand hover:bg-brand-strong",
-  secondary: "px-5 border border-line-strong bg-surface text-fg hover:bg-subtle",
-  "on-ink": "px-5 border border-on-ink/50 text-on-ink hover:bg-on-ink/10",
+  primary:
+    "px-5 border-2 border-b-4 border-brand-strong bg-brand text-on-brand hover:bg-brand-strong",
+  secondary: "px-5 border-2 border-b-4 border-edge bg-surface text-fg hover:bg-subtle",
+  "on-ink": "px-5 border-2 border-b-4 border-on-ink/60 text-on-ink hover:bg-on-ink/10",
   quiet: "px-5 text-brand hover:bg-brand-tint",
   /** Quiet, with its text on the column edge (the hover tint bleeds into the gutter). */
   inline: "-ml-3 px-3 text-brand hover:bg-brand-tint",

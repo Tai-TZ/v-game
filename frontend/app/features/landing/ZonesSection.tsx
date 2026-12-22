@@ -12,11 +12,11 @@ export function ZonesSection({ zones }: { zones: readonly Zone[] }) {
           bạn vừa dựng.
         </SectionHeading>
 
-        <ul className="mt-10 divide-y divide-line border-y border-line">
+        <ul className="mt-10 space-y-4">
           {zones.map((zone) => (
             <li
               key={zone.id}
-              className="grid gap-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
+              className="grid gap-6 vg-card p-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"
             >
               <div className="space-y-2">
                 <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">

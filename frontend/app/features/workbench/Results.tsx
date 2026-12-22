@@ -230,7 +230,7 @@ export function Results({
       {recorded && <p className="mt-2 text-sm text-fg-muted">{VIZ_STAMP.recorded}</p>}
       <div
         data-results-band=""
-        className="mt-4 max-w-prose rounded-md bg-subtle p-4 chieu:max-sm:p-2"
+        className="mt-4 max-w-prose vg-card rounded-md bg-subtle p-4 chieu:max-sm:p-2"
       >
         {recorded && (
           <div data-recorded-notice="" className="mb-4 border-l-4 border-line-strong pl-3 text-sm">
@@ -267,7 +267,7 @@ export function Results({
 
       <ol className="mt-5 max-w-prose space-y-3">
         {conditions.map((condition, index) => (
-          <li key={index} className="rounded-md border border-line bg-surface p-3">
+          <li key={index} className="vg-card p-3">
             <p className="flex flex-wrap items-baseline justify-between gap-x-3">
               <span className="font-semibold">Sao {index + 1}</span>
               <Stamp tone={condition.ok ? "pass" : "muted"} delay={Math.min(index, 2) as 0 | 1 | 2}>
@@ -292,7 +292,7 @@ export function Results({
       {skipped === 0 && <ScaleBill run={run} />}
 
       {skipped > 0 && (
-        <div className="mt-5 max-w-prose rounded-md border border-line bg-warning-tint p-4 text-sm">
+        <div className="mt-5 max-w-prose vg-card bg-warning-tint p-4 text-sm">
           <p className="font-semibold">Không phải lỗi của bạn</p>
           <p className="mt-1">
             {skipped} câu không chạy xong vì dịch vụ AI quá tải hoặc máy chủ hết lượt gọi hôm nay.
@@ -302,7 +302,7 @@ export function Results({
       )}
 
       {copy && score.stars >= 1 && (
-        <figure className="mt-5 max-w-prose rounded-md border border-line bg-surface p-4">
+        <figure className="mt-5 max-w-prose vg-card p-4">
           <figcaption className="text-sm font-bold">{npcOf(copy).name}</figcaption>
           <blockquote className="mt-1">{score.s3 ? copy.win3 : copy.win1}</blockquote>
         </figure>
@@ -370,10 +370,7 @@ export function Results({
               const showSlot = target !== null && hasControls(env, target.slot);
               const attached = graph.nodes.some((node) => node.type === target?.slot);
               return (
-                <li
-                  key={group.flag}
-                  className="rounded-md border border-l-[3px] border-line border-l-brand bg-surface p-3"
-                >
+                <li key={group.flag} className="vg-card border-l-[3px] border-l-brand p-3">
                   <p>{rich(group.message_vi)}</p>
                   {showSlot && target.why && <p className="mt-1 text-sm">{target.why}</p>}
                   {rest.length > 0 && (
@@ -580,7 +577,7 @@ function CaseCard({
       id={`cau-${c.n}`}
       aria-labelledby={titleId}
       data-case-open={open ? "" : undefined}
-      className={`flex min-w-0 scroll-mt-4 flex-col rounded-md border border-line bg-surface ${open ? "col-span-full" : ""}`}
+      className={`flex min-w-0 scroll-mt-4 flex-col vg-card ${open ? "col-span-full" : ""}`}
     >
       {/* The disclosure pattern: the heading holds the button, and the button fills the tile,
           as tall as the tallest in its row, the verdicts on one line at its foot. The spaces

@@ -13,10 +13,10 @@ interface ZoneCardProps {
   children?: ReactNode;
 }
 
-/** Zone summary from `GET /api/zones` (art §8.4). Borderless: it sits inside a panel. */
+/** Zone summary from `GET /api/zones` (art §8.4). A card with its own edge inside the panel. */
 export function ZoneCard({ zone, variant, children }: ZoneCardProps) {
   return (
-    <article className={variant === "compact" ? "p-4" : undefined}>
+    <article className={variant === "compact" ? "m-2 vg-card p-4" : "vg-card p-4"}>
       {variant === "full" && (
         <div aria-hidden="true" className={`mb-3 h-1 w-6 ${zoneBar(zone.location)}`} />
       )}
