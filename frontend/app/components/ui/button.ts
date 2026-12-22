@@ -7,7 +7,7 @@ export type ButtonVariant = "primary" | "secondary" | "on-ink" | "quiet" | "inli
 // column in the history strip, caught by an audit of B3) gets a taller button instead of
 // overprinted glyphs.
 const base =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-md text-sm font-semibold transition-[color,background-color,border-color,translate] duration-150 active:translate-y-0.5 motion-reduce:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-md text-sm font-semibold transition-[color,background-color,border-color,translate] duration-150 active:translate-y-0.5 active:duration-75 motion-reduce:active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:active:translate-y-0";
 
 // Padding lives in the variant: an extra `px-3` cannot beat a base `px-5` in the generated CSS.
 const variants: Record<ButtonVariant, string> = {

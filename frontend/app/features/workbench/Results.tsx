@@ -228,10 +228,7 @@ export function Results({
         Kết quả ca tối nay
       </h2>
       {recorded && <p className="mt-2 text-sm text-fg-muted">{VIZ_STAMP.recorded}</p>}
-      <div
-        data-results-band=""
-        className="mt-4 max-w-prose vg-card rounded-md bg-subtle p-4 chieu:max-sm:p-2"
-      >
+      <div data-results-band="" className="mt-4 max-w-prose vg-card bg-subtle p-4 chieu:max-sm:p-2">
         {recorded && (
           <div data-recorded-notice="" className="mb-4 border-l-4 border-line-strong pl-3 text-sm">
             <p className="font-semibold">{RECORDED_VI.notice}</p>

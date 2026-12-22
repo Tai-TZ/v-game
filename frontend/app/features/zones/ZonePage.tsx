@@ -109,7 +109,7 @@ function WakingZone({ data, onRetry }: { data: WakingData; onRetry: () => void }
               key={level.id}
               data-level={level.id}
               data-level-status="open"
-              className="grid grid-cols-1 gap-x-4 rounded-md border border-line bg-surface p-5 sm:grid-cols-[1fr_auto]"
+              className="grid grid-cols-1 gap-x-4 vg-card p-5 sm:grid-cols-[1fr_auto]"
             >
               <div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -206,10 +206,10 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                 data-level={level.id}
                 data-level-status={level.status}
                 data-look={level.status === "open" ? "open" : "coming"}
-                className={`grid grid-cols-[2rem_1fr] gap-x-4 rounded-md border p-5 sm:grid-cols-[2rem_1fr_auto] ${
+                className={`grid grid-cols-[2rem_1fr] gap-x-4 p-5 sm:grid-cols-[2rem_1fr_auto] ${
                   level.status === "open"
-                    ? "border-line bg-surface"
-                    : "border-dashed border-fg-muted bg-subtle text-fg-muted"
+                    ? "vg-card"
+                    : "rounded-md border border-dashed border-fg-muted bg-subtle text-fg-muted"
                 }`}
               >
                 <span aria-hidden="true" className="text-2xl font-bold text-fg-muted tabular-nums">

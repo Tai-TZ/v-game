@@ -48,6 +48,12 @@ describe("shape language", () => {
     }
   });
 
+  it("sinks fast, while the colours keep their 150 ms", () => {
+    expect(classes(buttonClass("primary"))).toEqual(
+      expect.arrayContaining(["duration-150", "active:duration-75"]),
+    );
+  });
+
   it("never shifts the layout on press, and casts no shadow", () => {
     for (const variant of VARIANTS) {
       expect(buttonClass(variant)).not.toMatch(/active:border|shadow/);
