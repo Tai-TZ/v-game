@@ -83,7 +83,7 @@ export function HintLadder({
     <section
       aria-labelledby="ops-hints"
       data-ops-hints=""
-      className="mt-8 max-w-prose rounded-md border border-line p-4 chieu:hidden"
+      className="mt-8 max-w-prose vg-card p-4 chieu:hidden"
     >
       <h2 id="ops-hints" className="text-lg font-semibold">
         {copy.heading}

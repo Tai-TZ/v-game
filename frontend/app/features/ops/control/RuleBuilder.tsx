@@ -105,10 +105,7 @@ function RuleCard({
   const domain = domainOf(rule);
   const text = thresholdText(rule);
   return (
-    <fieldset
-      data-cr-rule={index}
-      className="h-full min-w-0 rounded-md border border-line bg-surface px-4 pt-1 pb-4"
-    >
+    <fieldset data-cr-rule={index} className="h-full min-w-0 vg-card px-4 pt-1 pb-4">
       <legend className="px-1 text-sm font-semibold">{RULES_VI.card(index)}</legend>
       <div className="space-y-3">
         <Field id={`${id}-metric`} label={RULES_VI.metric}>

@@ -96,7 +96,9 @@ export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () 
     case "not-found":
       return (
         <PageFrame back={back} backLabel={BACK_TO_LEVELS}>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Không tìm thấy màn này</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+            Không tìm thấy màn này
+          </h1>
           <p className="mt-3 text-fg-muted">Đường dẫn không khớp màn nào của khu.</p>
           <ProjectorLink to={back} className={buttonClass("primary", "mt-8")}>
             {BACK_TO_LEVELS}
@@ -106,7 +108,7 @@ export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () 
     case "error":
       return (
         <PageFrame back={back} backLabel={BACK_TO_LEVELS}>
-          <div role="alert" className="rounded-md border border-line bg-warning-tint p-5">
+          <div role="alert" className="vg-card bg-warning-tint p-5">
             <h1 className="text-base font-semibold text-fg">Chưa tải được màn này.</h1>
             <p className="mt-1 text-sm text-fg-muted">Kiểm tra kết nối rồi thử lại.</p>
             <div className="mt-4 flex flex-wrap gap-2">

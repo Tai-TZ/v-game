@@ -91,7 +91,7 @@ export function DataKindsPage() {
               key={card.id}
               data-card={card.id}
               data-verdict={graded?.verdict}
-              className="rounded-md border border-line bg-surface p-4"
+              className="vg-card p-4"
             >
               <fieldset disabled={grade !== null}>
                 <legend className="font-semibold">

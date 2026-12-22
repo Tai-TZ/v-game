@@ -56,7 +56,7 @@ export function ScaleBill({ run }: { run: RunView }) {
   );
   const bill = monthlyBill(tokens, run.cases.length, perDay);
   return (
-    <details className="group mt-6 max-w-prose rounded-md border border-line p-4">
+    <details className="group mt-6 max-w-prose vg-card p-4">
       <summary className="flex min-h-11 cursor-pointer items-center gap-1 font-semibold">
         Nhân quy mô: nếu mỗi ngày có nhiều khách như tối nay
         <ChevronDownIcon />

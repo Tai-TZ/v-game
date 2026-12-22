@@ -41,7 +41,7 @@ export function ZonesErrorNotice({
   className?: string;
 }) {
   return (
-    <div role="alert" className={`rounded-md border border-line bg-warning-tint p-4 ${className}`}>
+    <div role="alert" className={`vg-card bg-warning-tint p-4 ${className}`}>
       <p className="text-sm font-semibold text-fg">Chưa tải được thông tin các khu.</p>
       <p className="mt-1 text-sm text-fg-muted">
         Cảnh vẫn dùng được. Kiểm tra kết nối rồi thử lại.

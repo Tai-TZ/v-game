@@ -124,7 +124,7 @@ export function RrfPage() {
               key={l.id}
               data-list={l.id}
               aria-labelledby={`${id}-${l.id}`}
-              className="rounded-md border border-line bg-surface p-4"
+              className="vg-card p-4"
             >
               <h3 id={`${id}-${l.id}`} className="font-semibold">
                 {l.name}
@@ -188,7 +188,7 @@ export function RrfPage() {
                 data-chips={held.length}
                 data-place={at >= 0 ? at + 1 : undefined}
                 data-verdict={graded?.verdict}
-                className="rounded-md border border-line bg-surface p-3"
+                className="vg-card p-3"
               >
                 <div className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3">
                   <span

@@ -113,7 +113,7 @@ function HandRaise({ env, answered }: { env: Env; answered: RunView | null }) {
   const question = env.level.visible_cases[0]?.question;
   const asks = ASKS[env.level.id];
   return (
-    <section aria-labelledby="wb-hands" className="rounded-md border border-line bg-subtle p-4">
+    <section aria-labelledby="wb-hands" className="vg-card bg-subtle p-4">
       <h3 id="wb-hands" className="text-lg font-bold">
         {PROJECTOR_VI.guessHeading}
       </h3>
@@ -286,7 +286,7 @@ function Editing({
           id="wb-run-failed"
           role={stopped ? "status" : "alert"}
           tabIndex={-1}
-          className={`rounded-md border border-line p-4 ${stopped ? "bg-subtle" : "bg-danger-tint"}`}
+          className={`vg-card p-4 ${stopped ? "bg-subtle" : "bg-danger-tint"}`}
         >
           <p className="font-semibold">{failureTitle(failure.code)}</p>
           <p className="mt-1 text-sm">
@@ -308,7 +308,7 @@ function Editing({
         </div>
       )}
 
-      <h2 id="wb-open-title" className="text-2xl font-bold tracking-tight">
+      <h2 id="wb-open-title" className="font-display text-2xl font-bold tracking-tight">
         Mở ca
       </h2>
       <p className="text-sm">Ngân sách sao 2: {fmt(level.token_budget)} token cho cả lượt.</p>
@@ -322,12 +322,7 @@ function Editing({
       )}
 
       {summary && errors.length > 0 && (
-        <div
-          id="wb-issues"
-          role="alert"
-          tabIndex={-1}
-          className="rounded-md border border-line bg-danger-tint p-4"
-        >
+        <div id="wb-issues" role="alert" tabIndex={-1} className="vg-card bg-danger-tint p-4">
           <p className="font-semibold">
             {summary.kind === "server"
               ? summary.title
@@ -364,7 +359,7 @@ function Editing({
           id="wb-request-error"
           role="alert"
           tabIndex={-1}
-          className="rounded-md border border-line bg-warning-tint p-4"
+          className="vg-card bg-warning-tint p-4"
         >
           <p className="font-semibold">{request.error.title}</p>
           {request.error.lines.map((line) => (
@@ -407,11 +402,7 @@ function Editing({
 
       {projector && <HandRaise env={env} answered={answered} />}
       {projector && !quota.awake && (
-        <div
-          id="wb-waking"
-          role="status"
-          className="rounded-md border border-line bg-warning-tint p-4"
-        >
+        <div id="wb-waking" role="status" className="vg-card bg-warning-tint p-4">
           <p className="font-semibold">{PROJECTOR_VI.waking}</p>
           <p className="mt-1 text-sm">{PROJECTOR_VI.wakingNote}</p>
         </div>
@@ -479,7 +470,7 @@ function Editing({
 
       {restoring ? (
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from any of its controls closes the confirm
-        <div onKeyDown={onRestoreKey} className="rounded-md border border-line p-4">
+        <div onKeyDown={onRestoreKey} className="vg-card p-4">
           <p ref={question} tabIndex={-1} className="text-sm">
             Cấu hình hiện tại sẽ được thay bằng cấu hình khởi đầu của màn.
           </p>
@@ -522,7 +513,7 @@ function Editing({
       {backToPassing !== null &&
         (reverting ? (
           // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from any of its controls closes the confirm
-          <div onKeyDown={onRevertKey} className="rounded-md border border-line p-4">
+          <div onKeyDown={onRevertKey} className="vg-card p-4">
             <p ref={revertQuestion} tabIndex={-1} className="text-sm">
               Cấu hình hiện tại sẽ được thay bằng cấu hình của lượt đạt gần nhất.
             </p>
@@ -586,7 +577,11 @@ function Running({
   const graded = run.cases.filter((c) => c.state === "graded").length;
   return (
     <section aria-labelledby="wb-running" className="space-y-4">
-      <h2 id="wb-running" tabIndex={-1} className="scroll-mt-4 text-2xl font-bold tracking-tight">
+      <h2
+        id="wb-running"
+        tabIndex={-1}
+        className="scroll-mt-4 font-display text-2xl font-bold tracking-tight"
+      >
         Đang chạy ca
       </h2>
       {run.scope === "mau" && (
@@ -623,12 +618,7 @@ function Running({
         )}
       </p>
       {run.stream === "lost" && (
-        <div
-          id="wb-lost"
-          role="alert"
-          tabIndex={-1}
-          className="rounded-md border border-line bg-warning-tint p-4"
-        >
+        <div id="wb-lost" role="alert" tabIndex={-1} className="vg-card bg-warning-tint p-4">
           <p className="font-semibold">Không theo dõi được lượt chạy nữa.</p>
           <p className="mt-1 text-sm">
             Mất kết nối tới máy chủ. Thử nối lại để xem tiếp lượt này. Chạy lại sẽ hủy lượt này và
@@ -651,7 +641,7 @@ function Running({
       )}
       {stopping ? (
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from any of its controls closes the confirm
-        <div onKeyDown={onStopKey} className="rounded-md border border-line p-4">
+        <div onKeyDown={onStopKey} className="vg-card p-4">
           <p ref={question} tabIndex={-1} className="text-sm">
             Dừng lượt chạy này? Các câu đã gọi AI vẫn bị tính.
           </p>

@@ -55,12 +55,7 @@ export function ToolRiskPage() {
         {CARDS.map((card, index) => {
           const verdict = verdictOf(card.id);
           return (
-            <li
-              key={card.id}
-              data-card={card.id}
-              data-verdict={verdict}
-              className="rounded-md border border-line bg-surface p-4"
-            >
+            <li key={card.id} data-card={card.id} data-verdict={verdict} className="vg-card p-4">
               <fieldset disabled={grade !== null}>
                 <legend className="font-semibold">
                   <span className="text-fg-muted tabular-nums">{index + 1}.</span> {card.text}
