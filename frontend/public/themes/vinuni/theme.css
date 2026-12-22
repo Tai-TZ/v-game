@@ -40,6 +40,7 @@
 
 :root[data-theme="vinuni"] {
   --vg-font: "Montserrat Variable", "Segoe UI", Arial, sans-serif;
+  --vg-font-display: "Montserrat Variable", "Segoe UI", Arial, sans-serif;
 
   --vg-ink: #0b2a4d;
   --vg-ink-soft: #103e70;
@@ -48,12 +49,14 @@
   --vg-brand-tint: #e0edf8;
   --vg-accent: #c72127;
   --vg-accent-tint: #ffe0e1;
+  --vg-highlight: #f2c14e;
+  --vg-edge: #0b2a4d;
 
   --vg-canvas: #ffffff;
   --vg-subtle: #f4f4f4;
   --vg-surface: #ffffff;
   --vg-border: #e4e5e7;
-  --vg-border-strong: #a3a3a3;
+  --vg-border-strong: #949494;
 
   --vg-text: #2e2e2e;
   --vg-text-muted: #5f6368;

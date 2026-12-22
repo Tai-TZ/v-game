@@ -1,7 +1,7 @@
 /*
  * Theme pack: neutral town.
- * Brand-free default for public builds. Deep teal ink, warm amber signal, Be Vietnam Pro
- * (designed for Vietnamese diacritics).
+ * Brand-free default for public builds. Phố nắng: warm cream paper, deep teal, terracotta signal,
+ * Be Vietnam Pro (designed for Vietnamese diacritics).
  */
 @font-face {
   font-family: "Be Vietnam Pro";
@@ -130,26 +130,29 @@
 
 :root[data-theme="town"] {
   --vg-font: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
+  --vg-font-display: "Be Vietnam Pro", "Segoe UI", Arial, sans-serif;
 
-  --vg-ink: #12343b;
-  --vg-ink-soft: #1b4750;
-  --vg-brand: #1d6b62;
-  --vg-brand-strong: #155049;
-  --vg-brand-tint: #dcefeb;
-  --vg-accent: #b85f12;
-  --vg-accent-tint: #fbead8;
+  --vg-ink: #2a2522;
+  --vg-ink-soft: #3d3430;
+  --vg-brand: #1f6f6b;
+  --vg-brand-strong: #134845;
+  --vg-brand-tint: #d6ebe7;
+  --vg-accent: #b5482f;
+  --vg-accent-tint: #f8e1d6;
+  --vg-highlight: #e8b84a;
+  --vg-edge: #2a2522;
 
-  --vg-canvas: #ffffff;
-  --vg-subtle: #f1f4f3;
-  --vg-surface: #ffffff;
-  --vg-border: #dfe5e3;
-  --vg-border-strong: #9aa7a4;
+  --vg-canvas: #f6eedc;
+  --vg-subtle: #efe4cc;
+  --vg-surface: #fffaf0;
+  --vg-border: #e2d5b8;
+  --vg-border-strong: #8c7b66;
 
-  --vg-text: #1f2a2c;
-  --vg-text-muted: #55625f;
+  --vg-text: #2a2522;
+  --vg-text-muted: #5c4f45;
   --vg-on-brand: #ffffff;
   --vg-on-ink: #ffffff;
-  --vg-on-ink-muted: #b9d6d1;
+  --vg-on-ink-muted: #d9ccb4;
 
   --vg-success: #1f6a3a;
   --vg-success-tint: #e8f5ec;
@@ -158,12 +161,12 @@
   --vg-danger: #b3261e;
   --vg-danger-tint: #fdecea;
 
-  --vg-focus: rgb(29 107 98 / 0.35);
+  --vg-focus: rgb(31 111 107 / 0.35);
   --vg-radius-sm: 6px;
   --vg-radius-md: 12px;
 
   --vg-footer-image: none;
-  --vg-scene-sky: #e3efec;
+  --vg-scene-sky: #cfe6e2;
   /* Flat sky behind the hub per phase and cloud cover (art §2.5, campus v0.4 W2). */
   --vg-scene-dawn: #ece2e6;
   --vg-scene-dusk: #e7cfc3;
