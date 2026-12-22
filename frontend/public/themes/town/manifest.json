@@ -23,27 +23,27 @@
     "credit": null
   },
   "campus": {
-    "ground": "#c8dcb0",
-    "path": "#ebe6da",
-    "plaza": "#efece4",
-    "water": "#9ccfd8",
-    "foliage": "#5c9a52",
-    "trunk": "#80603f",
-    "player": "#1d6b62",
-    "npc": "#b85f12",
+    "ground": "#9cbf6e",
+    "path": "#f1e4c6",
+    "plaza": "#f4ead2",
+    "water": "#6fb8bd",
+    "foliage": "#4f8a3c",
+    "trunk": "#7a5a3a",
+    "player": "#1f6f6b",
+    "npc": "#b5482f",
     "landmark": {
       "archetype": "clock-tower",
       "name": "Toà thị chính",
-      "wall": "#e9e2d3",
-      "trim": "#cfc5b0",
-      "roof": "#1d6b62",
-      "accent": "#b85f12",
+      "wall": "#f3d98c",
+      "trim": "#d9a23a",
+      "roof": "#1f6f6b",
+      "accent": "#b5482f",
       "colonnades": false
     },
     "buildings": {
-      "library": { "wall": "#efe7d8", "trim": "#d6cbb6", "roof": "#1d6b62" },
-      "watchtower": { "wall": "#e4e8e6", "trim": "#c9d1ce", "roof": "#12343b" },
-      "market": { "wall": "#f3e6d6", "trim": "#dccbb5", "roof": "#b85f12" }
+      "library": { "wall": "#f4dc95", "trim": "#d6b25a", "roof": "#b5482f" },
+      "watchtower": { "wall": "#efe6d2", "trim": "#cdbb98", "roof": "#1f6f6b" },
+      "market": { "wall": "#f4cd7e", "trim": "#d39a3c", "roof": "#8a3220" }
     },
     "lights": {
       "dawn": {
