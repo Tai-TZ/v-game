@@ -58,4 +58,29 @@ describe("town hero", () => {
     );
     expect(stray).toEqual([]);
   });
+
+  it("gives every filled shape an explicit fill, so none defaults to black", () => {
+    const unfilled: string[] = [];
+    let shapes = 0;
+    // One flag per open <g>: true when that group, or one around it, sets a fill.
+    const groups: boolean[] = [];
+    for (const m of svg.matchAll(/<(\/?)([a-zA-Z]+)\b([^>]*?)(\/?)>/g)) {
+      const [tag, closing, name, attrs, selfClosing] = [m[0], m[1], m[2], String(m[3]), m[4]];
+      const hasFill = /\bfill="/.test(attrs);
+      if (name === "g") {
+        if (closing) groups.pop();
+        else if (!selfClosing) groups.push(hasFill || groups.at(-1) === true);
+        continue;
+      }
+      if (closing || !["rect", "circle", "ellipse", "polygon", "path"].includes(String(name))) {
+        continue;
+      }
+      // An open path is a stroke; a closed one (Z) is a filled shape.
+      if (name === "path" && !/[Zz]\s*"/.test(attrs)) continue;
+      shapes += 1;
+      if (!hasFill && groups.at(-1) !== true) unfilled.push(tag);
+    }
+    expect(shapes).toBeGreaterThan(20);
+    expect(unfilled).toEqual([]);
+  });
 });
