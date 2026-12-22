@@ -48,8 +48,8 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
         )}
       </div>
 
-      <div className="max-w-prose">
-        <h2 className="mt-8 text-lg font-semibold lg:mt-0">Mục tiêu</h2>
+      <div className="mt-8 max-w-prose vg-card p-5 lg:mt-0">
+        <h2 className="text-lg font-semibold">Mục tiêu</h2>
         <ol className="mt-3 space-y-2">
           {level.stars_vi.map((goal, index) => (
             <li key={goal} className="grid grid-cols-[3.5rem_1fr] gap-2">
