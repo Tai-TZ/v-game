@@ -1,6 +1,7 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -322,8 +323,8 @@ const FOOT = 1.6;
 const STEP = 1.9;
 /** How far each of a pair of searches stands off the belt, per axis. */
 const PAIR = 0.85;
-/** Half the belt's width, across it. */
-const BELT = 0.25;
+/** Half the belt's width, across it: a transit line, thick enough to read its colour. */
+const BELT = 0.42;
 /** One unit along the belt or across it, per axis (1/√2). */
 const U = Math.SQRT1_2;
 
@@ -357,8 +358,19 @@ const HEIGHT: Readonly<Record<BlockType, number>> = {
   output: 0.7,
 };
 
-/** Distance between two toys of the tool branch, per axis, across the belt. */
+/**
+ * Distance between two toys of the tool branch, per axis, across the belt. The branch runs down
+ * the screen and each box rises into the gap above it, so no line shows between the bell and the
+ * refund desk. 3 would clear it, but at 1920 px on the projector it takes W1's page past the
+ * ~8192 px a full-page capture holds (projector e2e R9), so the branch keeps 2.1.
+ */
 const FORK = 2.1;
+/**
+ * How far the line runs on past its last toy (main, then branch), and the slab under it: far
+ * enough for the chuyến to stop just past the terminus, as it does past every other toy.
+ */
+const TAIL = 1.75;
+const FORK_TAIL = 2.1;
 
 /** A tag's height, in drawing units. */
 const TAG = 16;
@@ -455,7 +467,7 @@ function Box({
   d,
   h,
   top = "fill-surface",
-  stroke = "stroke-fg",
+  stroke = "stroke-edge",
   glass = false,
   outline = true,
   dash,
@@ -542,9 +554,9 @@ function Box({
 }
 
 export const TONE: Readonly<Record<BlockState, string>> = {
-  idle: "stroke-fg",
+  idle: "stroke-edge",
   stale: "stroke-warning",
-  queued: "stroke-fg",
+  queued: "stroke-edge",
   running: "stroke-brand",
   passed: "stroke-success",
   error: "stroke-danger",
@@ -565,9 +577,21 @@ const SOCKET_REACH = 56;
  */
 const ZOOMS = [100, 150, 200] as const;
 
-/** A step of the walk-through: numbered, with the site's corners (no other control is round). */
+/** A step of the walk-through as a station: its numbered dot on the line, the step below. */
 const STEP_CHIP =
-  "flex min-h-11 shrink-0 items-center gap-2 rounded-sm border-2 border-fg px-3 text-sm font-semibold whitespace-nowrap aria-pressed:bg-fg aria-pressed:text-surface disabled:cursor-not-allowed disabled:opacity-60";
+  "group flex min-h-11 flex-col items-center gap-0.5 rounded-sm px-1 pt-1 pb-0.5 text-sm font-semibold whitespace-nowrap aria-pressed:bg-brand-tint";
+/** The station's dot, over the line (relative): filled when it is the one being looked at. */
+const STATION_DOT =
+  "relative flex size-6 items-center justify-center rounded-full border-2 border-edge bg-surface text-xs tabular-nums group-aria-pressed:bg-brand group-aria-pressed:text-on-brand";
+/**
+ * The 2 px line through the dots (pt-1 + half a dot down): each station draws its share, half
+ * the gap either side, from its own dot at the two ends of the line. A border, not a background,
+ * so forced colours keep it (the legend's swatches likewise).
+ */
+const STATION_LINE =
+  "relative before:absolute before:-inset-x-2 before:top-4 before:-translate-y-1/2 before:border-t-2 before:border-edge first:before:left-1/2 last:before:right-1/2";
+/** The chuyến's slide to a station, once per press (art §7: motion answers a press). */
+const RIDE = { duration: 250, easing: "cubic-bezier(0.05, 0.7, 0.1, 1)" } as const;
 /** A view toggle: smaller and quieter than a step, grouped in the caption row. */
 const TOGGLE =
   "min-h-11 border border-line-strong px-3 text-sm first:rounded-l-sm last:rounded-r-sm aria-pressed:bg-fg aria-pressed:text-surface";
@@ -639,8 +663,10 @@ export function MachineMap({
   // The slab's lower corners, the branch's too: the frame's left, right and bottom edges.
   const ends = [
     along(first, -1.4, half, -0.3),
-    along(last, 1.4, half, -0.3),
-    ...(forkEnd ? [along(forkEnd, 1.2, 1.3, -0.3), along(forkEnd, -1.2, 1.3, -0.3)] : []),
+    along(last, TAIL, half, -0.3),
+    ...(forkEnd
+      ? [along(forkEnd, 1.2, FORK_TAIL, -0.3), along(forkEnd, -1.2, FORK_TAIL, -0.3)]
+      : []),
   ];
   const minX = Math.min(...ends.map((p) => p[0])) - 16;
   const maxX = Math.max(...ends.map((p) => p[0])) + 28;
@@ -696,6 +722,36 @@ export function MachineMap({
       : beatIndex === -1
         ? null
         : along(centre(beatIndex), beatIndex === 0 ? -1.0 : -STEP / U / 2, 0, 0);
+  // The chuyến stands on the line at the beat's toy, at the door when no beat is pressed: in the
+  // gap just past the toy, clear of it and of the slip, which stops in the gap before it (the gap
+  // between two toys is about the chuyến's own width). Past a line's last toy it stops on the
+  // line's tail. It slides there once per press, and jumps with reduced motion.
+  // Down the branch, the middle of the gap the next toy's box leaves (none at FORK 2.1: there it
+  // sits where the bell's front corner meets the desk's lid); past the last, on the tail.
+  const forkGap = (k: number) => {
+    const next = fork[k + 1];
+    return next ? (FORK / U - HEIGHT[next] / U) / 2 : FOOT / U / 2 + 0.45;
+  };
+  const rideTo = (
+    forkIndex !== -1
+      ? along(forkCentre(forkIndex), 0, forkGap(forkIndex), 0)
+      : along(centre(Math.max(beatIndex, 0)), STEP / U / 2, 0, 0)
+  )
+    .map((v) => v.toFixed(1))
+    .join(" ");
+  const rideAt = focused ? (beat ?? "input") : "input";
+  const chuyen = useRef<SVGGElement>(null);
+  const rode = useRef<readonly [string, string] | null>(null);
+  useLayoutEffect(() => {
+    const from = rode.current;
+    rode.current = [rideAt, rideTo];
+    const el = chuyen.current;
+    if (!from || from[0] === rideAt || from[1] === rideTo || !el) return;
+    if (typeof el.animate !== "function") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const px = (at: string) => ({ transform: `translate(${at.replace(" ", "px, ")}px)` });
+    el.animate([px(from[1]), px(rideTo)], RIDE);
+  }, [rideAt, rideTo]);
   // The bubble sits in the band above the machine, over the beat's toy, and stops short of
   // either end, where the frame would cut it (W1's first beat on a phone). Its line is
   // monospace: half of it is half its letters in ch, plus its px-3 and border-2, and 0.25rem
@@ -799,30 +855,31 @@ export function MachineMap({
           </button>
         </div>
       </div>
-      <ol
-        aria-label="Cho câu hỏi chạy qua máy"
-        // relative: each step's sr-only label is absolutely placed, and would otherwise take a
-        // containing block outside this scroller and widen the page at 375 px.
-        className="relative flex gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible"
-      >
-        {steps.map((b, index) => (
-          <li key={b} className="shrink-0">
-            <button
-              type="button"
-              aria-pressed={beat === b}
-              aria-describedby={beat === b ? readoutId : undefined}
-              data-beat={b}
-              onClick={() => setBeat(beat === b ? null : b)}
-              className={STEP_CHIP}
-            >
-              {/* The visible text is the name, "1 Khách gõ cửa", inside the list "Cho câu hỏi
+      {/* The stations on one line, which scrolls in its own box rather than the page. */}
+      <div className="-mx-1 overflow-x-auto p-1">
+        <ol data-stations="" aria-label="Cho câu hỏi chạy qua máy" className="flex w-max gap-4">
+          {steps.map((b, index) => (
+            <li key={b} className={STATION_LINE}>
+              <button
+                type="button"
+                aria-pressed={beat === b}
+                aria-describedby={beat === b ? readoutId : undefined}
+                data-beat={b}
+                onClick={() => setBeat(beat === b ? null : b)}
+                className={STEP_CHIP}
+              >
+                {/* The visible text is the name, "1 Khách gõ cửa", inside the list "Cho câu hỏi
                   chạy qua máy": an sr-only "Bước n: " lost its space in some name computations
                   and escaped the scroller, and an aria-label unlike the text fails WCAG 2.5.3. */}
-              <span className="tabular-nums opacity-70">{index + 1}</span> {stepLabel(b)}
-            </button>
-          </li>
-        ))}
-      </ol>
+                <span data-station-dot="" className={STATION_DOT}>
+                  {index + 1}
+                </span>{" "}
+                {stepLabel(b)}
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
 
       {/* Scrolls on a phone rather than shrink the toys past reading: focusable, as it scrolls. */}
       <div
@@ -869,8 +926,8 @@ export function MachineMap({
                 transform="translate(14 10)"
                 points={pts([
                   along(first, -1.4, half, -0.3),
-                  along(last, 1.4, half, -0.3),
-                  along(last, 1.4, -half, -0.3),
+                  along(last, TAIL, half, -0.3),
+                  along(last, TAIL, -half, -0.3),
                   along(first, -1.4, -half, -0.3),
                 ])}
               />
@@ -879,8 +936,8 @@ export function MachineMap({
                 className="fill-line stroke-line-strong"
                 points={pts([
                   along(first, -1.4, half, 0),
-                  along(last, 1.4, half, 0),
-                  along(last, 1.4, half, -0.3),
+                  along(last, TAIL, half, 0),
+                  along(last, TAIL, half, -0.3),
                   along(first, -1.4, half, -0.3),
                 ])}
               />
@@ -888,8 +945,8 @@ export function MachineMap({
                 className="fill-subtle stroke-line-strong"
                 points={pts([
                   along(first, -1.4, half, 0),
-                  along(last, 1.4, half, 0),
-                  along(last, 1.4, -half, 0),
+                  along(last, TAIL, half, 0),
+                  along(last, TAIL, -half, 0),
                   along(first, -1.4, -half, 0),
                 ])}
               />
@@ -901,25 +958,25 @@ export function MachineMap({
                     points={pts([
                       along(desk, -1.2, half, -0.3),
                       along(desk, 1.2, half, -0.3),
-                      along(forkEnd, 1.2, 1.3, -0.3),
-                      along(forkEnd, -1.2, 1.3, -0.3),
+                      along(forkEnd, 1.2, FORK_TAIL, -0.3),
+                      along(forkEnd, -1.2, FORK_TAIL, -0.3),
                     ])}
                   />
                   <polygon
                     className="fill-line stroke-line-strong"
                     points={pts([
-                      along(forkEnd, -1.2, 1.3, 0),
-                      along(forkEnd, 1.2, 1.3, 0),
-                      along(forkEnd, 1.2, 1.3, -0.3),
-                      along(forkEnd, -1.2, 1.3, -0.3),
+                      along(forkEnd, -1.2, FORK_TAIL, 0),
+                      along(forkEnd, 1.2, FORK_TAIL, 0),
+                      along(forkEnd, 1.2, FORK_TAIL, -0.3),
+                      along(forkEnd, -1.2, FORK_TAIL, -0.3),
                     ])}
                   />
                   <polygon
                     className="fill-line stroke-line-strong"
                     points={pts([
                       along(desk, 1.2, half, 0),
-                      along(forkEnd, 1.2, 1.3, 0),
-                      along(forkEnd, 1.2, 1.3, -0.3),
+                      along(forkEnd, 1.2, FORK_TAIL, 0),
+                      along(forkEnd, 1.2, FORK_TAIL, -0.3),
                       along(desk, 1.2, half, -0.3),
                     ])}
                   />
@@ -928,8 +985,8 @@ export function MachineMap({
                     points={pts([
                       along(desk, -1.2, half, 0),
                       along(desk, 1.2, half, 0),
-                      along(forkEnd, 1.2, 1.3, 0),
-                      along(forkEnd, -1.2, 1.3, 0),
+                      along(forkEnd, 1.2, FORK_TAIL, 0),
+                      along(forkEnd, -1.2, FORK_TAIL, 0),
                     ])}
                   />
                 </g>
@@ -937,38 +994,63 @@ export function MachineMap({
             </g>
 
             <g filter={`url(#${ink})`}>
-              {/* The tool branch's belt, under the desk. With no bell on it, the slip runs
-                  straight to the money: a red line, like L1's cut pipe. */}
+              {/* The tool branch's belt, under the desk: the tool-call line, in accent. With no
+                  bell on it, the slip runs straight to the money: a dashed danger edge and a pale
+                  stripe down its middle, read without the colour. */}
               {fork.map((type, k) => {
                 const gated = fork.includes("human_approval") && attached("human_approval");
                 const from = k === 0 ? desk : forkCentre(k - 1);
                 const dim = focused && forkIndex !== k;
                 const cut = pastDesk || (faultFork !== -1 && k > faultFork);
-                return (
+                const open = !gated && !cut;
+                const lane = (w: number) =>
+                  pts([
+                    along(from, w, 0, 0),
+                    along(from, w, FORK / U, 0),
+                    along(from, -w, FORK / U, 0),
+                    along(from, -w, 0, 0),
+                  ]);
+                const fade = dim ? DIMMED : STEPPED;
+                return [
                   <polygon
                     key={type}
                     aria-hidden="true"
                     data-pipe-branch={type}
+                    data-line="tool"
                     data-pipe={gated ? "gated" : "unguarded"}
                     {...(cut ? { "data-pipe-fault": "" } : {})}
                     {...(dim ? { "data-dimmed": "" } : {})}
                     className={`${
-                      cut
-                        ? CUT
-                        : gated
-                          ? "fill-line-strong stroke-fg"
-                          : "fill-danger-tint stroke-danger"
-                    } ${dim ? DIMMED : STEPPED}`}
+                      cut ? CUT : gated ? "fill-accent stroke-edge" : "fill-accent stroke-danger"
+                    } ${fade}`}
                     strokeWidth={INK.outline}
-                    points={pts([
-                      along(from, BELT, 0, 0),
-                      along(from, BELT, FORK / U, 0),
-                      along(from, -BELT, FORK / U, 0),
-                      along(from, -BELT, 0, 0),
-                    ])}
-                  />
-                );
+                    {...(open ? { strokeDasharray: "6 3" } : {})}
+                    points={lane(BELT)}
+                  />,
+                  open && (
+                    <polygon
+                      key={`${type}-stripe`}
+                      aria-hidden="true"
+                      data-pipe-stripe={type}
+                      className={`fill-danger-tint ${fade}`}
+                      points={lane(BELT / 3)}
+                    />
+                  ),
+                ];
               })}
+              {forkEnd && (
+                <Tail
+                  line="tool"
+                  cut={pastDesk || faultFork !== -1}
+                  dim={focused && forkIndex !== fork.length - 1}
+                  points={[
+                    along(forkEnd, BELT, 0, 0),
+                    along(forkEnd, BELT, FORK_TAIL - 0.15, 0),
+                    along(forkEnd, -BELT, FORK_TAIL - 0.15, 0),
+                    along(forkEnd, -BELT, 0, 0),
+                  ]}
+                />
+              )}
               {cols.map((col, index) => {
                 const key = col.join("+");
                 const broken = col.every(isSearch) && !col.some(attached);
@@ -982,11 +1064,12 @@ export function MachineMap({
                       <polygon
                         aria-hidden="true"
                         data-pipe-after={key}
+                        data-line="main"
                         data-pipe={broken ? "broken" : "flow"}
                         {...(cut ? { "data-pipe-fault": "" } : {})}
                         {...(dim ? { "data-dimmed": "" } : {})}
                         className={`${
-                          broken || cut ? CUT : "fill-line-strong stroke-fg"
+                          broken || cut ? CUT : "fill-brand stroke-edge"
                         } ${dim ? DIMMED : STEPPED}`}
                         strokeWidth={INK.outline}
                         points={pts([
@@ -995,6 +1078,19 @@ export function MachineMap({
                           along(from, STEP / U, -BELT, 0),
                           along(from, 0, -BELT, 0),
                         ])}
+                      />
+                    )}
+                    {index === cols.length - 1 && (
+                      <Tail
+                        line="main"
+                        cut={faultCol !== -1}
+                        dim={focused && beatIndex !== index}
+                        points={[
+                          along(from, 0, BELT, 0),
+                          along(from, TAIL - 0.1, BELT, 0),
+                          along(from, TAIL - 0.1, -BELT, 0),
+                          along(from, 0, -BELT, 0),
+                        ]}
                       />
                     )}
                     {col.map((type, at) => {
@@ -1127,6 +1223,18 @@ export function MachineMap({
                 <path d="M-6 -1h9M-4 2h7" className="stroke-fg-muted" strokeWidth="1" />
               </g>
             )}
+            <g
+              ref={chuyen}
+              aria-hidden="true"
+              data-chuyen=""
+              data-at={rideAt}
+              transform={`translate(${rideTo})`}
+              // A marker, not a control: a press on it reaches the toy or the tag beneath.
+              className="pointer-events-none"
+            >
+              <circle r="7" className="fill-surface stroke-edge stroke-[3]" />
+              <circle r="2.5" className="fill-edge" />
+            </g>
           </svg>
 
           {bubbleAt && beat !== null && (
@@ -1143,6 +1251,26 @@ export function MachineMap({
           )}
         </div>
       </div>
+
+      <ul data-legend="" className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-fg-muted">
+        <li className="flex items-center gap-2">
+          <span aria-hidden="true" className="w-5 rounded-full border-4 border-brand" />
+          câu hỏi và trả lời
+        </li>
+        {fork.length > 0 && (
+          <li className="flex items-center gap-2">
+            <span aria-hidden="true" className="w-5 rounded-full border-4 border-accent" />
+            lệnh gọi tool
+          </li>
+        )}
+        <li className="flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="size-3 rounded-full border-2 border-dashed border-accent"
+          />
+          ổ trống, bấm để gắn
+        </li>
+      </ul>
 
       <div className="mt-2 flex items-center justify-end gap-1 text-sm">
         {scrolls && (
@@ -1185,6 +1313,32 @@ export function MachineMap({
         )}
       </p>
     </figure>
+  );
+}
+
+/** A line's terminus: the short run past its last toy, where the chuyến stops for that toy. */
+function Tail({
+  line,
+  cut,
+  dim,
+  points,
+}: {
+  line: "main" | "tool";
+  cut: boolean;
+  dim: boolean;
+  points: readonly P[];
+}) {
+  return (
+    <polygon
+      aria-hidden="true"
+      data-pipe-end={line}
+      data-line={line}
+      {...(cut ? { "data-pipe-fault": "" } : {})}
+      {...(dim ? { "data-dimmed": "" } : {})}
+      className={`${cut ? CUT : line === "main" ? "fill-brand stroke-edge" : "fill-accent stroke-edge"} ${dim ? DIMMED : STEPPED}`}
+      strokeWidth={INK.outline}
+      points={pts(points)}
+    />
   );
 }
 
@@ -1274,12 +1428,12 @@ function Toy({
         <g className={fade}>
           <polygon
             points={footprint}
-            className="fill-surface stroke-danger [stroke-dasharray:4_3]"
+            className="fill-surface stroke-accent [stroke-dasharray:4_3]"
             strokeWidth="1.5"
           />
           <path
             d={`M${cx - 6} ${cy}h12M${cx} ${cy - 6}v12`}
-            className="stroke-danger"
+            className="stroke-accent"
             strokeWidth="2"
           />
         </g>
