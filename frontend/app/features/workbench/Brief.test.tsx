@@ -125,5 +125,7 @@ describe("the brief's header card", () => {
     show("grounded-citation");
     const heading = screen.getByRole("heading", { name: "Mục tiêu" });
     expect(heading.parentElement?.classList).toContain("vg-card");
+    // In the lg grid a stretched card would draw its border down to the foot of the left column.
+    expect(heading.parentElement?.classList).toContain("lg:self-start");
   });
 });

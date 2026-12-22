@@ -76,6 +76,9 @@ describe("ZonePage", () => {
 
   it("draws a coming level apart from an open one", () => {
     renderPage({ kind: "open", zone: zone("watchtower") });
+    expect(document.querySelector('[data-level="direct-injection"]')?.classList).toContain(
+      "vg-card",
+    );
     const look = (id: string) =>
       document.querySelector<HTMLElement>(`[data-level="${id}"]`)?.dataset.look;
     expect(look("direct-injection")).toBe("open");

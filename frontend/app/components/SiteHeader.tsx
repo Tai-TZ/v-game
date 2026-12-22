@@ -36,7 +36,7 @@ export function SiteHeader({ sections = [] }: SiteHeaderProps) {
           <Link
             to="/play"
             prefetch="intent"
-            className={buttonClass("primary", "hidden sm:inline-flex")}
+            className={buttonClass("primary", "whitespace-nowrap max-sm:hidden")}
           >
             Vào khuôn viên
           </Link>

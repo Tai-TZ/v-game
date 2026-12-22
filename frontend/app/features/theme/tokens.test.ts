@@ -108,6 +108,16 @@ describe("display font", () => {
   });
 });
 
+describe("font preloads", () => {
+  it.each(packs)("preloads only files that %s ships", (pack) => {
+    const manifest = JSON.parse(readFileSync(join(root, pack, "manifest.json"), "utf8")) as {
+      fonts: { preload?: string[] };
+    };
+    const preload = manifest.fonts.preload ?? [];
+    expect(preload.filter((path) => !existsSync(join(root, pack, path)))).toEqual([]);
+  });
+});
+
 describe("display leading", () => {
   const css = readFileSync(join(process.cwd(), "app/app.css"), "utf8");
 
@@ -118,5 +128,20 @@ describe("display leading", () => {
   ])("keeps %s at %s or more", (name, min) => {
     const line = css.split("\n").find((l) => l.trim().startsWith(`${name}:`));
     expect(Number(line?.split(":")[1]?.replace(";", ""))).toBeGreaterThanOrEqual(min);
+  });
+
+  // Tailwind's text-4xl ships line-height 1.11 and overrides the h1 base of 1.2.
+  it.each([
+    "zones/ZonePage.tsx",
+    "ops/OpsLevelPage.tsx",
+    "ops/control/ControlRoomPage.tsx",
+    "library-intake/IntakePage.tsx",
+  ])("opens up the sm leading of every display title in %s", (file) => {
+    const source = readFileSync(join(process.cwd(), "app/features", file), "utf8");
+    const titles = Array.from(source.matchAll(/<h1 className="([^"]*)"/g), (m) =>
+      String(m[1]).split(" "),
+    ).filter((names) => names.includes("font-display") && names.includes("sm:text-4xl"));
+    expect(titles.length).toBeGreaterThan(0);
+    for (const names of titles) expect(names).toContain("sm:leading-tight");
   });
 });

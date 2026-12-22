@@ -18,6 +18,8 @@ describe("HydrateFallback", () => {
 
     expect(maquette?.getAttribute("aria-hidden")).toBe("true");
     expect(container.querySelectorAll("[style]")).toHaveLength(0);
+    // It hovers while loading, and only for a reader who accepts motion (art §7).
+    expect(maquette?.classList).toContain("motion-safe:animate-hover");
     expect(
       maquette?.querySelectorAll("polygon.fill-highlight, polygon.fill-accent, polygon.fill-brand")
         .length,
