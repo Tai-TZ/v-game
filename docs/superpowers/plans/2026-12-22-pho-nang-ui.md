@@ -286,6 +286,50 @@
 
 - [ ] **Step 5: Commit.** Message: `feat(ui): drawn maquette on the hydrate fallback`
 
+### Task 9: Sunny hero art for town (added 2026-12-22 after the controller's visual check)
+
+The landing hero of `town` is `public/themes/town/images/hero.svg` (1.7 kB): a dark night skyline in the old teal palette. This is the first thing a visitor sees, and it reads gloomy.
+
+**Files:**
+- Modify: `frontend/public/themes/town/images/hero.svg`
+- Test: extend `frontend/app/features/theme/tokens.test.ts` (or a sibling `hero.test.ts` in the same folder)
+
+- [ ] **Step 1: Write the test `town hero`.** It reads the SVG file and asserts:
+  - it is ≤ 12 000 bytes;
+  - it has no `<linearGradient`, `<radialGradient`, `<filter`, `<image`, `<script` or `style=`;
+  - its viewBox is `0 0 1600 900`;
+  - every `fill="#…"` value is in the allowed set: the town UI tokens from `public/themes/town/theme.css` plus the `campus` colours from `public/themes/town/manifest.json`, read at test time.
+- [ ] **Step 2: Run it and see it fail.** It fails on the palette set, because the old teal fills are not in it.
+- [ ] **Step 3: Redraw the SVG.** The scene is a sunny Phố nắng street maquette:
+  - flat sky `scene-sky`;
+  - a row of 5 to 7 shophouses with mustard and cream walls (`highlight`, campus `wall` values), tile-red and teal roofs, teal shutters (`brand`) and an `accent` awning or two;
+  - a clock tower, kept as the landmark;
+  - grass and path strips, and a couple of round trees.
+
+  Keep the heavy detail in the right 60 % (x > 640), since the scrim darkens the left side on desktop and the bottom on mobile. The SVG stays flat, with no gradients or filters. Keep `role="presentation"`.
+- [ ] **Step 4: Run tests and check the result.** Run `npm run check`, then view the image itself and attach a PNG render of the SVG to the report (render it with any local tool into the scratchpad).
+- [ ] **Step 5: Commit.** `feat(theme): sunny Phố nắng hero art for town`
+
+### Task 10: A readable town night (added 2026-12-22 after the controller's visual check)
+
+At night, the town campus goes so dark that the Phố nắng walls read as olive and the scene looks gloomy. Production players often visit in the evening.
+
+**Files:**
+- Modify: `frontend/public/themes/town/manifest.json` (`campus.lights.night` only)
+- Modify: `frontend/public/themes/town/theme.css` (`--vg-scene-night` and `--vg-scene-cloud-night` only, if needed)
+- Test: extend `frontend/app/features/campus/scene/townPalette.test.ts`
+
+**Interfaces:**
+- Consumes the existing `palette(campus, preset)` in `app/features/campus/scene/palette.ts`. Read it for the baked top-face colour of a building wall.
+
+- [ ] **Step 1: Write the test `town night stays readable`.** Using the module's own bake (the function `scene.test.ts` uses for "the top face brightest by day and darkest at night"), assert two things:
+  - the baked library and market wall luminance at `night` is ≥ 0.38 × the same at `day`;
+  - the order day > dusk > night still holds.
+- [ ] **Step 2: Run it and see it fail.**
+- [ ] **Step 3: Raise `lights.night`.** Change `hemisphere`, `ground` and `sun`/`sunIntensity` (a moonlit blue hour, cool but not murky) until the test passes. Keep `darkness` behaviour and window glow: the existing scene tests (night windows lit, dusk glow) must stay green. If `--vg-scene-night` (`#1f2b38`) looks too far from the lifted scene, move it one step lighter in the same hue.
+- [ ] **Step 4: Run tests.** `npm run check`, then `npm run build && node scripts/check-bundle.mjs`.
+- [ ] **Step 5: Commit.** `feat(campus): a readable blue-hour night for town`
+
 ### Task 6: Art bible §15, full gates, PR 1
 
 **Files:**
