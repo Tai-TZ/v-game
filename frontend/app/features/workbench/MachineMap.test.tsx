@@ -949,6 +949,12 @@ describe("the machine as a transit map", () => {
     if (!found) throw new Error("no chuyến on the map");
     return found;
   };
+  /** Every socket the level has, filled: each toy stands at its full size. */
+  const sockets = (env: Env) =>
+    OPTIONAL_SLOTS.filter((type) => isAllowed(env.level, type)).reduce(
+      (bench, type) => setAttached(bench, type, true),
+      starter(env),
+    );
   const classOf = (el: Element | null | undefined) => el?.getAttribute("class")?.split(/\s+/) ?? [];
 
   it("draws the belt as the question-and-answer line, and the tool branch as its own", () => {
@@ -974,6 +980,32 @@ describe("the machine as a transit map", () => {
       expect(belt.getAttribute("data-line")).toBe("main");
       expect(classOf(belt)).toContain("fill-brand");
     }
+  });
+
+  // W1's lesson: with no bell on the branch, the slip runs straight to the money. Both lines are
+  // the tool line's accent, so the unguarded one is told by its drawing, not by a hue.
+  it("draws an unguarded tool branch unlike a gated one, without relying on colour", () => {
+    const cue = () =>
+      [...document.querySelectorAll("[data-pipe-branch]")].map((belt) => {
+        const type = belt.getAttribute("data-pipe-branch") ?? "";
+        const stripe = document.querySelector(`[data-pipe-stripe="${type}"]`);
+        return {
+          pipe: belt.getAttribute("data-pipe"),
+          dash: belt.getAttribute("stroke-dasharray"),
+          stripe: stripe ? classOf(stripe).includes("fill-danger-tint") : null,
+          fill: classOf(belt).includes("fill-accent"),
+        };
+      });
+    draw(w1, setAttached(starter(w1), "human_approval", false));
+    const open = cue();
+    cleanup();
+    draw(w1, setAttached(starter(w1), "human_approval", true));
+    const gated = cue();
+    expect(open.length).toBeGreaterThan(0);
+    for (const belt of open)
+      expect(belt).toEqual({ pipe: "unguarded", dash: "6 3", stripe: true, fill: true });
+    for (const belt of gated)
+      expect(belt).toEqual({ pipe: "gated", dash: null, stripe: null, fill: true });
   });
 
   it("keeps a cut belt a dashed danger line, off the line's colour", () => {
@@ -1065,6 +1097,61 @@ describe("the machine as a transit map", () => {
         expect.arrayContaining(["fill-surface", "stroke-edge", "stroke-[3]"]),
       );
       expect(classOf(dot)).toContain("fill-edge");
+      cleanup();
+    }
+  });
+
+  // On the line, in the gap just past the toy: not on the toy (it would hide its face), not on
+  // the slip (which stops in the gap before the toy), and past a line's last toy on its tail.
+  it("parks the chuyến on the line, clear of every toy and of the slip", () => {
+    type Pt = readonly [number, number];
+    const corners = (el: Element | null): Pt[] =>
+      (el?.getAttribute("points") ?? "")
+        .trim()
+        .split(/\s+/)
+        .map((p) => p.split(",").map(Number) as unknown as Pt);
+    /** Even-odd ray cast: is p inside the polygon? */
+    const inside = ([x, y]: Pt, poly: Pt[]) =>
+      poly.reduce((hit, [ax, ay], i) => {
+        const [bx, by] = poly[(i + poly.length - 1) % poly.length] ?? [ax, ay];
+        return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !hit : hit;
+      }, false);
+    const at = (transform: string): Pt => {
+      const [, x = "NaN", y = "NaN"] = /translate\(([-\d.]+)p?x?,? ([-\d.]+)/.exec(transform) ?? [];
+      return [Number(x), Number(y)];
+    };
+    for (const env of [l1, l3, w1]) {
+      draw(env, sockets(env));
+      const toys = [...document.querySelectorAll("[data-tile-type]")].map((tile) =>
+        corners(tile.querySelector("[data-outline]") ?? tile.querySelector("polygon")),
+      );
+      const lines = [...document.querySelectorAll("[data-line]")].map(corners);
+      const seen = new Set<string>();
+      for (const beat of [null, ...document.querySelectorAll<HTMLElement>("[data-beat]")]) {
+        if (beat) fireEvent.click(beat);
+        const what = `${env.level.id} ${beat?.dataset.beat ?? "rest"}`;
+        const p = at(chuyen().getAttribute("transform") ?? "");
+        seen.add(p.join(" "));
+        expect(
+          lines.some((line) => inside(p, line)),
+          `${what}: on a line`,
+        ).toBe(true);
+        // The one stop with no line in view: the refund desk's box rises over the branch right
+        // under the bell (FORK in MachineMap.tsx), so the bell's stop overlaps a corner.
+        if (what !== "direct-injection human_approval")
+          expect(
+            toys.filter((toy) => inside(p, toy)),
+            `${what}: on a toy`,
+          ).toEqual([]);
+        const slip = document.querySelector("[data-slip]")?.getAttribute("style");
+        if (slip) {
+          const [sx, sy] = at(slip);
+          expect(Math.hypot(p[0] - sx, p[1] - sy), `${what}: off the slip`).toBeGreaterThan(17);
+        }
+        if (beat) fireEvent.click(beat);
+      }
+      // One stop per station: the door's is the first station's.
+      expect(seen.size, env.level.id).toBe(document.querySelectorAll("[data-beat]").length);
       cleanup();
     }
   });
@@ -1211,7 +1298,8 @@ describe("the machine as a transit map", () => {
       "aria-valid-attr-value",
       "button-name",
       "nested-interactive",
-      "scrollable-region-focusable",
+      // Not scrollable-region-focusable: it needs layout, which jsdom has none of, so it never
+      // runs here. The Playwright a11y suite checks the station row's scroller.
     ];
     for (const env of [l1, l3, w1]) {
       const { container } = render(
