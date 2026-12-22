@@ -38,7 +38,9 @@ function ZoneHeader({ zone }: { zone: Zone }) {
     <>
       <div aria-hidden="true" className={`h-[5px] w-12 ${zoneBar(zone.location)}`} />
       <div className="mt-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{zone.name}</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+          {zone.name}
+        </h1>
         <ZoneStatusText status={zone.status} className="text-sm" />
       </div>
       <p className="mt-3 max-w-prose text-lg text-fg-muted">
@@ -97,7 +99,7 @@ function WakingZone({ data, onRetry }: { data: WakingData; onRetry: () => void }
   return (
     <Frame back={hubAt(null)}>
       <div data-zone-waking={failed ? "failed" : ""}>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
           {failed ? "Chưa tải được thông tin khu này" : "Máy chủ đang khởi động"}
         </h1>
         <p className="mt-3 max-w-prose text-lg text-fg-muted">
@@ -109,7 +111,7 @@ function WakingZone({ data, onRetry }: { data: WakingData; onRetry: () => void }
               key={level.id}
               data-level={level.id}
               data-level-status="open"
-              className="grid grid-cols-1 gap-x-4 rounded-md border border-line bg-surface p-5 sm:grid-cols-[1fr_auto]"
+              className="grid grid-cols-1 gap-x-4 vg-card p-5 sm:grid-cols-[1fr_auto]"
             >
               <div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -206,10 +208,10 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                 data-level={level.id}
                 data-level-status={level.status}
                 data-look={level.status === "open" ? "open" : "coming"}
-                className={`grid grid-cols-[2rem_1fr] gap-x-4 rounded-md border p-5 sm:grid-cols-[2rem_1fr_auto] ${
+                className={`grid grid-cols-[2rem_1fr] gap-x-4 p-5 sm:grid-cols-[2rem_1fr_auto] ${
                   level.status === "open"
-                    ? "border-line bg-surface"
-                    : "border-dashed border-fg-muted bg-subtle text-fg-muted"
+                    ? "vg-card"
+                    : "rounded-md border border-dashed border-fg-muted bg-subtle text-fg-muted"
                 }`}
               >
                 <span aria-hidden="true" className="text-2xl font-bold text-fg-muted tabular-nums">

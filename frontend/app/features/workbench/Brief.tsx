@@ -33,7 +33,9 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
       <div className="max-w-prose">
         <div aria-hidden="true" className="h-[5px] w-12 bg-brand" />
         <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{level.title}</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+            {level.title}
+          </h1>
           {level.kind === "incident" && <IncidentBadge />}
         </div>
         <p className="mt-3 text-lg text-fg-muted">
@@ -46,8 +48,8 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
         )}
       </div>
 
-      <div className="max-w-prose">
-        <h2 className="mt-8 text-lg font-semibold lg:mt-0">Mục tiêu</h2>
+      <div className="mt-8 max-w-prose vg-card p-5 lg:mt-0 lg:self-start">
+        <h2 className="text-lg font-semibold">Mục tiêu</h2>
         <ol className="mt-3 space-y-2">
           {level.stars_vi.map((goal, index) => (
             <li key={goal} className="grid grid-cols-[3.5rem_1fr] gap-2">

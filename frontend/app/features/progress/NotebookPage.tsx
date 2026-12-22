@@ -43,7 +43,7 @@ export type NotebookData = { ok: true; zones: Zone[] } | { ok: false };
 function LevelCard({ zoneId, level }: { zoneId: string; level: NotebookLevel }) {
   const terms = (level.termIds ?? []).flatMap((id) => termById(id) ?? []);
   return (
-    <li data-notebook-level={level.id} className="rounded-md border border-line bg-surface p-5">
+    <li data-notebook-level={level.id} className="vg-card p-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-lg font-semibold">{level.title}</h3>
         <StarRow stars={level.stars} />
