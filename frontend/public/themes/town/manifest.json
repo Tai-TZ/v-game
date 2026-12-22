@@ -74,11 +74,11 @@
         "rim": 0.6
       },
       "night": {
-        "sky": "#8ea3d6",
-        "ground": "#606b8a",
-        "hemisphere": 0.95,
+        "sky": "#9fb0d8",
+        "ground": "#9a9cb0",
+        "hemisphere": 1.0,
         "sun": "#c9d6ff",
-        "sunIntensity": 0.42,
+        "sunIntensity": 0.36,
         "sunDirection": [-0.35, 1, 0.75],
         "rim": 0.1
       }

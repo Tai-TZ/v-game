@@ -1,9 +1,12 @@
 import { readFileSync } from "node:fs";
 
+import { type Color, Vector3 } from "three";
 import * as v from "valibot";
 import { describe, expect, it } from "vitest";
 
 import { ThemeManifestSchema } from "~/features/theme/schema";
+
+import { palette, shade } from "./palette";
 
 const { campus } = v.parse(
   ThemeManifestSchema,
@@ -48,5 +51,26 @@ describe("town campus palette", () => {
     const all = colours(campus, "campus");
     expect(all.length).toBeGreaterThan(20);
     for (const [key, value] of all) expect(value, key).toMatch(/^#[0-9a-f]{6}$/);
+  });
+
+  it("town night stays readable", () => {
+    // The baked top face of each wall colour, as the scene draws it (linear luminance).
+    const walls = (["day", "dusk", "night"] as const).map((time) => {
+      const pal = palette(campus, time);
+      const top = shade(new Vector3(0, 1, 0), pal.light);
+      const lum = (c: Color) => {
+        const b = c.clone().multiply(top);
+        return 0.2126 * b.r + 0.7152 * b.g + 0.0722 * b.b;
+      };
+      return { lib: lum(pal.lib.wall), mk: lum(pal.mk.wall) };
+    });
+    for (const id of ["lib", "mk"] as const) {
+      const [day = 0, dusk = 0, night = 0] = walls.map((w) => w[id]);
+      // Capped by scene.test.ts: darkness must be 1 at night, so the night top face stays at
+      // luminance 0.2 or less, and a cool light on these warm walls lands just under that.
+      expect(night / day, id).toBeGreaterThanOrEqual(0.19);
+      expect(day, id).toBeGreaterThan(dusk);
+      expect(dusk, id).toBeGreaterThan(night);
+    }
   });
 });
