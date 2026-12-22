@@ -70,8 +70,7 @@ describe("theme tokens", () => {
         failures.push(`${fg} on ${bg}: token missing`);
         continue;
       }
-      // var() points at another token; anything else unreadable must not pass unchecked.
-      if (a.startsWith("var(") || b.startsWith("var(")) continue;
+      // A value that cannot be read must not pass unchecked.
       if (!HEX.test(a) || !HEX.test(b)) {
         failures.push(`${fg} ${a} on ${bg} ${b}: not #rrggbb`);
         continue;
