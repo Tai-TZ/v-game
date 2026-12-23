@@ -27,18 +27,22 @@ lượt chạy, đo trên Windows; xem tab Metrics của Render một lần sau 
 `/api/health` để đánh thức API sớm.
 
 Khi API ngủ, `/api/*` qua Vercel có lúc nhận 429 suốt nhiều phút (smoke test 19 và 23/12/2026). 429 đó
-không đến từ code của API. Dự án khác gặp cùng cảnh thấy header `x-render-routing:
-hibernate-rate-limited`: Render từ chối đánh thức dịch vụ free cho cuộc gọi qua địa chỉ dùng chung.
-Vì vậy khi gặp 429, trình duyệt gọi thẳng `VG_API_ORIGIN` để đánh thức (`app/lib/wake.ts`, CSP
-`connect-src` có origin này) rồi thử lại theo nhịp giãn dần. Smoke test cũng làm vậy và ghi header đó
-vào log.
+không đến từ code của API: header `x-render-routing: hibernate-rate-limited` cho biết Render từ chối
+đánh thức dịch vụ free cho cuộc gọi đó. Khi gặp 429, trình duyệt gọi thẳng `VG_API_ORIGIN`
+(`app/lib/wake.ts`, CSP `connect-src` có origin này) rồi thử lại theo nhịp giãn dần; smoke test cũng
+làm vậy và ghi header đó vào log. **Cách này không chắc chắn đánh thức được API.** Đo ngày 23/12/2026:
 
-Muốn API không ngủ thì tạo một monitor HTTP 5 phút trên [UptimeRobot](https://uptimerobot.com) trỏ
-vào `/api/health`, **chỉ khi `v-game-api` là web service free duy nhất trong workspace Render**: 750
-giờ miễn phí tính cho cả workspace, một service thức cả tháng đã dùng khoảng 744 giờ, nên service
-free khác trong cùng workspace (ví dụ Edico, Talent Hub) sẽ bị dừng giữa tháng. Có service khác thì
-để API ngủ: seed đã làm các lượt phổ biến nhất sau khi thức không tốn lời gọi Gemini. API thức thì
-bộ đếm `DAILY_LLM_CALL_CAP` và cache phát lại cũng giữ được cả ngày.
+- Lúc đang bị gọi dồn dập, cuộc gọi thẳng cũng nhận 429 (`cf-mitigated: challenge`, trang xác minh của
+  Cloudflare), từ máy cá nhân lẫn GitHub Actions.
+- Sau một quãng không ai gọi, một cuộc gọi thẳng duy nhất đánh thức được API: hai lần đo, 53 và 33 giây.
+
+Vì vậy cách chính là **không để API ngủ**: tạo một monitor HTTP 5 phút trên
+[UptimeRobot](https://uptimerobot.com) trỏ thẳng vào `https://<tên-service>.onrender.com/api/health`
+(không qua Vercel). Gói miễn phí gọi bằng HEAD, nên `/api/health` nhận cả GET và HEAD. Chỉ làm vậy
+**khi `v-game-api` là web service free duy nhất trong workspace Render** (chủ dự án xác nhận ngày
+23/12/2026): 750 giờ miễn phí tính cho cả workspace, một service thức cả tháng đã dùng khoảng 744 giờ,
+nên thêm service free khác vào workspace này thì cả hai có thể bị dừng giữa tháng. API thức thì bộ đếm
+`DAILY_LLM_CALL_CAP` và cache phát lại cũng giữ được cả ngày.
 
 ### Chạy agent thật trên gói free
 
