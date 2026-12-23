@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
+import { LoadError } from "~/components/ui/LoadError";
 import { CheckIcon } from "~/components/ui/icons";
 import { TermText, termChip } from "~/features/glossary/Term";
 import { glossaryHref } from "~/features/glossary/terms";
@@ -317,18 +318,16 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
     case "error":
       return (
         <Frame back={hubAt(null)}>
-          <div role="alert" className="vg-card bg-warning-tint p-5">
-            <h1 className="text-base font-semibold text-fg">Chưa tải được thông tin khu này.</h1>
-            <p className="mt-1 text-sm text-fg-muted">Kiểm tra kết nối rồi thử lại.</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={onRetry} className={buttonClass("secondary")}>
-                Thử lại
-              </button>
+          <LoadError
+            title="Chưa tải được thông tin khu này."
+            data={data}
+            onRetry={onRetry}
+            back={
               <ProjectorLink to={hubAt(null)} className={buttonClass("quiet")}>
                 {BACK_LABEL}
               </ProjectorLink>
-            </div>
-          </div>
+            }
+          />
         </Frame>
       );
   }
