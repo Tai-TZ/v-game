@@ -156,9 +156,7 @@ test.describe("campus view, desktop", () => {
     await page.keyboard.press(".");
     await expectYaw(page, 225);
     await page.locator("button", { hasText: "Chợ model" }).click();
-    await expect(
-      page.locator('[aria-live="polite"]').getByText("Chợ model · Sắp mở", { exact: true }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Nhấn E để vào Chợ model" })).toBeVisible();
   });
 
   test("keeps the view buttons inside their corner", async ({ page }) => {

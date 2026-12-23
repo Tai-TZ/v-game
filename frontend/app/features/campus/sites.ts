@@ -10,7 +10,7 @@ import { SITES, SPEAKERS, type NpcId, type SiteId, type Speaker, type Vec2 } fro
 export const DEFAULT_STATUS: Readonly<Record<ZoneLocation, ZoneStatus>> = {
   library: "open",
   watchtower: "open",
-  market: "coming_soon",
+  market: "open",
   operations: "open",
 };
 

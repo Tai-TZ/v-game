@@ -51,6 +51,8 @@ Chị Hạnh là chủ quầy chợ phiên cuối tuần trong khuôn viên: nó
 
 ### M3 · `history-compaction` · Lịch sử phình to (sự cố)
 
+> Đã xây 2026-12-24 thành màn mô phỏng, thứ tự 1 của khu Chợ: [history-compaction.md](history-compaction.md). Phần dưới là phác thảo gốc.
+
 - **Mồi:** sân khấu chợ đêm dựng ở Sân A tối om, vì quầy quên lời đính chính "chuyển sang Sân B" ở lượt 21.
 - **Đồ chơi → khối:** Máy Ép → `history_compactor{strategy giu_n_cuoi|tom_tat_cu, keep_last_n 0–20, state_fields ⊆ {quyet_dinh, rang_buoc, dinh_chinh_moi_nhat, cau_hoi_mo}}`. Mỗi nam châm giữ là một `state_field`.
 - **Khởi đầu:** bản sao lời giải M2 cộng 30 lượt (≈ 14k token) nối thẳng vào packer. Gợi ý 1: chạy lại lời giải cũ.

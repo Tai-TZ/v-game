@@ -60,6 +60,24 @@ export function seedDetail(id: string): Reply {
   return zone ? { status: 200, body: zone } : { status: 404, body: { detail: "Not found" } };
 }
 
+/** The zone as it was before it opened: every zone of the seed is open now. */
+export const closed = (id: string) => ({
+  list: (): Reply => ({
+    status: 200,
+    body: {
+      zones: zoneList().zones.map((zone) =>
+        zone.id === id ? { ...zone, status: "coming_soon" } : zone,
+      ),
+    },
+  }),
+  detail: (asked: string): Reply => {
+    const zone = zoneDetail(asked);
+    return asked === id && zone
+      ? { status: 200, body: { ...zone, status: "coming_soon" } }
+      : seedDetail(asked);
+  },
+});
+
 /**
  * Mocks the zones API. `list` and `detail` may be a fixed reply or a function, so a test can
  * fail first and succeed on retry.

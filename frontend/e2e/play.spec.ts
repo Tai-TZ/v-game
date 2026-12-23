@@ -7,6 +7,7 @@ import {
 } from "../app/features/campus/camera";
 import { STARS_SAVED } from "../app/features/progress/progress";
 import {
+  closed,
   expect,
   mockApi,
   mockWorkbenchApi,
@@ -269,9 +270,6 @@ test.describe("campus hub", () => {
     await mockApi(page);
     await page.goto("/play?debug=frames");
     await waitForIdleScene(page);
-    const hint = (text: string) =>
-      page.locator('[aria-live="polite"]').getByText(text, { exact: true });
-
     // The south awning hangs outside the market's footprint (QA r4).
     const view = viewFor(1280, 800);
     const centre = cameraCentre(desiredCentre({ sx: 0, sy: 0 }, { sx: 0, sy: 0 }, view), view);
@@ -280,11 +278,11 @@ test.describe("campus hub", () => {
       view.width / 2 + (awning.sx - centre.sx) * view.zoom,
       view.height / 2 - (awning.sy - centre.sy) * view.zoom,
     );
-    await expect(hint("Chợ model · Sắp mở")).toBeVisible();
+    // An open zone's hint is the action itself, a button, not a live-region line.
+    await expect(page.getByRole("button", { name: "Nhấn E để vào Chợ model" })).toBeVisible();
 
     // World labels are decoration for assistive tech, but a click on one walks to its door.
     await page.locator("button", { hasText: "Tháp canh" }).click();
-    // The watchtower is open: its hint is the action itself, a button, not a live-region line.
     await expect(page.getByRole("button", { name: "Nhấn E để vào Tháp canh" })).toBeVisible();
 
     await page.getByText("!", { exact: true }).click();
@@ -304,7 +302,7 @@ test.describe("campus hub", () => {
     const looks = (library: string) =>
       expect(page.locator("html")).toHaveAttribute(
         "data-looks",
-        `library:${library} watchtower:${STARS_SAVED ? "open" : "lit"} market:coming_soon`,
+        `library:${library} watchtower:${STARS_SAVED ? "open" : "lit"} market:${STARS_SAVED ? "open" : "lit"}`,
       );
     // No star yet: open, or lit while nothing saves stars (STARS_SAVED, QA r3). With the flag
     // off this pair cannot tell a broken storage → siteLooks path; flipping it checks both.
@@ -350,7 +348,7 @@ test.describe("campus hub", () => {
     // The inherited name is no library star: open (lit only while STARS_SAVED is off).
     await expect(page.locator("html")).toHaveAttribute(
       "data-looks",
-      `library:${STARS_SAVED ? "open" : "lit"} watchtower:${STARS_SAVED ? "open" : "lit"} market:coming_soon`,
+      `library:${STARS_SAVED ? "open" : "lit"} watchtower:${STARS_SAVED ? "open" : "lit"} market:${STARS_SAVED ? "open" : "lit"}`,
     );
     expect(consoleErrors).toEqual([]);
   });
@@ -416,8 +414,8 @@ test.describe("campus hub", () => {
     expect(zones.x - (chip.x + chip.width)).toBeGreaterThanOrEqual(48);
   });
 
-  test("shows the market as coming soon, without a way in", async ({ page }) => {
-    await mockApi(page);
+  test("shows a zone still coming, without a way in", async ({ page }) => {
+    await mockApi(page, closed("market"));
     await page.goto("/play");
     await page.getByRole("button", { name: "Các khu" }).click();
     const list = page.locator("#hub-zone-list");

@@ -6,7 +6,8 @@ import type { SimulationLevel } from "~/features/workbench/api";
  * before any fetch. It copies zones.json (the one source of zone content) field for field, in
  * its order, and levels.test.ts pins the two equal so they cannot drift. Metadata only: no
  * simulator code here, so the route chunk stays small. Besides Trạm vận hành's two levels, the
- * Library's Cổng nạp liệu (library-intake design §3.1) is one.
+ * Library's Cổng nạp liệu (library-intake design §3.1) and the market's Lịch sử phình to
+ * (history-compaction.md) are here.
  */
 export const SIM_LEVELS: Readonly<Record<string, Omit<SimulationLevel, "id">>> = {
   "library-intake": {
@@ -20,6 +21,13 @@ export const SIM_LEVELS: Readonly<Record<string, Omit<SimulationLevel, "id">>> =
       "Upsert theo khóa",
       "Che PII trước khi embed",
     ],
+  },
+  "history-compaction": {
+    zoneId: "market",
+    title: "Lịch sử phình to",
+    brief:
+      "Sân khấu chợ đêm dựng nhầm sân vì trợ lý quên lời đính chính giữa một buổi trò chuyện 30 lượt. Chọn cách nén lịch sử để thùng context không tràn mà lời dặn vẫn còn.",
+    concepts: ["Nén lịch sử", "Trạng thái phải giữ", "Ngân sách token", "Cache theo phần đầu"],
   },
   "ops-rush-hour": {
     zoneId: "operations",

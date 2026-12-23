@@ -1,4 +1,4 @@
-import { expect, mockApi, seedDetail, test } from "./fixtures";
+import { closed, expect, mockApi, seedDetail, test } from "./fixtures";
 
 test.describe("zone page", () => {
   test("lists the library's four levels in order, each with a way into its workbench", async ({
@@ -36,7 +36,7 @@ test.describe("zone page", () => {
   });
 
   test("shows a coming-soon zone as locked", async ({ page }) => {
-    await mockApi(page);
+    await mockApi(page, closed("market"));
     await page.goto("/play/market");
     await expect(page.getByRole("heading", { level: 1, name: "Chợ model" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Khu này sắp mở" })).toBeVisible();

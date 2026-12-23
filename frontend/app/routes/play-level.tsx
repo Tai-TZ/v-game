@@ -16,6 +16,8 @@ const OpsLevelPage = lazy(() => import("~/features/ops/OpsLevelPage"));
 const ControlRoomPage = lazy(() => import("~/features/ops/control/ControlRoomPage"));
 /** The Library's Cổng nạp liệu, with its cosine table: its own chunk, same boundary. */
 const IntakePage = lazy(() => import("~/features/library-intake/IntakePage"));
+/** The market's Lịch sử phình to: its own chunk, same boundary. */
+const HistoryPage = lazy(() => import("~/features/history-compaction/HistoryPage"));
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs): Promise<LevelPageData> {
   // A known simulation opens before any fetch: it runs in the browser and never needs the API
@@ -58,7 +60,9 @@ export default function PlayLevel({ loaderData }: Route.ComponentProps) {
         ? ControlRoomPage
         : id === "library-intake"
           ? IntakePage
-          : OpsLevelPage;
+          : id === "history-compaction"
+            ? HistoryPage
+            : OpsLevelPage;
     return (
       <OpsBoundary level={loaderData.level}>
         <Suspense fallback={<OpsLevelPlaceholder level={loaderData.level} />}>
