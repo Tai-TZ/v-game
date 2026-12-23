@@ -67,6 +67,7 @@ describe("NotebookPage", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Sổ ôn" })).toBeDefined();
     expect(screen.getByText("Dữ liệu chỉ nằm trên trình duyệt này.")).toBeDefined();
     const level = document.querySelector<HTMLElement>('[data-notebook-level="grounded-citation"]');
+    expect(level?.classList).toContain("vg-card");
     if (!level) throw new Error("no card");
     expect(level.textContent).toContain("Thôi bịa điều luật");
     expect(level.querySelector("[data-stars]")?.textContent).toBe("2/3 sao");

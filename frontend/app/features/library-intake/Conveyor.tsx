@@ -126,7 +126,7 @@ function StationCard({
   return (
     <fieldset
       aria-describedby={`${id}-does`}
-      className={`min-w-0 rounded-md border bg-surface px-4 pt-1 pb-4 ${station.on ? "border-line-strong" : "border-line"}`}
+      className={`min-w-0 rounded-md border-2 border-b-4 bg-surface px-4 pt-1 pb-4 ${station.on ? "border-edge" : "border-line-strong"}`}
     >
       <legend className="px-1 text-sm font-semibold">
         <span className="text-fg-muted tabular-nums">{CONVEYOR_VI.step(index)}</span>
@@ -292,10 +292,7 @@ function Upsert({
 }): ReactElement {
   const id = useId();
   return (
-    <fieldset
-      data-intake-upsert=""
-      className="mt-4 min-w-0 rounded-md border border-line-strong bg-surface px-4 pt-1 pb-3"
-    >
+    <fieldset data-intake-upsert="" className="mt-4 min-w-0 vg-card px-4 pt-1 pb-3">
       <legend className="px-1 text-sm font-semibold">{CONVEYOR_VI.upsertHeading}</legend>
       <div className="grid gap-x-6 sm:grid-cols-2">
         {UPSERT_MODES.map((m) => (

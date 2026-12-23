@@ -128,10 +128,7 @@ export function HintLadder({
   if (hintFor(levelId, target, 1) === null) return null;
 
   return (
-    <section
-      aria-labelledby="wb-hints"
-      className="mt-8 max-w-prose rounded-md border border-line p-4 chieu:hidden"
-    >
+    <section aria-labelledby="wb-hints" className="mt-8 max-w-prose vg-card p-4 chieu:hidden">
       <h2 id="wb-hints" className="text-lg font-bold">
         {HINTS_VI.heading}
       </h2>

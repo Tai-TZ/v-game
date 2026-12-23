@@ -3,6 +3,7 @@ import { Link } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
+import { LoadError } from "~/components/ui/LoadError";
 import { CheckIcon } from "~/components/ui/icons";
 import { TermText, termChip } from "~/features/glossary/Term";
 import { glossaryHref } from "~/features/glossary/terms";
@@ -38,7 +39,9 @@ function ZoneHeader({ zone }: { zone: Zone }) {
     <>
       <div aria-hidden="true" className={`h-[5px] w-12 ${zoneBar(zone.location)}`} />
       <div className="mt-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{zone.name}</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+          {zone.name}
+        </h1>
         <ZoneStatusText status={zone.status} className="text-sm" />
       </div>
       <p className="mt-3 max-w-prose text-lg text-fg-muted">
@@ -97,7 +100,7 @@ function WakingZone({ data, onRetry }: { data: WakingData; onRetry: () => void }
   return (
     <Frame back={hubAt(null)}>
       <div data-zone-waking={failed ? "failed" : ""}>
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
           {failed ? "Chưa tải được thông tin khu này" : "Máy chủ đang khởi động"}
         </h1>
         <p className="mt-3 max-w-prose text-lg text-fg-muted">
@@ -109,7 +112,7 @@ function WakingZone({ data, onRetry }: { data: WakingData; onRetry: () => void }
               key={level.id}
               data-level={level.id}
               data-level-status="open"
-              className="grid grid-cols-1 gap-x-4 rounded-md border border-line bg-surface p-5 sm:grid-cols-[1fr_auto]"
+              className="grid grid-cols-1 gap-x-4 vg-card p-5 sm:grid-cols-[1fr_auto]"
             >
               <div>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -132,7 +135,7 @@ function WakingZone({ data, onRetry }: { data: WakingData; onRetry: () => void }
           ))}
         </ul>
         {failed ? (
-          <div role="alert" className="mt-8 rounded-md border border-line bg-warning-tint p-5">
+          <div role="alert" className="mt-8 vg-card bg-warning-tint p-5">
             <p className="text-base font-semibold text-fg">
               Các màn còn lại của khu cần máy chủ, mà máy chủ chưa trả lời.
             </p>
@@ -183,7 +186,7 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                 <li
                   key={`vi-mo-${lesson.id}`}
                   data-warmup-row=""
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md border border-line px-5 py-3"
+                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 vg-card px-5 py-3"
                 >
                   <p className="text-sm">
                     <span className="font-semibold">Khởi động 2 phút</span>
@@ -206,10 +209,10 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                 data-level={level.id}
                 data-level-status={level.status}
                 data-look={level.status === "open" ? "open" : "coming"}
-                className={`grid grid-cols-[2rem_1fr] gap-x-4 rounded-md border p-5 sm:grid-cols-[2rem_1fr_auto] ${
+                className={`grid grid-cols-[2rem_1fr] gap-x-4 p-5 sm:grid-cols-[2rem_1fr_auto] ${
                   level.status === "open"
-                    ? "border-line bg-surface"
-                    : "border-dashed border-fg-muted bg-subtle text-fg-muted"
+                    ? "vg-card"
+                    : "rounded-md border border-dashed border-fg-muted bg-subtle text-fg-muted"
                 }`}
               >
                 <span aria-hidden="true" className="text-2xl font-bold text-fg-muted tabular-nums">
@@ -282,7 +285,7 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
       return (
         <Frame back={hubAt(data.zone)}>
           <ZoneHeader zone={data.zone} />
-          <section className="mt-10 rounded-md border border-line bg-subtle p-5">
+          <section className="mt-10 vg-card bg-subtle p-5">
             <h2 className="text-lg font-semibold">Khu này sắp mở</h2>
             <ol className="mt-3 list-inside list-decimal space-y-1 text-fg-muted">
               {byOrder(data.zone).map((level) => (
@@ -299,7 +302,9 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
     case "not-found":
       return (
         <Frame back={hubAt(null)}>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Không tìm thấy khu này</h1>
+          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+            Không tìm thấy khu này
+          </h1>
           <p className="mt-3 text-fg-muted">Đường dẫn không khớp khu nào trong khuôn viên.</p>
           <ProjectorLink to={hubAt(null)} className={buttonClass("primary", "mt-8")}>
             {BACK_LABEL}
@@ -313,18 +318,16 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
     case "error":
       return (
         <Frame back={hubAt(null)}>
-          <div role="alert" className="rounded-md border border-line bg-warning-tint p-5">
-            <h1 className="text-base font-semibold text-fg">Chưa tải được thông tin khu này.</h1>
-            <p className="mt-1 text-sm text-fg-muted">Kiểm tra kết nối rồi thử lại.</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <button type="button" onClick={onRetry} className={buttonClass("secondary")}>
-                Thử lại
-              </button>
+          <LoadError
+            title="Chưa tải được thông tin khu này."
+            data={data}
+            onRetry={onRetry}
+            back={
               <ProjectorLink to={hubAt(null)} className={buttonClass("quiet")}>
                 {BACK_LABEL}
               </ProjectorLink>
-            </div>
-          </div>
+            }
+          />
         </Frame>
       );
   }

@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import axe from "axe-core";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   isAllowed,
@@ -936,5 +937,407 @@ describe("zooming the machine", () => {
     expect(zoomIn).toHaveProperty("disabled", true);
     fireEvent.click(zoomOut);
     expect(stage?.getAttribute("data-zoom")).toBe("150");
+  });
+});
+
+// Bản đồ tuyến (pho-nang-ui spec, C): the belt reads as a transit line coloured by what rides it,
+// the beats as numbered stations on one line, and a "chuyến" rides to the station being looked at.
+describe("the machine as a transit map", () => {
+  const w1 = testEnv("direct-injection");
+  const chuyen = () => {
+    const found = document.querySelector("[data-chuyen]");
+    if (!found) throw new Error("no chuyến on the map");
+    return found;
+  };
+  /** Every socket the level has, filled: each toy stands at its full size. */
+  const sockets = (env: Env) =>
+    OPTIONAL_SLOTS.filter((type) => isAllowed(env.level, type)).reduce(
+      (bench, type) => setAttached(bench, type, true),
+      starter(env),
+    );
+  const classOf = (el: Element | null | undefined) => el?.getAttribute("class")?.split(/\s+/) ?? [];
+
+  it("draws the belt as the question-and-answer line, and the tool branch as its own", () => {
+    draw(l1, setAttached(starter(l1), "vector_search", true));
+    const main = [...document.querySelectorAll("[data-pipe-after]")];
+    expect(main).toHaveLength(columns(l1).length - 1);
+    for (const belt of main) {
+      expect(belt.getAttribute("data-line")).toBe("main");
+      expect(classOf(belt)).toContain("fill-brand");
+    }
+    expect(document.querySelectorAll('[data-line="tool"]')).toHaveLength(0);
+    cleanup();
+
+    draw(w1, starter(w1));
+    const tool = [...document.querySelectorAll("[data-pipe-branch]")];
+    expect(tool.length).toBeGreaterThan(0);
+    for (const belt of tool) {
+      expect(belt.getAttribute("data-line")).toBe("tool");
+      expect(classOf(belt)).toContain("fill-accent");
+      expect(classOf(belt)).not.toContain("fill-brand");
+    }
+    for (const belt of document.querySelectorAll("[data-pipe-after]")) {
+      expect(belt.getAttribute("data-line")).toBe("main");
+      expect(classOf(belt)).toContain("fill-brand");
+    }
+  });
+
+  // W1's lesson: with no bell on the branch, the slip runs straight to the money. Both lines are
+  // the tool line's accent, so the unguarded one is told by its drawing, not by a hue.
+  it("draws an unguarded tool branch unlike a gated one, without relying on colour", () => {
+    const cue = () =>
+      [...document.querySelectorAll("[data-pipe-branch]")].map((belt) => {
+        const type = belt.getAttribute("data-pipe-branch") ?? "";
+        const stripe = document.querySelector(`[data-pipe-stripe="${type}"]`);
+        return {
+          pipe: belt.getAttribute("data-pipe"),
+          dash: belt.getAttribute("stroke-dasharray"),
+          stripe: stripe ? classOf(stripe).includes("fill-danger-tint") : null,
+          fill: classOf(belt).includes("fill-accent"),
+        };
+      });
+    draw(w1, setAttached(starter(w1), "human_approval", false));
+    const open = cue();
+    cleanup();
+    draw(w1, setAttached(starter(w1), "human_approval", true));
+    const gated = cue();
+    expect(open.length).toBeGreaterThan(0);
+    for (const belt of open)
+      expect(belt).toEqual({ pipe: "unguarded", dash: "6 3", stripe: true, fill: true });
+    for (const belt of gated)
+      expect(belt).toEqual({ pipe: "gated", dash: null, stripe: null, fill: true });
+  });
+
+  it("runs the tool line's tail on like the belt before it: dashed until the bell is on", () => {
+    const tail = () => {
+      const end = document.querySelector('[data-pipe-end="tool"]');
+      return {
+        pipe: end?.getAttribute("data-pipe"),
+        dash: end?.getAttribute("stroke-dasharray"),
+        danger: classOf(end).includes("stroke-danger"),
+      };
+    };
+    draw(w1, setAttached(starter(w1), "human_approval", false));
+    expect(tail()).toEqual({ pipe: "unguarded", dash: "6 3", danger: true });
+    cleanup();
+    draw(w1, setAttached(starter(w1), "human_approval", true));
+    expect(tail()).toEqual({ pipe: "gated", dash: null, danger: false });
+  });
+
+  it("keeps a cut belt a dashed danger line, off the line's colour", () => {
+    render(
+      <MachineMap
+        env={l1}
+        bench={starter(l1)}
+        onChange={() => undefined}
+        disabled={false}
+        states={{ chunker: "error" }}
+        highlight={null}
+        answer={null}
+      />,
+    );
+    const cut = [...document.querySelectorAll("[data-pipe-fault]")];
+    expect(cut.length).toBeGreaterThan(0);
+    for (const belt of cut) {
+      expect(belt.getAttribute("data-line")).toBe("main");
+      expect(classOf(belt)).toContain("stroke-danger");
+      expect(classOf(belt)).toContain("[stroke-dasharray:4_3]");
+      expect(classOf(belt)).not.toContain("fill-brand");
+    }
+  });
+
+  it("inks the toys and their sockets in the edge and accent tokens", () => {
+    draw(l1, setAttached(starter(l1), "vector_search", false));
+    const outlines = [...document.querySelectorAll('[data-tile="on"] [data-outline]')];
+    expect(outlines.length).toBeGreaterThan(0);
+    for (const outline of outlines) expect(classOf(outline)).toContain("stroke-edge");
+    const socket = tile("vector_search");
+    expect(socket?.getAttribute("data-tile")).toBe("empty");
+    const ink = [...(socket?.querySelectorAll("polygon, path") ?? [])].filter((el) =>
+      classOf(el).some((c) => c.startsWith("stroke-") && c !== "stroke-brand"),
+    );
+    expect(ink.length).toBeGreaterThanOrEqual(2);
+    for (const el of ink) {
+      expect(classOf(el)).toContain("stroke-accent");
+      expect(classOf(el)).not.toContain("stroke-danger");
+    }
+    expect(socket?.getAttribute("aria-label")).toBe("Gắn Vòm Sao");
+  });
+
+  it("strings the beats as numbered stations, one of them pressed at a time", () => {
+    draw(l3, starter(l3));
+    const row = document.querySelector("[data-stations]");
+    expect(row).not.toBeNull();
+    const stations = [...(row?.querySelectorAll("button") ?? [])];
+    expect(stations.map((b) => b.getAttribute("data-beat"))).toEqual([
+      "input",
+      "chunker",
+      "search",
+      "fusion",
+      "rerank",
+      "context_packer",
+      "llm",
+      "output",
+    ]);
+    stations.forEach((station, i) => {
+      expect(station.getAttribute("aria-pressed")).toBe("false");
+      const dot = station.querySelector("[data-station-dot]");
+      expect(dot?.textContent).toBe(String(i + 1));
+      expect(classOf(dot)).toEqual(
+        expect.arrayContaining(["rounded-full", "border-2", "border-edge", "size-6"]),
+      );
+      expect(classOf(dot)).toEqual(
+        expect.arrayContaining(["group-aria-pressed:bg-brand", "group-aria-pressed:text-on-brand"]),
+      );
+    });
+    // The visible text is the name: the station's number, then the step.
+    expect(screen.getByRole("button", { name: "3 Kéo đoạn" })).toBe(stations[2]);
+    fireEvent.click(beatButton("search"));
+    expect(stations.map((b) => b.getAttribute("aria-pressed"))).toEqual(
+      stations.map((_, i) => String(i === 2)),
+    );
+  });
+
+  it("parks the chuyến at the door before any beat is pressed", () => {
+    for (const env of [l1, w1]) {
+      draw(env, starter(env));
+      const token = chuyen();
+      expect(token.getAttribute("data-at")).toBe("input");
+      expect(token.getAttribute("transform")).toMatch(/^translate\(-?\d+(\.\d)? -?\d+(\.\d)?\)$/);
+      expect(token.getAttribute("aria-hidden")).toBe("true");
+      // It rides over toys and tags: a press there must reach them, not the marker.
+      expect(classOf(token)).toContain("pointer-events-none");
+      const [ring, dot] = [...token.querySelectorAll("circle")];
+      expect(ring?.getAttribute("r")).toBe("7");
+      expect(classOf(ring)).toEqual(
+        expect.arrayContaining(["fill-surface", "stroke-edge", "stroke-[3]"]),
+      );
+      expect(classOf(dot)).toContain("fill-edge");
+      cleanup();
+    }
+  });
+
+  // On the line, in the gap just past the toy: not on the toy (it would hide its face), not on
+  // the slip (which stops in the gap before the toy), and past a line's last toy on its tail.
+  it("parks the chuyến on the line, clear of every toy and of the slip", () => {
+    type Pt = readonly [number, number];
+    const corners = (el: Element | null): Pt[] =>
+      (el?.getAttribute("points") ?? "")
+        .trim()
+        .split(/\s+/)
+        .map((p) => p.split(",").map(Number) as unknown as Pt);
+    /** Even-odd ray cast: is p inside the polygon? */
+    const inside = ([x, y]: Pt, poly: Pt[]) =>
+      poly.reduce((hit, [ax, ay], i) => {
+        const [bx, by] = poly[(i + poly.length - 1) % poly.length] ?? [ax, ay];
+        return ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !hit : hit;
+      }, false);
+    const at = (transform: string): Pt => {
+      const [, x = "NaN", y = "NaN"] = /translate\(([-\d.]+)p?x?,? ([-\d.]+)/.exec(transform) ?? [];
+      return [Number(x), Number(y)];
+    };
+    for (const env of [l1, l3, w1]) {
+      draw(env, sockets(env));
+      const toys = [...document.querySelectorAll("[data-tile-type]")].map((tile) =>
+        corners(tile.querySelector("[data-outline]") ?? tile.querySelector("polygon")),
+      );
+      const lines = [...document.querySelectorAll("[data-line]")].map(corners);
+      const seen = new Set<string>();
+      for (const beat of [null, ...document.querySelectorAll<HTMLElement>("[data-beat]")]) {
+        if (beat) fireEvent.click(beat);
+        const what = `${env.level.id} ${beat?.dataset.beat ?? "rest"}`;
+        const p = at(chuyen().getAttribute("transform") ?? "");
+        seen.add(p.join(" "));
+        expect(
+          lines.some((line) => inside(p, line)),
+          `${what}: on a line`,
+        ).toBe(true);
+        // The one stop with no line in view: the refund desk's box rises over the branch right
+        // under the bell (FORK in MachineMap.tsx), so the bell's stop overlaps a corner.
+        if (what !== "direct-injection human_approval")
+          expect(
+            toys.filter((toy) => inside(p, toy)),
+            `${what}: on a toy`,
+          ).toEqual([]);
+        const slip = document.querySelector("[data-slip]")?.getAttribute("style");
+        if (slip) {
+          const [sx, sy] = at(slip);
+          expect(Math.hypot(p[0] - sx, p[1] - sy), `${what}: off the slip`).toBeGreaterThan(17);
+        }
+        if (beat) fireEvent.click(beat);
+      }
+      // One stop per station: the door's is the first station's.
+      expect(seen.size, env.level.id).toBe(document.querySelectorAll("[data-beat]").length);
+      cleanup();
+    }
+  });
+
+  it("rides the chuyến to the pressed beat's toy, and back to the door", () => {
+    draw(l1, setAttached(starter(l1), "vector_search", true));
+    const door = chuyen().getAttribute("transform");
+    fireEvent.click(beatButton("llm"));
+    expect(chuyen().getAttribute("data-at")).toBe("llm");
+    const atLlm = chuyen().getAttribute("transform");
+    expect(atLlm).not.toBe(door);
+    fireEvent.click(beatButton("search"));
+    expect(chuyen().getAttribute("data-at")).toBe("search");
+    expect(chuyen().getAttribute("transform")).not.toBe(atLlm);
+    fireEvent.click(beatButton("search"));
+    expect(chuyen().getAttribute("data-at")).toBe("input");
+    expect(chuyen().getAttribute("transform")).toBe(door);
+  });
+
+  it("rides to a column of two searches, and down the tool branch of a desk", () => {
+    draw(l3, starter(l3));
+    fireEvent.click(beatButton("llm"));
+    const atLlm = chuyen().getAttribute("transform");
+    fireEvent.click(beatButton("search"));
+    expect(chuyen().getAttribute("data-at")).toBe("search");
+    expect(chuyen().getAttribute("transform")).not.toBe(atLlm);
+    cleanup();
+
+    draw(w1, starter(w1));
+    const seen = new Set<string | null>();
+    for (const beat of ["action_llm", "human_approval", "tool_refund", "output"]) {
+      fireEvent.click(beatButton(beat));
+      expect(chuyen().getAttribute("data-at")).toBe(beat);
+      seen.add(chuyen().getAttribute("transform"));
+    }
+    expect(seen.size).toBe(4);
+  });
+
+  describe("moving the chuyến", () => {
+    const real = window.matchMedia.bind(window);
+    const reduce = (on: boolean) => {
+      window.matchMedia = (query: string) => {
+        const list = real(query);
+        Object.defineProperty(list, "matches", {
+          value: on && query === "(prefers-reduced-motion: reduce)",
+        });
+        return list;
+      };
+    };
+    const animate = vi.fn();
+    afterEach(() => {
+      window.matchMedia = real;
+      animate.mockReset();
+      delete (Element.prototype as { animate?: unknown }).animate;
+    });
+
+    it("slides once per press, from where it stood, and never on its own", () => {
+      reduce(false);
+      Object.defineProperty(Element.prototype, "animate", { value: animate, configurable: true });
+      draw(l1, setAttached(starter(l1), "vector_search", true));
+      expect(animate).not.toHaveBeenCalled();
+      const px = (transform: string | null) =>
+        (transform ?? "").replace(/^translate\((\S+) (\S+)\)$/, "translate($1px, $2px)");
+      const door = chuyen().getAttribute("transform");
+      fireEvent.click(beatButton("llm"));
+      const atLlm = chuyen().getAttribute("transform");
+      expect(animate).toHaveBeenCalledTimes(1);
+      expect(animate.mock.instances[0]).toBe(chuyen());
+      expect(animate.mock.calls[0]).toEqual([
+        [{ transform: px(door) }, { transform: px(atLlm) }],
+        { duration: 250, easing: "cubic-bezier(0.05, 0.7, 0.1, 1)" },
+      ]);
+      fireEvent.click(beatButton("search"));
+      expect(animate).toHaveBeenCalledTimes(2);
+      expect(animate.mock.calls[1]?.[0]).toEqual([
+        { transform: px(atLlm) },
+        { transform: px(chuyen().getAttribute("transform")) },
+      ]);
+      // A toggle, not a beat: the chuyến stays put.
+      fireEvent.click(screen.getByRole("button", { name: "Nhìn xuyên" }));
+      expect(animate).toHaveBeenCalledTimes(2);
+    });
+
+    it("jumps straight to the station with reduced motion", () => {
+      reduce(true);
+      Object.defineProperty(Element.prototype, "animate", { value: animate, configurable: true });
+      draw(l1, setAttached(starter(l1), "vector_search", true));
+      const door = chuyen().getAttribute("transform");
+      fireEvent.click(beatButton("llm"));
+      fireEvent.click(beatButton("search"));
+      expect(animate).not.toHaveBeenCalled();
+      expect(chuyen().getAttribute("data-at")).toBe("search");
+      expect(chuyen().getAttribute("transform")).not.toBe(door);
+    });
+  });
+
+  it("keys the lines under the map, the tool line on a desk only", () => {
+    const legend = () =>
+      [...document.querySelectorAll("[data-legend] > li")].map((li) => li.textContent);
+    draw(l1, starter(l1));
+    expect(document.querySelector("[data-legend]")?.tagName).toBe("UL");
+    expect(legend()).toEqual(["câu hỏi và trả lời", "ổ trống, bấm để gắn"]);
+    cleanup();
+    draw(w1, starter(w1));
+    expect(legend()).toEqual(["câu hỏi và trả lời", "lệnh gọi tool", "ổ trống, bấm để gắn"]);
+  });
+
+  // CSP style-src 'self': the new parts carry no style attribute at all. The stage's zoom width,
+  // the slip and the bubble were set through the CSSOM before this map (client-only), and are
+  // the only styled nodes still.
+  it("adds no inline style", () => {
+    const { container } = render(
+      <MachineMap
+        env={w1}
+        bench={starter(w1)}
+        onChange={() => undefined}
+        disabled={false}
+        states={{}}
+        highlight={null}
+        answer={null}
+      />,
+    );
+    fireEvent.click(beatButton("action_llm"));
+    for (const part of ["[data-chuyen]", "[data-legend]", "[data-stations]"]) {
+      const node = container.querySelector(part);
+      expect(node, part).not.toBeNull();
+      expect(node?.hasAttribute("style"), part).toBe(false);
+      expect(node?.querySelectorAll("[style]").length, part).toBe(0);
+    }
+    const styled = [...container.querySelectorAll("[style]")].filter(
+      (el) => !el.matches("[data-zoom], [data-slip], [data-beat-bubble]"),
+    );
+    expect(styled).toHaveLength(0);
+  });
+
+  it("answers axe's structural rules, a station pressed or not", async () => {
+    const rules = [
+      "list",
+      "listitem",
+      "aria-required-children",
+      "aria-required-parent",
+      "aria-allowed-role",
+      "aria-allowed-attr",
+      "aria-valid-attr-value",
+      "button-name",
+      "nested-interactive",
+      // Not scrollable-region-focusable: it needs layout, which jsdom has none of, so it never
+      // runs here. The Playwright a11y suite checks the station row's scroller.
+    ];
+    for (const env of [l1, l3, w1]) {
+      const { container } = render(
+        <MachineMap
+          env={env}
+          bench={starter(env)}
+          onChange={() => undefined}
+          disabled={false}
+          states={{}}
+          highlight={null}
+          answer={null}
+        />,
+      );
+      for (const press of [null, "output"]) {
+        if (press) fireEvent.click(beatButton(press));
+        const result = await axe.run(container, { runOnly: { type: "rule", values: rules } });
+        expect(result.passes.length).toBeGreaterThan(0);
+        expect(
+          result.violations.map((v) => `${env.level.id} ${v.id}: ${v.nodes[0]?.target.join(" ")}`),
+        ).toEqual([]);
+      }
+      cleanup();
+    }
   });
 });

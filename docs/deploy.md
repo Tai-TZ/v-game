@@ -26,6 +26,13 @@ lượt chạy, đo trên Windows; xem tab Metrics của Render một lần sau 
 0,1 CPU, ngủ sau 15 phút không có truy cập, thức dậy khoảng một phút. Trang chủ tự gọi
 `/api/health` để đánh thức API sớm.
 
+Khi API ngủ, `/api/*` qua Vercel có lúc nhận 429 suốt nhiều phút (smoke test 19 và 23/12/2026). 429 đó
+không đến từ code của API. Dự án khác gặp cùng cảnh thấy header `x-render-routing:
+hibernate-rate-limited`: Render từ chối đánh thức dịch vụ free cho cuộc gọi qua địa chỉ dùng chung.
+Vì vậy khi gặp 429, trình duyệt gọi thẳng `VG_API_ORIGIN` để đánh thức (`app/lib/wake.ts`, CSP
+`connect-src` có origin này) rồi thử lại theo nhịp giãn dần. Smoke test cũng làm vậy và ghi header đó
+vào log.
+
 Muốn API không ngủ thì tạo một monitor HTTP 5 phút trên [UptimeRobot](https://uptimerobot.com) trỏ
 vào `/api/health`, **chỉ khi `v-game-api` là web service free duy nhất trong workspace Render**: 750
 giờ miễn phí tính cho cả workspace, một service thức cả tháng đã dùng khoảng 744 giờ, nên service
@@ -118,8 +125,8 @@ tháng, mỗi lần build khoảng 3–5 phút.
    hiển thị (thường là `cname.vercel-dns.com` hoặc một địa chỉ riêng của project).
 3. Đợi Vercel báo "Valid Configuration"; chứng chỉ HTTPS được cấp tự động.
 
-Không cần đổi CORS ở backend: trình duyệt chỉ gọi `vgame.ai20k.cloud/api/*`, Vercel chuyển tiếp
-phía máy chủ.
+Không cần đổi CORS ở backend: trình duyệt đọc dữ liệu qua `vgame.ai20k.cloud/api/*`, Vercel chuyển
+tiếp phía máy chủ. Cuộc gọi thẳng sang Render chỉ để đánh thức, trang không đọc câu trả lời.
 
 ## CI/CD: push là tự deploy
 
@@ -147,6 +154,9 @@ flowchart LR
   Checks** → thêm các check của GitHub Actions `Frontend checks`, `End-to-end tests` và
   `Brand isolation`. Vercel giữ bản production lại, chỉ gắn vào tên miền khi các check đó xanh.
   Nếu gói Hobby không có mục này thì luồng vẫn chạy, chỉ là Vercel deploy song song với CI.
+  Khi trang thật vẫn hiện bản cũ sau merge, xem trạng thái `Vercel` của commit trên `main`: nếu ghi
+  "Checks for Deployment have failed" thì bản mới đang bị giữ lại. Tháng 12/2026 bốn commit liên tiếp
+  bị giữ trong lúc `osv-scanner` đỏ vì lỗ hổng mới công bố ở thư viện; nâng thư viện rồi merge lại.
 - **Smoke test gọi tên miền thật:** đặt biến repo `PRODUCTION_URL` (GitHub → Settings → Secrets and
   variables → Actions → Variables) thành `https://vgame.ai20k.cloud`; không đặt thì smoke test dùng
   mặc định `https://v-game-theta.vercel.app` (vẫn trỏ tới cùng bản deploy).

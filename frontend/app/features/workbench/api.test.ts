@@ -66,6 +66,13 @@ describe("describePostError", () => {
     expect(error.retry).toBe(true);
   });
 
+  it("429 without the server's own words comes from its host: the API is asleep", () => {
+    const error = describePostError(429, null, headers());
+    expect(error.title).toBe("Máy chủ đang thức dậy");
+    expect(error.lines.join(" ")).toContain("khoảng một phút");
+    expect(error.retry).toBe(true);
+  });
+
   it("429 with Retry-After in seconds or as an HTTP date", () => {
     const seconds = describePostError(429, { detail: "Bận." }, headers({ "Retry-After": "30" }));
     expect(seconds.lines).toContain("Bạn có thể thử lại sau khoảng 30 giây.");
@@ -234,6 +241,29 @@ describe("postRun carries the run's scope (N2)", () => {
     const urls = stubPost();
     await postRun("grounded-citation", body, newKey(), { variant: "lib-l1-r04" });
     expect(urls[0]).toContain("scope=bien_the&case=lib-l1-r04");
+  });
+});
+
+describe("loadLevelPage while the API sleeps", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("tells a sleeping API (a 429 from its host) from a broken one", async () => {
+    const answer = (status: number) =>
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => Promise.resolve(new Response("", { status }))),
+      );
+    answer(429);
+    expect(await loadLevelPage("library", "grounded-citation")).toEqual({
+      kind: "error",
+      zoneId: "library",
+      asleep: true,
+    });
+    answer(500);
+    expect(await loadLevelPage("library", "grounded-citation")).toEqual({
+      kind: "error",
+      zoneId: "library",
+    });
   });
 });
 

@@ -50,7 +50,7 @@ export function ShiftDemo() {
         </SectionHeading>
 
         <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-          <div className="rounded-md border border-line bg-subtle p-6">
+          <div className="vg-card bg-subtle p-6">
             <p className="text-sm text-fg-muted">Sinh viên hỏi</p>
             <p className="mt-1 text-lg font-semibold">{QUESTION}</p>
 
@@ -134,7 +134,7 @@ function RunResult({ stage, prediction }: { stage: Stage; prediction: Prediction
   if (stage === "ran-without-retrieval") {
     const guessedRight = prediction === "invented";
     return (
-      <article className="space-y-4 rounded-md border border-line bg-surface p-6">
+      <article className="space-y-4 vg-card p-6">
         <header className="flex items-center justify-between gap-4">
           <h3 className="font-semibold">Lần chạy 1: không truy xuất</h3>
           <span className="text-sm font-semibold text-danger">Sai</span>
@@ -157,7 +157,7 @@ function RunResult({ stage, prediction }: { stage: Stage; prediction: Prediction
   }
 
   return (
-    <article className="space-y-4 rounded-md border border-line bg-surface p-6">
+    <article className="space-y-4 vg-card p-6">
       <header className="flex items-center justify-between gap-4">
         <h3 className="font-semibold">Lần chạy 2: có truy xuất</h3>
         <span className="text-sm font-semibold text-success">Đúng</span>

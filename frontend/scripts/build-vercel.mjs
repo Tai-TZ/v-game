@@ -5,8 +5,9 @@
 // - Public deploys ship only the neutral town theme unless VITE_THEME_PACKS/VITE_DEFAULT_THEME
 //   say otherwise, so a brand-licensed pack is never published by forgetting an env var.
 // - Security headers (including the per-build CSP hashes) come from build/security-headers.json.
-// - /api/* is proxied to VG_API_ORIGIN, so the API stays same-origin (CSP connect-src 'self'; the
-//   only other source is Open-Meteo, which the browser calls for the campus weather).
+// - /api/* is proxied to VG_API_ORIGIN, so the API stays same-origin. connect-src adds two origins:
+//   Open-Meteo (the campus weather) and VG_API_ORIGIN itself, which the browser calls only to wake
+//   a sleeping API its host will not wake through the proxy (app/lib/wake.ts).
 // - Theme packs not listed in VITE_THEME_PACKS are left out of the deployment.
 // - The route table itself lives in scripts/vercel-routes.mjs (tested separately): /play gets
 //   its pre-rendered page, /assets is immutable for a year, /themes, /models and /runs are
@@ -36,6 +37,7 @@ const env = {
   ...process.env,
   VITE_THEME_PACKS: process.env.VITE_THEME_PACKS ?? "town",
   VITE_DEFAULT_THEME: process.env.VITE_DEFAULT_THEME ?? "town",
+  VITE_API_WAKE_ORIGIN: api.origin,
 };
 execSync("npm run build", { cwd: root, stdio: "inherit", env });
 

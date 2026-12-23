@@ -37,7 +37,9 @@ export function MicroFrame({
       <p className="mt-4 text-sm font-semibold text-fg-muted">
         Khởi động 2 phút · {lesson.zoneName}
       </p>
-      <h1 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{lesson.title}</h1>
+      <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+        {lesson.title}
+      </h1>
       <p className="mt-3 max-w-prose text-lg text-fg-muted">{lead}</p>
       <p className="mt-2 max-w-prose text-sm text-fg-muted">
         Bài này không tốn lượt gọi AI và không tính sao. {how}
@@ -109,13 +111,7 @@ export function GradeBox({
     if (!projector) saveMicro(lesson.id, right, total);
   }, [projector, lesson.id, right, total]);
   return (
-    <div
-      ref={box}
-      tabIndex={-1}
-      data-grade=""
-      data-right={right}
-      className="mt-8 rounded-md border border-line p-4"
-    >
+    <div ref={box} tabIndex={-1} data-grade="" data-right={right} className="mt-8 vg-card p-4">
       {children}
       <div className="mt-4 flex flex-wrap gap-2">
         <ProjectorLink to={levelHref(lesson)} className={buttonClass("primary")}>

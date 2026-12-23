@@ -30,7 +30,7 @@ export function LearningLoop() {
 
         <ol className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((step, index) => (
-            <li key={step.title} className="space-y-2 border-t-2 border-brand pt-4">
+            <li key={step.title} className="space-y-2 vg-card p-4">
               <p className="text-sm font-bold text-brand tabular-nums">Bước {index + 1}</p>
               <h3 className="text-lg font-semibold">{step.title}</h3>
               <p className="text-fg-muted">{step.body}</p>

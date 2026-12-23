@@ -1,6 +1,7 @@
 import * as v from "valibot";
 
 import { API_BASE, ApiError, getJson } from "~/lib/api";
+import { isAsleep, pingDirect, SERVER_SLEEPS_VI } from "~/lib/wake";
 import { fetchZone } from "~/features/zones/api";
 
 import { starterBench, type Bench, type Env } from "./bench";
@@ -35,7 +36,8 @@ export type LevelPageData =
   /** Listed in zones.json as coming: it has a title and a line, and no level behind it yet. */
   | { kind: "coming-soon"; zoneId: string; level: { id: string; title: string; brief: string } }
   | { kind: "not-found"; zoneId: string | null }
-  | { kind: "error"; zoneId: string | null };
+  /** `asleep`: the API's host answered that it sleeps; the page waits and tries again. */
+  | { kind: "error"; zoneId: string | null; asleep?: true };
 
 /** What the workbench's LevelPage shows: never a simulation level, which has no bench. */
 export type BenchPageData = Exclude<LevelPageData, { kind: "simulation" }>;
@@ -106,7 +108,7 @@ export async function loadLevelPage(
   } catch (error) {
     if (error instanceof ApiError && error.status === 404)
       return { kind: "not-found", zoneId: zone };
-    return { kind: "error", zoneId: zone };
+    return { kind: "error", zoneId: zone, ...(isAsleep(error) ? { asleep: true } : {}) };
   }
 }
 
@@ -176,13 +178,12 @@ export function describePostError(
     case 429: {
       const seconds = retryAfterSeconds(headers?.get("Retry-After"), now);
       if (seconds === null) {
-        return box(
-          "Máy chủ đang bận",
-          [detail ?? "Đang có nhiều lượt chạy, bạn thử lại sau ít phút."],
-          {
-            retry: true,
-          },
-        );
+        // The server's own 429 always carries `detail`: without it, its host says it is asleep.
+        return detail === null
+          ? box("Máy chủ đang thức dậy", [SERVER_SLEEPS_VI, "Đợi một lát rồi thử lại."], {
+              retry: true,
+            })
+          : box("Máy chủ đang bận", [detail], { retry: true });
       }
       // A daily quota resets hours away: "khoảng 5 giờ", not "khoảng 300 phút".
       const wait =
@@ -263,6 +264,8 @@ export async function postRun(
     }
     return { ok: false, error: describePostError(-1, null, null) };
   }
+  // A person who read the brief for 15 minutes meets the sleeping API here, on Mở ca.
+  if (response.status === 429 && json === null) pingDirect();
   return { ok: false, error: describePostError(response.status, json, response.headers) };
 }
 

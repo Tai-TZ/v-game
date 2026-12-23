@@ -76,6 +76,9 @@ describe("ZonePage", () => {
 
   it("draws a coming level apart from an open one", () => {
     renderPage({ kind: "open", zone: zone("watchtower") });
+    expect(document.querySelector('[data-level="direct-injection"]')?.classList).toContain(
+      "vg-card",
+    );
     const look = (id: string) =>
       document.querySelector<HTMLElement>(`[data-level="${id}"]`)?.dataset.look;
     expect(look("direct-injection")).toBe("open");
@@ -247,6 +250,18 @@ describe("ZonePage", () => {
     expect(screen.getByRole("alert")).toBeDefined();
     screen.getByRole("button", { name: "Thử lại" }).click();
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it("says the server is waking, and loads by itself, while the API sleeps", () => {
+    vi.useFakeTimers();
+    const onRetry = renderPage({ kind: "error", asleep: true });
+    expect(screen.queryByRole("alert")).toBeNull();
+    const card = document.querySelector("[data-api-waking]");
+    expect(card?.getAttribute("role")).toBe("status");
+    expect(card?.textContent).toContain("Máy chủ đang thức dậy");
+    vi.advanceTimersByTime(60_000);
+    expect(onRetry).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
   });
 
   describe("the player's own record", () => {

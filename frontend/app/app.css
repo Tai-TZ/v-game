@@ -195,6 +195,8 @@
   --color-brand-tint: var(--vg-brand-tint);
   --color-accent: var(--vg-accent);
   --color-accent-tint: var(--vg-accent-tint);
+  --color-highlight: var(--vg-highlight);
+  --color-edge: var(--vg-edge);
 
   --color-canvas: var(--vg-canvas);
   --color-subtle: var(--vg-subtle);
@@ -218,19 +220,31 @@
   --color-danger-tint: var(--vg-danger-tint);
 
   --font-sans: var(--vg-font);
+  --font-display: var(--vg-font-display);
   --radius-sm: var(--vg-radius-sm);
   --radius-md: var(--vg-radius-md);
+}
+
+/* A card with the same chunky edge as the buttons: zone, level and result boxes. */
+@utility vg-card {
+  border: 2px solid var(--color-edge);
+  border-bottom-width: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }
 
 @layer base {
   /* Safe fallbacks in case a theme stylesheet fails to load. */
   :root {
     --vg-font: "Segoe UI", Arial, sans-serif;
+    --vg-font-display: "Segoe UI", Arial, sans-serif;
     --vg-canvas: #ffffff;
     --vg-text: #1f2328;
     --vg-text-muted: #55625f;
     --vg-brand: #1f4e79;
     --vg-accent: #8a4f00;
+    --vg-highlight: #f2c14e;
+    --vg-edge: #1f2328;
     --vg-warning: #8a4f00;
     --vg-border: #dfe5e3;
     --vg-scene-sky: #eef2f5;
@@ -344,6 +358,13 @@
   .vg-theme-loading,
   .vg-theme-loading * {
     transition: none !important;
+  }
+}
+
+/* In utilities, not base: it has to beat the badge's own border-edge (art §5.10). */
+@layer utilities {
+  [data-sky="night"] [data-badge] {
+    border-color: var(--color-surface);
   }
 }
 

@@ -22,7 +22,9 @@ export function OpsLevelPlaceholder({
   return (
     <PageFrame back={`/play/${level.zoneId}`} backLabel={BACK_TO_LEVELS} width="6xl">
       <div data-ops-placeholder={failed ? "failed" : ""} className="max-w-prose">
-        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{level.title}</h1>
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+          {level.title}
+        </h1>
         <p className="mt-3 text-lg text-fg-muted">{level.brief}</p>
         {failed ? (
           <div role="alert" className="mt-8">
