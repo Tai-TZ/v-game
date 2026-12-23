@@ -13,17 +13,17 @@ export class ApiError extends Error {
 }
 
 /**
- * GET a JSON resource from the backend and validate it against `schema`. Anything that
- * does not match the contract is treated as an error rather than rendered.
+ * GET a JSON resource and validate it against `schema`. Anything that does not match the
+ * contract is treated as an error rather than rendered.
  */
-export async function getJson<TSchema extends v.GenericSchema>(
-  path: string,
+async function readJson<TSchema extends v.GenericSchema>(
+  url: string,
   schema: TSchema,
   signal?: AbortSignal,
 ): Promise<v.InferOutput<TSchema>> {
   let response: Response;
   try {
-    response = await fetch(`${API_BASE}${path}`, {
+    response = await fetch(url, {
       headers: { Accept: "application/json" },
       ...(signal ? { signal } : {}),
     });
@@ -45,4 +45,24 @@ export async function getJson<TSchema extends v.GenericSchema>(
     throw new ApiError("Dữ liệu từ máy chủ không đúng định dạng.", response.status);
   }
   return result.output;
+}
+
+/**
+ * Fixed content: `path` as the API names it (`/zones/library`). The site carries a file of each
+ * answer (`vgame-export-content`), so a page opens while the free API instance sleeps; the API is
+ * asked only when the file cannot be read. The site's own 404 is final: this build has no such
+ * zone or level, and asking a sleeping API would only take a minute to say the same.
+ */
+export async function getContent<TSchema extends v.GenericSchema>(
+  path: string,
+  schema: TSchema,
+  signal?: AbortSignal,
+): Promise<v.InferOutput<TSchema>> {
+  try {
+    return await readJson(`/content${path}.json`, schema, signal);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    if (error instanceof ApiError && error.status === 404) throw error;
+  }
+  return readJson(`${API_BASE}/api${path}`, schema, signal);
 }

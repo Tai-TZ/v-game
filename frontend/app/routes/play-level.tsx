@@ -6,6 +6,7 @@ import { OpsBoundary, OpsLevelPlaceholder } from "~/features/ops/OpsLevelPlaceho
 import { useRecordVisit } from "~/features/progress/useRecordVisit";
 import { loadLevelPage, type LevelPageData } from "~/features/workbench/api";
 import { LevelPage, LevelPageSkeleton } from "~/features/workbench/WorkbenchPage";
+import { wakeApi } from "~/lib/wake";
 
 import type { Route } from "./+types/play-level";
 
@@ -17,11 +18,11 @@ const ControlRoomPage = lazy(() => import("~/features/ops/control/ControlRoomPag
 const IntakePage = lazy(() => import("~/features/library-intake/IntakePage"));
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs): Promise<LevelPageData> {
-  // A known simulation opens before any fetch: it runs in the browser and must not wait out a
-  // sleeping API (Task 4 ruling 1). Every other level asks the API, a simulation the map does
-  // not list included.
+  // A known simulation opens before any fetch: it runs in the browser and never needs the API
+  // (Task 4 ruling 1). Every other level has a run ahead of it, so the API is woken now.
   const level = simLevel(params.zoneId, params.levelId);
   if (level) return { kind: "simulation", level };
+  void wakeApi();
   return loadLevelPage(params.zoneId, params.levelId);
 }
 

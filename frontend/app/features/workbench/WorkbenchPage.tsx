@@ -111,7 +111,6 @@ export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () 
         <PageFrame back={back} backLabel={BACK_TO_LEVELS}>
           <LoadError
             title="Chưa tải được màn này."
-            data={data}
             onRetry={onRetry}
             back={
               <ProjectorLink to={back} className={buttonClass("quiet")}>

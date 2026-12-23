@@ -34,4 +34,18 @@ describe("Vercel cache rules", () => {
     const api = routes().find((r) => r.dest?.includes("/api/"));
     expect(api?.dest).toBe("https://api.example/api/$1");
   });
+
+  it("answers 404 for a zone or level file this build does not have, never the page's HTML", () => {
+    // The app takes that 404 as final (getContent), so it never waits for a sleeping API.
+    const table = routes();
+    const missing = table.find((r) => r.status === 404);
+    expect(missing?.src).toContain("|content)");
+    expect(table.indexOf(missing)).toBeGreaterThan(
+      table.findIndex((r) => r.handle === "filesystem"),
+    );
+  });
+
+  it("revalidates the content files, so a deploy's new level shows at once", () => {
+    expect(cacheRuleCovering("content")).toBeUndefined();
+  });
 });

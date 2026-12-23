@@ -23,14 +23,18 @@ Trình duyệt ──> vgame.ai20k.cloud (Vercel, trang tĩnh)
 
 Ghi chú gói free: 512 MB RAM (API dùng khoảng 120 MB sau khởi động, khoảng 160 MB sau hàng trăm
 lượt chạy, đo trên Windows; xem tab Metrics của Render một lần sau deploy để có số trên Linux),
-0,1 CPU, ngủ sau 15 phút không có truy cập, thức dậy khoảng một phút. Trang chủ tự gọi
-`/api/health` để đánh thức API sớm.
+0,1 CPU, ngủ sau 15 phút không có truy cập, thức dậy khoảng một phút.
+
+**API ngủ thì trang vẫn mở.** Danh sách khu, trang khu và trang màn đọc file tĩnh của chính site
+(`/content/*.json`, xuất bằng `uv run vgame-export-content`); chỉ lượt chạy cần API. Trang chủ, trang
+khu và trang màn gọi `/api/health` để đánh thức sớm, nhiều nhất 5 phút một lần, nên API thường dậy
+trong lúc người chơi đọc đề và lắp máy.
 
 Khi API ngủ, `/api/*` qua Vercel có lúc nhận 429 suốt nhiều phút (smoke test 19 và 23/12/2026). 429 đó
 không đến từ code của API: header `x-render-routing: hibernate-rate-limited` cho biết Render từ chối
 đánh thức dịch vụ free cho cuộc gọi đó. Khi gặp 429, trình duyệt gọi thẳng `VG_API_ORIGIN`
-(`app/lib/wake.ts`, CSP `connect-src` có origin này) rồi thử lại theo nhịp giãn dần; smoke test cũng
-làm vậy và ghi header đó vào log. **Cách này không chắc chắn đánh thức được API.** Đo ngày 23/12/2026:
+một lần (`app/lib/wake.ts`, CSP `connect-src` có origin này); smoke test cũng làm vậy, thử lại theo
+nhịp giãn dần và ghi header đó vào log. **Cách này không chắc chắn đánh thức được API.** Đo ngày 23/12/2026:
 
 - Lúc đang bị gọi dồn dập, cuộc gọi thẳng cũng nhận 429 (`cf-mitigated: challenge`, trang xác minh của
   Cloudflare), từ máy cá nhân lẫn GitHub Actions.

@@ -4,6 +4,8 @@ import type { LevelPageData } from "~/features/workbench/api";
 import { starterBench } from "~/features/workbench/bench";
 import { testEnv } from "~/features/workbench/test-fixtures";
 
+import { WAKE_EVERY_MS } from "~/lib/wake";
+
 import { clientLoader, meta } from "./play-level";
 
 /** The tab's title for each thing `/play/:zoneId/:levelId` can show. */
@@ -82,7 +84,21 @@ describe("the level route's loader", () => {
     expect((await load("operations", "library-intake")).kind).toBe("error");
   });
 
-  it("asks the API for every other level, a simulation it does not know included", async () => {
+  it("wakes the API for a level that will run on it, without waiting for the answer", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + WAKE_EVERY_MS }); // past the last call
+    const fetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation((url) =>
+        url === "/api/health"
+          ? new Promise(() => undefined)
+          : Promise.resolve(new Response("", { status: 404 })),
+      );
+    expect((await load("library", "grounded-citation")).kind).toBe("not-found");
+    expect(fetch.mock.calls.map(([url]) => url)).toContain("/api/health");
+    vi.useRealTimers();
+  });
+
+  it("fetches every other level, a simulation it does not know included", async () => {
     const fetch = vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("API asleep"));
     expect((await load("library", "grounded-citation")).kind).toBe("error");
     expect((await load("library", "ops-rush-hour")).kind).toBe("error");

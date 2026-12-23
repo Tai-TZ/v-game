@@ -252,18 +252,6 @@ describe("ZonePage", () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it("says the server is waking, and loads by itself, while the API sleeps", () => {
-    vi.useFakeTimers();
-    const onRetry = renderPage({ kind: "error", asleep: true });
-    expect(screen.queryByRole("alert")).toBeNull();
-    const card = document.querySelector("[data-api-waking]");
-    expect(card?.getAttribute("role")).toBe("status");
-    expect(card?.textContent).toContain("Máy chủ đang thức dậy");
-    vi.advanceTimersByTime(60_000);
-    expect(onRetry).toHaveBeenCalledTimes(1);
-    vi.useRealTimers();
-  });
-
   describe("the player's own record", () => {
     const row = (id: string) => {
       const found = document.querySelector<HTMLElement>(`[data-level="${id}"]`);

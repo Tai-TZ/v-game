@@ -66,6 +66,14 @@ architecture §8.1): no steps, retrieved lists, pack contents, answers, ranks, s
 `tests/engine/test_recorded_runs.py` checks those fields and that the committed files equal a
 fresh export (`ms` aside) with the index's `corpus_sha256`, so rerun the export after the seed.
 
+### Static content
+
+`uv run vgame-export-content` writes what `GET /api/zones`, `/api/zones/<id>`, `/api/blocks` and
+`/api/levels/<id>` answer into `frontend/public/content/`. The browser reads those files first, so
+the campus, a zone and a level open while the API sleeps; the API is needed to run a bench.
+`tests/test_static_content.py` compares every committed file with the API's answer, so rerun the
+export after a change to `zones.json`, a level file, the golden files or the block registry.
+
 ### Gemini key
 
 Put `GEMINI_API_KEY=...` in `backend/.env` (gitignored; tests never read it). One run is at most

@@ -244,29 +244,6 @@ describe("postRun carries the run's scope (N2)", () => {
   });
 });
 
-describe("loadLevelPage while the API sleeps", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("tells a sleeping API (a 429 from its host) from a broken one", async () => {
-    const answer = (status: number) =>
-      vi.stubGlobal(
-        "fetch",
-        vi.fn(() => Promise.resolve(new Response("", { status }))),
-      );
-    answer(429);
-    expect(await loadLevelPage("library", "grounded-citation")).toEqual({
-      kind: "error",
-      zoneId: "library",
-      asleep: true,
-    });
-    answer(500);
-    expect(await loadLevelPage("library", "grounded-citation")).toEqual({
-      kind: "error",
-      zoneId: "library",
-    });
-  });
-});
-
 describe("loadLevelPage against the server's block list", () => {
   /** The blocks the server lists, minus the unreleased ones it hides (registry.UNRELEASED). */
   function stubServer(hidden: readonly string[]) {
@@ -314,7 +291,7 @@ describe("loadLevelPage for a level the zone lists as coming", () => {
     vi.stubGlobal("fetch", (url: string) => {
       const path = new URL(url, "http://api.test").pathname;
       requested.push(path);
-      const [, , kind, id = ""] = path.split("/");
+      const [, , kind, id = ""] = path.replace(/\.json$/, "").split("/");
       const json =
         kind === "zones"
           ? zones.find((zone) => zone.id === id)
@@ -355,7 +332,6 @@ describe("loadLevelPage for a level the zone lists as coming", () => {
   });
 
   it("asks for the zone, the level and the blocks together, not one after another", async () => {
-    // The API sleeps on a free instance: a serial zone-then-level fetch doubles a cold start.
     const asked: string[] = [];
     vi.stubGlobal("fetch", (url: string) => {
       asked.push(new URL(url, "http://api.test").pathname);
@@ -364,9 +340,9 @@ describe("loadLevelPage for a level the zone lists as coming", () => {
     void loadLevelPage("watchtower", "direct-injection");
     await Promise.resolve();
     expect(asked.sort()).toEqual([
-      "/api/blocks",
-      "/api/levels/direct-injection",
-      "/api/zones/watchtower",
+      "/content/blocks.json",
+      "/content/levels/direct-injection.json",
+      "/content/zones/watchtower.json",
     ]);
   });
 

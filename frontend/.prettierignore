@@ -9,6 +9,8 @@ package-lock.json
 public/models/*.json
 # Recorded static runs: canonical minified output of `uv run vgame-export-recorded-runs`
 public/runs/*.json
+# Zones, blocks and open levels: canonical minified output of `uv run vgame-export-content`
+public/content/
 # Static visualisation data: canonical minified output of `uv run vgame-export-static-viz`
 public/viz/*.json
 # Cổng nạp liệu's cosine table: canonical minified output of `uv run vgame-build-intake-cosines`

@@ -97,7 +97,7 @@ await writeFile(path.join(clientDir, "_headers"), headersFile);
 // otherwise be cached as an immutable asset. Hosts skip a rule when a real file exists.
 await writeFile(
   path.join(clientDir, "_redirects"),
-  "/assets/*  /404.html  404\n/themes/*  /404.html  404\n/*  /__spa-fallback.html  200\n",
+  "/assets/*  /404.html  404\n/themes/*  /404.html  404\n/content/*  /404.html  404\n/*  /__spa-fallback.html  200\n",
 );
 await writeFile(
   path.join(root, "build", "security-headers.json"),

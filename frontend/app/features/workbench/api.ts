@@ -1,7 +1,7 @@
 import * as v from "valibot";
 
-import { API_BASE, ApiError, getJson } from "~/lib/api";
-import { isAsleep, pingDirect, SERVER_SLEEPS_VI } from "~/lib/wake";
+import { API_BASE, ApiError, getContent } from "~/lib/api";
+import { pingDirect, SERVER_SLEEPS_VI } from "~/lib/wake";
 import { fetchZone } from "~/features/zones/api";
 
 import { starterBench, type Bench, type Env } from "./bench";
@@ -36,8 +36,7 @@ export type LevelPageData =
   /** Listed in zones.json as coming: it has a title and a line, and no level behind it yet. */
   | { kind: "coming-soon"; zoneId: string; level: { id: string; title: string; brief: string } }
   | { kind: "not-found"; zoneId: string | null }
-  /** `asleep`: the API's host answered that it sleeps; the page waits and tries again. */
-  | { kind: "error"; zoneId: string | null; asleep?: true };
+  | { kind: "error"; zoneId: string | null };
 
 /** What the workbench's LevelPage shows: never a simulation level, which has no bench. */
 export type BenchPageData = Exclude<LevelPageData, { kind: "simulation" }>;
@@ -50,10 +49,9 @@ export async function loadLevelPage(
   const zone = zoneId && SLUG.test(zoneId) ? zoneId : null;
   if (!zone || !levelId || !SLUG.test(levelId)) return { kind: "not-found", zoneId: zone };
   try {
-    // The three together: the API sleeps on a free instance, and a serial zone fetch would
-    // double its cold start. The zone only decides what a 404 from the level API means -- a level
-    // zones.json lists as coming has no level behind it yet -- so it is read, never waited on
-    // for the level. A zone that cannot be read changes nothing: the level's own answer decides.
+    // The three together, so a level costs one round trip. The zone only decides what a 404 for
+    // the level means -- a level zones.json lists as coming has nothing behind it yet. A zone
+    // that cannot be read changes nothing: the level's own answer decides.
     const settle = <T>(promise: Promise<T>) =>
       promise.then(
         (value) => ({ ok: true as const, value }),
@@ -64,8 +62,8 @@ export async function loadLevelPage(
         (found) => found.levels,
         () => null,
       ),
-      settle(getJson(`/api/levels/${levelId}`, LevelResponseSchema)),
-      settle(getJson("/api/blocks", BlocksResponseSchema)),
+      settle(getContent(`/levels/${levelId}`, LevelResponseSchema)),
+      settle(getContent("/blocks", BlocksResponseSchema)),
     ]);
     if (!levelResult.ok) {
       const listed = zoneLevels?.find((entry) => entry.id === levelId);
@@ -108,7 +106,7 @@ export async function loadLevelPage(
   } catch (error) {
     if (error instanceof ApiError && error.status === 404)
       return { kind: "not-found", zoneId: zone };
-    return { kind: "error", zoneId: zone, ...(isAsleep(error) ? { asleep: true } : {}) };
+    return { kind: "error", zoneId: zone };
   }
 }
 

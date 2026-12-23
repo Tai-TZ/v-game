@@ -7,6 +7,7 @@ import {
   expect,
   mockApi,
   npcNames,
+  serveSiteContent,
   test,
   titleOf,
   waitForIdleScene,
@@ -344,14 +345,9 @@ for (const viewport of VIEWPORTS) {
     test("leads from the hub to a level that plays with every zone request aborted", async ({
       page,
     }) => {
-      // A sleeping API (final review I2): neither the zone list nor the zone answers. The way
-      // in is the operator, and the zone page opens from the bundle.
-      await mockApi(page);
-      const asked: string[] = [];
-      await page.route("**/api/zones**", (route) => {
-        asked.push(new URL(route.request().url()).pathname);
-        return route.abort();
-      });
+      // A sleeping API (final review I2): the site's own files list and open the zone.
+      await serveSiteContent(page);
+      await page.route("**/api/zones**", (route) => route.abort());
       await page.goto("/play");
       const names = await npcNames(page);
       await page.getByRole("button", { name: "Các khu" }).click();
@@ -363,7 +359,6 @@ for (const viewport of VIEWPORTS) {
       await dialog.getByRole("button", { name: "Vào Trạm vận hành" }).click();
       await expect(page).toHaveURL(/\/play\/operations$/);
       await expect(page.getByRole("heading", { level: 1, name: "Trạm vận hành" })).toBeVisible();
-      expect(asked).toContain("/api/zones/operations");
       await page.getByRole("link", { name: "Vào màn Giờ cao điểm" }).click();
       await expect(page).toHaveURL(/\/play\/operations\/ops-rush-hour$/);
       await expect(page.getByRole("heading", { level: 1, name: "Giờ cao điểm" })).toBeVisible();
@@ -381,9 +376,9 @@ for (const viewport of VIEWPORTS) {
     test("opens the control room from the zone page with every zone request aborted", async ({
       page,
     }) => {
-      // The second level also runs in the browser: the bundled zone lists both, and the route
-      // opens its own lazy page (no API, no workbench).
-      await mockApi(page);
+      // The second level also runs in the browser: the route opens its own lazy page (no API, no
+      // workbench).
+      await serveSiteContent(page);
       await page.route("**/api/zones**", (route) => route.abort());
       await page.goto("/play/operations");
       await expect(page.getByRole("heading", { level: 1, name: "Trạm vận hành" })).toBeVisible();

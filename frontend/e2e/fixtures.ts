@@ -81,6 +81,13 @@ export async function mockApi(
   });
 }
 
+/**
+ * The site's own content files (`getContent`), as production serves them. Without this a test gets
+ * the page's HTML for them, so the app asks the API and the mocks above decide what it sees.
+ */
+export const serveSiteContent = (page: Page) =>
+  page.route("**/content/**", (route) => route.continue());
+
 /** The browser fetches the weather from Open-Meteo itself (useSkyClock). */
 export const OPEN_METEO = "**/api.open-meteo.com/**";
 /** Open-Meteo allows any origin; a mocked cross-origin reply needs the same header to be read. */
@@ -144,6 +151,9 @@ export const test = base.extend<{
   hubSky: [
     async ({ page, hubDisplay }, provide) => {
       await page.route(OPEN_METEO, (route) => fulfillWeather(route));
+      await page.route("**/content/**", (route) =>
+        route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+      );
       await page.addInitScript((display) => {
         if (localStorage.getItem("vg-hub-display") === null) {
           localStorage.setItem("vg-hub-display", display);

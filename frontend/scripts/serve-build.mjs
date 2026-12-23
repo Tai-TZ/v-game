@@ -73,7 +73,7 @@ function proxyApi(req, res) {
 
 // Missing hashed assets or theme files must 404, never fall back to the SPA HTML
 // (mirrors the _redirects rules written by postbuild-csp.mjs).
-const NO_FALLBACK = ["/assets/", "/themes/"];
+const NO_FALLBACK = ["/assets/", "/themes/", "/content/"];
 
 async function handle(req, res) {
   const url = req.url ?? "/";

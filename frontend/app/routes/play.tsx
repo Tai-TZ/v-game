@@ -24,6 +24,7 @@ import { lastNightLine, useLastNight } from "~/features/redblue/lastNight";
 import { loadZoneList } from "~/features/zones/api";
 import { ZoneCard } from "~/features/zones/ZoneCard";
 import { useDelayedFlag, useSettled } from "~/lib/useSettled";
+import { wakeApi } from "~/lib/wake";
 
 import type { Route } from "./+types/play";
 
@@ -42,9 +43,10 @@ export function clientLoader({ request }: Route.ClientLoaderArgs) {
     () => advanceScene(STAGE.boot),
     () => undefined,
   );
+  void wakeApi();
   return {
     arrival: parseArrival(new URL(request.url).searchParams.get("at")),
-    // Not awaited: the scene never waits for the API (brief §4.3).
+    // Not awaited: the scene never waits for the zone list (brief §4.3).
     zones: loadZoneList(),
   };
 }
