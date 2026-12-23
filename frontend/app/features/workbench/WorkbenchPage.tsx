@@ -556,7 +556,7 @@ export function useLastAttempt(
   variantId: string | null = null,
 ): RunView | null {
   const [attempt, setAttempt] = useState<RunView | null>(null);
-  const isVariant = run?.scope === "bien_the" || (run !== null && run.runId === variantId);
+  const isVariant = run?.scope === "bien_the" || run?.runId === variantId;
   // Adjusted during render, as in useLastSample: derived from a change in the run.
   if (!isVariant && attempt !== run) setAttempt(run);
   return isVariant ? attempt : run;
