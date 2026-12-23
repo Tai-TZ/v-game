@@ -110,7 +110,7 @@ export function TraceBook({
   };
 
   return (
-    <fieldset className="mt-3 max-w-prose rounded-md border border-line p-4">
+    <fieldset className="mt-3 max-w-prose vg-card p-4">
       <legend className="px-1 font-semibold">Sổ truy vết</legend>
       <p className="text-sm text-fg-muted">
         Gắn mỗi câu trượt với món gây ra lỗi. Sổ chỉ báo khi cả {rows.length} dòng cùng đúng, không

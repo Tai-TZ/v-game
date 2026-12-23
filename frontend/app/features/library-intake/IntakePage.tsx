@@ -184,7 +184,7 @@ export default function IntakePage({ level }: { level: SimulationLevel }): React
           <section
             aria-labelledby={`${ids}-scene`}
             data-intake-scene=""
-            className="mt-6 rounded-md border border-line bg-surface p-4"
+            className="mt-6 vg-card p-4"
           >
             <h2 id={`${ids}-scene`} className="text-sm font-semibold">
               {PAGE_VI.sceneHeading}

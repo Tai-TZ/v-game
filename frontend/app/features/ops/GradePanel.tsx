@@ -84,7 +84,7 @@ export function GradePanel({
               key={star}
               data-ops-star={star}
               data-pass={ok ? "true" : "false"}
-              className="rounded-md border border-line bg-surface p-3"
+              className="vg-card p-3"
             >
               <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                 <span className="font-semibold">{GRADE_VI.star(star)}</span>
@@ -123,7 +123,7 @@ export function GradePanel({
       {quiet && <p className="mt-3 text-sm text-fg-muted">{GRADE_VI.projector}</p>}
 
       {(grade.stars < 3 || diagnosis.length > 0) && (
-        <figure data-ops-diagnosis="" className="mt-6 rounded-md border border-line bg-surface p-4">
+        <figure data-ops-diagnosis="" className="mt-6 vg-card p-4">
           <figcaption className="text-sm">
             <span className="font-bold">{GRADE_VI.diagnosisHeading}</span>{" "}
             <span className="text-fg-muted">· {PAGE_VI.npc.role}</span>

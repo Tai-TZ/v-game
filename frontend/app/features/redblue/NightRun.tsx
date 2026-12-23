@@ -159,7 +159,7 @@ export function NightRun({
           key={attack.id}
           data-run-attack={attack.id}
           data-arrived={arrived ? "" : undefined}
-          className="mt-4 rounded-md border border-line bg-subtle p-4"
+          className="mt-4 vg-card bg-subtle p-4"
         >
           <p className="flex flex-wrap items-center gap-2 text-sm">
             <span className="font-semibold" data-run-progress="">

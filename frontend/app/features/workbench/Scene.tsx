@@ -33,11 +33,7 @@ export function Scene({
 }): ReactElement {
   const id = useId();
   return (
-    <section
-      aria-labelledby={id}
-      data-scene={scene.kind}
-      className="mt-6 rounded-md border border-line bg-surface p-4"
-    >
+    <section aria-labelledby={id} data-scene={scene.kind} className="mt-6 vg-card p-4">
       <h2 id={id} className="sr-only">
         Hiện trường
       </h2>

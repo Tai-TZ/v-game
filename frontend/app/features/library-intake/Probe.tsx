@@ -105,11 +105,7 @@ function ProbeCase({
   const headingId = useId();
   const hits = top3(id, store);
   return (
-    <section
-      aria-labelledby={headingId}
-      data-intake-probe-case={n}
-      className="min-w-0 rounded-md border border-line bg-surface p-4"
-    >
+    <section aria-labelledby={headingId} data-intake-probe-case={n} className="min-w-0 vg-card p-4">
       <h3 id={headingId} className="text-sm font-semibold">
         {PROBE_VI.question(n)}
       </h3>

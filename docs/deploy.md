@@ -147,6 +147,9 @@ flowchart LR
   Checks** → thêm các check của GitHub Actions `Frontend checks`, `End-to-end tests` và
   `Brand isolation`. Vercel giữ bản production lại, chỉ gắn vào tên miền khi các check đó xanh.
   Nếu gói Hobby không có mục này thì luồng vẫn chạy, chỉ là Vercel deploy song song với CI.
+  Khi trang thật vẫn hiện bản cũ sau merge, xem trạng thái `Vercel` của commit trên `main`: nếu ghi
+  "Checks for Deployment have failed" thì bản mới đang bị giữ lại. Tháng 12/2026 bốn commit liên tiếp
+  bị giữ trong lúc `osv-scanner` đỏ vì lỗ hổng mới công bố ở thư viện; nâng thư viện rồi merge lại.
 - **Smoke test gọi tên miền thật:** đặt biến repo `PRODUCTION_URL` (GitHub → Settings → Secrets and
   variables → Actions → Variables) thành `https://vgame.ai20k.cloud`; không đặt thì smoke test dùng
   mặc định `https://v-game-theta.vercel.app` (vẫn trỏ tới cùng bản deploy).

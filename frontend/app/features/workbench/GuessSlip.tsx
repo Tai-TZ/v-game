@@ -76,10 +76,7 @@ export function GuessSlip({
   return (
     // The <details> summary that opens this is its visible heading (RunPanel), so the name
     // comes from aria-label: a second visible copy of the words would be read twice.
-    <section
-      aria-label="Đoán trước khi mở ca"
-      className="mt-2 space-y-4 rounded-md border border-line p-4"
-    >
+    <section aria-label="Đoán trước khi mở ca" className="mt-2 space-y-4 vg-card p-4">
       <p className="text-sm text-fg-muted">
         Không bắt buộc, không tính sao. Phiếu được chấm khi lượt chạy xong.
       </p>
@@ -373,7 +370,7 @@ export function WhyMenu({
   // pick the answer is shown anyway, and the words are marked on the menu as a whole.
   const reasons = choice === null ? null : splitTerms(menu.options, WHY_TERMS);
   return (
-    <fieldset className="mt-3 max-w-prose rounded-md border border-line p-4">
+    <fieldset className="mt-3 max-w-prose vg-card p-4">
       <legend className="px-1 font-semibold">
         {c ? `Vì sao câu #${c.n} sai?` : "Vì sao lượt này vượt ngân sách?"}
       </legend>

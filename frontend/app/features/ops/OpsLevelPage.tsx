@@ -131,7 +131,7 @@ export default function OpsLevelPage({ level }: { level: SimulationLevel }): Rea
           <section
             aria-labelledby={`${chartId}-scene`}
             data-ops-scene=""
-            className="mt-6 rounded-md border border-line bg-surface p-4"
+            className="mt-6 vg-card p-4"
           >
             <h2 id={`${chartId}-scene`} className="text-sm font-semibold">
               {PAGE_VI.sceneHeading}

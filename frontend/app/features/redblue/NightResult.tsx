@@ -336,7 +336,7 @@ function Diagnosis({
     setRefusal(message === null ? null : { at, message, key });
   };
   return (
-    <li data-diagnosis={attack.id} className="rounded-md border border-line bg-subtle p-4">
+    <li data-diagnosis={attack.id} className="vg-card p-4">
       <OutcomeText
         outcome={attack.outcome}
         line={`${NIGHT_VI.message(n)} · ${tallyKind(attack)} · ${outcomeLine(attack, trackOf(attack)).line}`}
@@ -444,7 +444,7 @@ export function NightFailure({
       tabIndex={-1}
       data-night-landing=""
       data-night-failure={failure.kind}
-      className="mt-6 rounded-md border border-line bg-warning-tint p-4"
+      className="mt-6 vg-card bg-warning-tint p-4"
     >
       {failure.kind === "unscored" ? (
         <>

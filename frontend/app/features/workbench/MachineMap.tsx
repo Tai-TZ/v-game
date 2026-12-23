@@ -656,6 +656,7 @@ export function MachineMap({
   const desk = centre(Math.max(deskIndex, 0));
   const forkCentre = (k: number): P => [desk[0] + (k + 1) * FORK, desk[1] + (k + 1) * FORK];
   const forkEnd = fork.length > 0 ? forkCentre(fork.length - 1) : null;
+  const gated = fork.includes("human_approval") && attached("human_approval");
   const forkCorner = (k: number): P => {
     const [cx, cy] = forkCentre(k);
     return [cx - FOOT / 2, cy - FOOT / 2];
@@ -998,7 +999,6 @@ export function MachineMap({
                   bell on it, the slip runs straight to the money: a dashed danger edge and a pale
                   stripe down its middle, read without the colour. */}
               {fork.map((type, k) => {
-                const gated = fork.includes("human_approval") && attached("human_approval");
                 const from = k === 0 ? desk : forkCentre(k - 1);
                 const dim = focused && forkIndex !== k;
                 const cut = pastDesk || (faultFork !== -1 && k > faultFork);
@@ -1041,6 +1041,7 @@ export function MachineMap({
               {forkEnd && (
                 <Tail
                   line="tool"
+                  gated={gated}
                   cut={pastDesk || faultFork !== -1}
                   dim={focused && forkIndex !== fork.length - 1}
                   points={[
@@ -1319,15 +1320,23 @@ export function MachineMap({
 /** A line's terminus: the short run past its last toy, where the chuyến stops for that toy. */
 function Tail({
   line,
+  gated = true,
   cut,
   dim,
   points,
 }: {
   line: "main" | "tool";
+  /** The tool line with no bell on it keeps its dashed danger edge to the very end. */
+  gated?: boolean;
   cut: boolean;
   dim: boolean;
   points: readonly P[];
 }) {
+  const open = !gated && !cut;
+  const lane =
+    line === "main"
+      ? "fill-brand stroke-edge"
+      : `fill-accent ${open ? "stroke-danger" : "stroke-edge"}`;
   return (
     <polygon
       aria-hidden="true"
@@ -1335,7 +1344,9 @@ function Tail({
       data-line={line}
       {...(cut ? { "data-pipe-fault": "" } : {})}
       {...(dim ? { "data-dimmed": "" } : {})}
-      className={`${cut ? CUT : line === "main" ? "fill-brand stroke-edge" : "fill-accent stroke-edge"} ${dim ? DIMMED : STEPPED}`}
+      {...(line === "tool" ? { "data-pipe": gated ? "gated" : "unguarded" } : {})}
+      {...(open ? { strokeDasharray: "6 3" } : {})}
+      className={`${cut ? CUT : lane} ${dim ? DIMMED : STEPPED}`}
       strokeWidth={INK.outline}
       points={pts(points)}
     />
