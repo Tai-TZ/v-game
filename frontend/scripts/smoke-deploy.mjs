@@ -4,10 +4,12 @@
 //
 // Checks pages and the SPA fallback, the security headers, that only the public theme packs
 // are served, and that the API answers. The API may be asleep on a free plan, so /api/health
-// is retried for up to four minutes. Exits 1 with a list of failures.
+// is retried for up to six minutes. Exits 1 with a list of failures.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { waitForApi } from "./wait-for-api.mjs";
 
 const base = new URL(process.argv[2] ?? process.env.BASE_URL ?? "");
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,11 +21,13 @@ const check = (ok, message) => {
   console.warn(`${ok ? "ok  " : "FAIL"} ${message}`);
   if (!ok) failures.push(message);
 };
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function get(pathname) {
+async function get(pathname, timeoutMs = 30_000) {
   try {
-    return await fetch(url(pathname), { redirect: "manual", signal: AbortSignal.timeout(30_000) });
+    return await fetch(url(pathname), {
+      redirect: "manual",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
   } catch (error) {
     return { ok: false, status: 0, headers: new Headers(), text: async () => String(error) };
   }
@@ -64,14 +68,29 @@ for (const { id } of index.themes) {
   );
 }
 
-let health = { status: 0 };
-// Up to 6 minutes: a cold free instance at 0.1 CPU can take several minutes to answer.
-const healthDeadline = Date.now() + 6 * 60_000;
-while (Date.now() < healthDeadline) {
-  health = await get("/api/health");
-  if (health.status === 200) break;
-  await sleep(10_000);
+const apiOrigin = process.env.API_ORIGIN;
+async function wakeDirect() {
+  if (!apiOrigin) return "API_ORIGIN not set, no direct call";
+  try {
+    const direct = await fetch(new URL("/api/health", apiOrigin), {
+      signal: AbortSignal.timeout(75_000),
+    });
+    return `direct ${direct.status} (${direct.headers.get("x-render-routing") ?? "none"})`;
+  } catch (error) {
+    return `direct ${String(error)}`;
+  }
 }
+
+const health = await waitForApi({
+  // A waking instance holds the call for about a minute; a shorter timeout abandons the wake.
+  probe: () => get("/api/health", 75_000),
+  wake: wakeDirect,
+  sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  now: Date.now,
+  log: (line) => console.warn(line),
+  // Up to 6 minutes: a cold free instance at 0.1 CPU can take several minutes to answer.
+  deadlineMs: 6 * 60_000,
+});
 const healthBody = health.status === 200 ? await health.text() : "";
 check(healthBody.includes('"status":"ok"'), `GET /api/health -> ${health.status} ${healthBody}`);
 

@@ -31,6 +31,8 @@ jobs:
     env:
       # Set the repository variable PRODUCTION_URL once the custom domain is live.
       BASE_URL: ${{ inputs.url || vars.PRODUCTION_URL || 'https://v-game-theta.vercel.app' }}
+      # The API's own origin: called only when the /api proxy finds the API asleep.
+      API_ORIGIN: https://v-game-api.onrender.com
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

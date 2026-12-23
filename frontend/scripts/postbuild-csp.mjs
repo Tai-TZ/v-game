@@ -13,6 +13,8 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { connectSources } from "./csp-sources.mjs";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const clientDir = path.join(root, "build", "client");
 
@@ -40,14 +42,6 @@ function inlineScriptHashes(html) {
   return hashes;
 }
 
-function connectSources() {
-  // The campus weather: the browser fetches Open-Meteo itself (useSkyClock).
-  const sources = ["'self'", "https://api.open-meteo.com"];
-  const apiBase = process.env.VITE_API_BASE_URL;
-  if (apiBase) sources.push(new URL(apiBase).origin);
-  return sources.join(" ");
-}
-
 const htmlFiles = await listHtmlFiles(clientDir);
 if (htmlFiles.length === 0) {
   throw new Error(`No HTML files found in ${clientDir}; run react-router build first.`);
@@ -64,7 +58,7 @@ const csp = [
   "style-src 'self'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src ${connectSources()}`,
+  `connect-src ${connectSources(process.env)}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
