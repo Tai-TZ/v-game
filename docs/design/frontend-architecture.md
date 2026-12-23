@@ -158,7 +158,9 @@ hoá 2026-10-08; header CSP và hành vi CSP ở §8.5 đo lại trên site th�
 - **Dữ liệu nặng tính lúc build** (N21): JSON tĩnh trong `/public`, tải lười theo level, không tính
   vào bundle. Vector của chỉ mục không bao giờ xuống trình duyệt, chỉ toạ độ 2D, bảng điểm và offset.
   Không bao giờ xuất điểm, hạng hay prompt của câu ẩn và câu bẫy. File tĩnh chạy cả khi API trên
-  Render đang ngủ. **Lượt đã ghi tĩnh** ([roadmap-v0.4](roadmap-v0.4.md) B0, B5; sửa 2026-10-08, rà soát
+  Render đang ngủ. **Nội dung khu và màn** (`/content`, thêm 2026-12-23) là bản xuất của chính câu trả
+  lời API (`getContent` đọc file trước, API sau; 404 của site là kết luận cuối), nên không có câu ẩn
+  hay gold. **Lượt đã ghi tĩnh** ([roadmap-v0.4](roadmap-v0.4.md) B0, B5; sửa 2026-10-08, rà soát
   vòng 5) là file duy nhất trong `/public` có ca ẩn và ca bẫy, và với chúng chỉ mang đạt/trượt theo tiêu
   chí, nhãn, vai, tổng token của thùng và `cite_unknown` (các trích bịa đã bật nhãn đó, cho áp phích
   của L1; không bao giờ có mã trích hợp lệ, vì mã đó chỉ vào đoạn gold; thêm 2026-10-08, rà soát

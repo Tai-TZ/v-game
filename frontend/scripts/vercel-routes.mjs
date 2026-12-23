@@ -32,7 +32,7 @@ export function buildRoutes({ apiOrigin, security }) {
     { handle: "filesystem" },
     // Pre-rendered page with the scene loader, whatever Vercel does with directory indexes.
     { src: "^/play/?$", dest: "/play/index.html" },
-    { src: "^/(assets|themes|models|runs)/(.*)$", status: 404 },
+    { src: "^/(assets|themes|models|runs|content)/(.*)$", status: 404 },
     { src: "^/(.*)$", dest: "/__spa-fallback.html" },
   ];
 }

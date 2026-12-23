@@ -27,7 +27,7 @@
 </p>
 
 > [!NOTE]
-> API chạy trên gói miễn phí của Render và ngủ khi không có truy cập, nên lần mở đầu có thể chờ khoảng một phút.
+> API chạy trên gói miễn phí của Render và ngủ khi không có truy cập. Trang và màn chơi vẫn mở ngay; lượt chạy agent đầu tiên có thể chờ khoảng một phút.
 
 ## V-Game là gì
 

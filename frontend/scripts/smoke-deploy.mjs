@@ -68,6 +68,19 @@ for (const { id } of index.themes) {
   );
 }
 
+// Zones and levels open from these files while the API sleeps (app/lib/api.ts getContent). The
+// app takes a 404 here as "no such zone", so a missing file must be a real 404.
+const siteZones = await get("/content/zones.json");
+let listed = [];
+try {
+  listed = JSON.parse(await siteZones.text()).zones ?? [];
+} catch {
+  // Not JSON: the check below says so.
+}
+check(listed.length > 0, `GET /content/zones.json -> ${siteZones.status}, ${listed.length} zones`);
+const missing = await get("/content/zones/khong-co.json");
+check(missing.status === 404, `an unknown zone file -> ${missing.status} (want 404)`);
+
 const apiOrigin = process.env.API_ORIGIN;
 async function wakeDirect() {
   if (!apiOrigin) return "API_ORIGIN not set, no direct call";

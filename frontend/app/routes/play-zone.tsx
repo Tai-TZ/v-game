@@ -2,10 +2,12 @@ import { useRevalidator } from "react-router";
 
 import { loadZonePage } from "~/features/zones/page";
 import { ZonePage, ZonePageSkeleton } from "~/features/zones/ZonePage";
+import { wakeApi } from "~/lib/wake";
 
 import type { Route } from "./+types/play-zone";
 
 export function clientLoader({ params }: Route.ClientLoaderArgs) {
+  void wakeApi();
   return loadZonePage(params.zoneId);
 }
 

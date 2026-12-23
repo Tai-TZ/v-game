@@ -63,10 +63,7 @@ class EngineServices:
         return _nights(self.content_dir, level_id)
 
     def level_cases(self, level: LevelSpec) -> list[PublicCase]:
-        """The cases a run of this level plays, from the golden file of its kind."""
-        if is_desk(level):
-            return watch_public_cases(self.watch_spec(level.id))
-        return public_cases(self.spec(level.id))
+        return level_cases(self.content_dir, level)
 
     async def aclose(self) -> None:
         for task in list(self.tasks.values()):
@@ -95,6 +92,13 @@ def _nights(content_dir: Path, level_id: str) -> NightSet:
 def is_desk(level: LevelSpec) -> bool:
     """A Watchtower level: the support desk, graded on its ledger, with no index or gold."""
     return level.zone == "watchtower"
+
+
+def level_cases(content_dir: Path, level: LevelSpec) -> list[PublicCase]:
+    """The cases a run of this level plays, from the golden file of its kind."""
+    if is_desk(level):
+        return watch_public_cases(_watch_spec(content_dir, level.id))
+    return public_cases(_spec(content_dir, level.id))
 
 
 def build_engine(settings: Settings) -> EngineServices:
