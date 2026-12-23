@@ -59,7 +59,7 @@ export function StatCards({
         <div
           key={card.key}
           data-ops-card={card.key}
-          className={`rounded-md border border-line bg-surface p-3 ${card.wide ? "col-span-2 lg:col-span-1" : ""}`.trim()}
+          className={`vg-card p-3 ${card.wide ? "col-span-2 lg:col-span-1" : ""}`.trim()}
         >
           <dt className="text-sm text-fg-muted">{card.label}</dt>
           <dd data-ops-value="" className="mt-1 text-2xl font-bold tabular-nums">

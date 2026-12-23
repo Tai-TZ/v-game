@@ -254,7 +254,8 @@ chạy trong trang trên Chrome 152 (2026-10-08), ghi kèm chỉ thị bị vi p
 Lưu ý khi đo lại: mã chạy từ DevTools console được miễn kiểm `eval`, nên phải đo bằng đường của
 trang (ví dụ `setTimeout` với chuỗi). `connect-src 'self'` nghĩa là mọi fetch và SSE đi qua
 `/api/*` cùng origin (Vercel chuyển tiếp sang Render). Từ 2026-10-09 `connect-src` thêm
-`https://api.open-meteo.com` (thời tiết khuôn viên do trình duyệt gọi; `scripts/postbuild-csp.mjs`).
+`https://api.open-meteo.com` (thời tiết khuôn viên do trình duyệt gọi). Từ 2026-12-23 thêm origin của
+API trên Render, chỉ để đánh thức API đang ngủ (`scripts/csp-sources.mjs`, `app/lib/wake.ts`).
 
 **Gói bị loại cho route bàn thợ** (gzip đo bằng esbuild trên đúng các import cần dùng; trần route
 120 kB):

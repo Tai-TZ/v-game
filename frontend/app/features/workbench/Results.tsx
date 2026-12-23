@@ -224,7 +224,7 @@ export function Results({
       {changed && (
         <p className="mb-2 text-sm text-fg-muted">Kết quả của cấu hình trước khi bạn chỉnh.</p>
       )}
-      <h2 id="wb-results" tabIndex={-1} className="text-2xl font-bold tracking-tight">
+      <h2 id="wb-results" tabIndex={-1} className="font-display text-2xl font-bold tracking-tight">
         Kết quả ca tối nay
       </h2>
       {recorded && <p className="mt-2 text-sm text-fg-muted">{VIZ_STAMP.recorded}</p>}

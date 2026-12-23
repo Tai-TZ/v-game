@@ -28,7 +28,7 @@ export function SessionExport() {
     <section
       aria-labelledby="session-export"
       data-session-export=""
-      className="mt-10 rounded-md border border-line p-5 chieu:hidden"
+      className="mt-10 vg-card p-5 chieu:hidden"
     >
       <h2 id="session-export" className="text-lg font-semibold">
         Dữ liệu buổi học của bạn

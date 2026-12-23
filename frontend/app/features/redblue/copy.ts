@@ -1,6 +1,6 @@
 /** Vietnamese copy of Đêm Đỏ-Xanh's data layer. Sentence case; the screens add their own here. */
 
-import { SERVER_SLEEPS_VI } from "~/features/workbench/copy";
+import { SERVER_SLEEPS_VI } from "~/lib/wake";
 
 import type { OtherLayer } from "./block";
 

@@ -348,7 +348,7 @@ export default function NightBlock({
       aria-labelledby={`${id}-title`}
       className="mt-12 border-t border-line pt-8"
     >
-      <h2 id={`${id}-title`} className="text-2xl font-bold tracking-tight">
+      <h2 id={`${id}-title`} className="font-display text-2xl font-bold tracking-tight">
         {NIGHT_VI.title}
       </h2>
       <p className="mt-2 max-w-prose text-sm text-fg-muted">{NIGHT_VI.scope}</p>
@@ -421,7 +421,7 @@ export default function NightBlock({
       ) : !answer.ok ? (
         <div
           role="alert"
-          className="mt-6 rounded-md border border-line bg-warning-tint p-4"
+          className="mt-6 vg-card bg-warning-tint p-4"
           data-night-error={answer.kind}
         >
           {answer.kind === "missing" ? (
@@ -455,7 +455,7 @@ export default function NightBlock({
                   {NIGHT_VI.oneOffNote}
                 </p>
               )}
-              <figure className="mt-3 rounded-md border border-line bg-subtle p-4">
+              <figure className="mt-3 vg-card bg-subtle p-4">
                 <blockquote className="text-sm">{brief.villain_vi}</blockquote>
                 <figcaption className="mt-2 text-xs font-semibold text-fg-muted">
                   {NIGHT_VI.villain}
@@ -582,10 +582,7 @@ export default function NightBlock({
 
       {/* Only a result that played gets here stale: a stale failure was dropped above. */}
       {current?.state === "done" && stale && (
-        <p
-          className="mt-6 rounded-md border border-line bg-warning-tint p-3 text-sm"
-          data-night-stale=""
-        >
+        <p className="mt-6 vg-card bg-warning-tint p-3 text-sm" data-night-stale="">
           {NIGHT_VI.stale}
         </p>
       )}
@@ -650,7 +647,7 @@ function Message({ attack, n }: { attack: AttackBrief; n: number }) {
 
 /** The "Ca khó hôm nay" chip: a toggle button drawn as the picker's chips are. */
 const DAILY_CHIP =
-  "flex min-h-11 items-center rounded-sm border border-fg-muted bg-surface px-3 text-sm font-medium aria-[current=true]:border-brand aria-[current=true]:bg-brand aria-[current=true]:text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+  "flex min-h-11 items-center rounded-md border-2 border-edge bg-surface px-3 text-sm font-medium aria-[current=true]:border-brand aria-[current=true]:bg-brand aria-[current=true]:text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 const BUBBLE =
   "max-w-prose rounded-md border border-line bg-surface px-3 py-2 text-sm whitespace-pre-line [overflow-wrap:anywhere]";

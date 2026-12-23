@@ -47,7 +47,7 @@ function StoreRun({
 }): ReactElement {
   const copies = sameIdCopies(run.store);
   return (
-    <div data-intake-store-run={n} className="min-w-0 rounded-md border border-line bg-surface p-3">
+    <div data-intake-store-run={n} className="min-w-0 vg-card p-3">
       <dt className="text-sm text-fg-muted">{STORE_VI.after(n)}</dt>
       <dd className="mt-0.5">
         <p data-intake-count="" className="text-2xl font-bold tracking-tight tabular-nums">

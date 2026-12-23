@@ -74,11 +74,7 @@ export function Lineage({
 }): ReactElement {
   const id = useId();
   return (
-    <section
-      aria-labelledby={`${id}-lineage`}
-      data-intake-lineage=""
-      className="mt-4 rounded-md border border-line bg-surface p-4"
-    >
+    <section aria-labelledby={`${id}-lineage`} data-intake-lineage="" className="mt-4 vg-card p-4">
       <h4 id={`${id}-lineage`} className="font-semibold">
         {LINEAGE_VI.heading}
       </h4>

@@ -158,11 +158,7 @@ export default function ControlRoomPage({ level }: { level: SimulationLevel }): 
           <p className="mt-3 text-lg text-fg-muted">{level.brief}</p>
           <p className="mt-2 text-sm text-fg-muted">{CONTROL_PAGE_VI.stampNote}</p>
 
-          <section
-            aria-labelledby={`${ids}-scene`}
-            data-cr-scene=""
-            className="mt-6 rounded-md border border-line bg-surface p-4"
-          >
+          <section aria-labelledby={`${ids}-scene`} data-cr-scene="" className="mt-6 vg-card p-4">
             <h2 id={`${ids}-scene`} className="text-sm font-semibold">
               {CONTROL_PAGE_VI.sceneHeading}
             </h2>

@@ -28,7 +28,7 @@ export function SampleResult({
     <section aria-labelledby="wb-sample" className="mt-12 max-w-prose border-t border-line pt-8">
       {/* Focusable for the same reason the results heading is: the run panel holding focus is
           unmounting, and a star run hands focus to its own results. */}
-      <h2 id="wb-sample" tabIndex={-1} className="text-2xl font-bold tracking-tight">
+      <h2 id="wb-sample" tabIndex={-1} className="font-display text-2xl font-bold tracking-tight">
         {SAMPLE_VI.heading}
       </h2>
       <p className="mt-2 tabular-nums">

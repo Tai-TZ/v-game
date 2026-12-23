@@ -135,6 +135,11 @@ describe("loadZonePage for any other zone", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ detail: "Not found" }, 404)));
     expect(await loadZonePage("watchtower")).toEqual({ kind: "not-found" });
   });
+
+  it("tells a sleeping API (a 429 from its host) from a broken one", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("", { status: 429 })));
+    expect(await loadZonePage("watchtower")).toEqual({ kind: "error", asleep: true });
+  });
 });
 
 describe("the levels a zone can open while the API sleeps", () => {

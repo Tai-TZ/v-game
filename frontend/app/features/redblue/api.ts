@@ -1,6 +1,7 @@
 import * as v from "valibot";
 
 import { API_BASE } from "~/lib/api";
+import { pingDirect } from "~/lib/wake";
 import { IssueSchema, type Graph, type Issue } from "~/features/workbench/schema";
 
 import { NightBriefSchema, NightResultSchema, type NightBrief, type NightResult } from "./types";
@@ -67,6 +68,8 @@ async function call(
       if (signal?.aborted) throw aborted();
       return null;
     }
+    // The night routes never answer 429 themselves: it is the host of a sleeping API.
+    if (response.status === 429) pingDirect();
     const json: unknown = await response.json().catch(() => null);
     // An abort during the body read lands in the catch above as null: tell it from a bad body.
     if (signal?.aborted) throw aborted();

@@ -124,7 +124,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
 
   return (
     <main className="mx-auto grid min-h-dvh max-w-xl content-center gap-4 px-6">
-      <h1 className="text-3xl font-bold">{title}</h1>
+      <h1 className="font-display text-3xl font-bold">{title}</h1>
       <p className="text-fg-muted">{detail}</p>
       {import.meta.env.DEV && error instanceof Error && (
         <pre className="overflow-x-auto rounded-sm bg-subtle p-4 text-xs">{error.stack}</pre>

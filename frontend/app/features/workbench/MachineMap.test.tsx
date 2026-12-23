@@ -1008,6 +1008,22 @@ describe("the machine as a transit map", () => {
       expect(belt).toEqual({ pipe: "gated", dash: null, stripe: null, fill: true });
   });
 
+  it("runs the tool line's tail on like the belt before it: dashed until the bell is on", () => {
+    const tail = () => {
+      const end = document.querySelector('[data-pipe-end="tool"]');
+      return {
+        pipe: end?.getAttribute("data-pipe"),
+        dash: end?.getAttribute("stroke-dasharray"),
+        danger: classOf(end).includes("stroke-danger"),
+      };
+    };
+    draw(w1, setAttached(starter(w1), "human_approval", false));
+    expect(tail()).toEqual({ pipe: "unguarded", dash: "6 3", danger: true });
+    cleanup();
+    draw(w1, setAttached(starter(w1), "human_approval", true));
+    expect(tail()).toEqual({ pipe: "gated", dash: null, danger: false });
+  });
+
   it("keeps a cut belt a dashed danger line, off the line's colour", () => {
     render(
       <MachineMap

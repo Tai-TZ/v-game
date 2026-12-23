@@ -248,7 +248,7 @@ export function BenchSection(props: BenchProps) {
   const graded = view?.followed.graded;
 
   const machine = (
-    <div className="mt-5 rounded-md border border-line bg-surface p-4">
+    <div className="mt-5 vg-card p-4">
       <MachineMap
         env={env}
         bench={props.bench}
@@ -266,7 +266,11 @@ export function BenchSection(props: BenchProps) {
 
   return (
     <section aria-labelledby="wb-bench-title">
-      <h2 id="wb-bench-title" tabIndex={-1} className="text-2xl font-bold tracking-tight">
+      <h2
+        id="wb-bench-title"
+        tabIndex={-1}
+        className="font-display text-2xl font-bold tracking-tight"
+      >
         Bàn thợ
       </h2>
       <p className="mt-1 max-w-prose text-fg-muted">
@@ -418,10 +422,10 @@ function frameClass(step: StepView | undefined, highlighted: boolean, failed: bo
   // Filled: a finished step's green ring looks the same as a brand ring in the town theme.
   if (highlighted) return "border-brand ring-2 ring-brand bg-brand-tint";
   // The answer board of a failed case: every step can be "Xong" while the answer is wrong.
-  if (failed) return "border-danger ring-1 ring-danger bg-surface";
-  if (step?.state === "running") return "border-brand ring-1 ring-brand bg-surface";
-  if (!step) return "border-line bg-surface";
-  if (step.status === "ok") return "border-success ring-1 ring-success bg-surface";
+  if (failed) return "border-danger bg-surface";
+  if (step?.state === "running") return "border-brand bg-surface";
+  if (!step) return "border-edge bg-surface";
+  if (step.status === "ok") return "border-success bg-surface";
   if (step.status && WARN.has(step.status)) return "border-warning bg-warning-tint";
   if (step.status && DANGER.has(step.status)) return "border-danger bg-danger-tint";
   return "border-warning bg-surface";
@@ -542,7 +546,7 @@ function Slot(props: BenchProps & { type: BlockType; open: boolean; onPick: () =
         id={slotId(env, type)}
         aria-labelledby={titleId}
         data-slot-open="false"
-        className={`rounded-md border px-4 py-2 transition-colors duration-150 ${frame}`}
+        className={`rounded-md border-2 border-b-4 px-4 py-2 transition-colors duration-150 ${frame}`}
       >
         {head}
         {graded && view && <Grade c={view.followed} />}
@@ -556,7 +560,7 @@ function Slot(props: BenchProps & { type: BlockType; open: boolean; onPick: () =
       id={slotId(env, type)}
       aria-labelledby={titleId}
       data-slot-open="true"
-      className={`rounded-md border p-4 transition-colors duration-150 ${frame}`}
+      className={`rounded-md border-2 border-b-4 p-4 transition-colors duration-150 ${frame}`}
     >
       {head}
       {optional && (
@@ -847,7 +851,7 @@ function PhraseTray({
                 aria-pressed={on}
                 data-phrase={phrase}
                 onClick={() => onChange(setPhrase(env.level, bench, phrase, !on))}
-                className="inline-flex min-h-11 items-center rounded-sm border border-fg-muted bg-surface px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-on-brand"
+                className="inline-flex min-h-11 items-center rounded-md border-2 border-edge bg-surface px-3 text-sm disabled:cursor-not-allowed disabled:opacity-60 aria-pressed:border-brand aria-pressed:bg-brand aria-pressed:text-on-brand"
               >
                 {phrase}
               </button>
