@@ -43,7 +43,7 @@ export type NotebookData = { ok: true; zones: Zone[] } | { ok: false };
 function LevelCard({ zoneId, level }: { zoneId: string; level: NotebookLevel }) {
   const terms = (level.termIds ?? []).flatMap((id) => termById(id) ?? []);
   return (
-    <li data-notebook-level={level.id} className="rounded-md border border-line bg-surface p-5">
+    <li data-notebook-level={level.id} className="vg-card p-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-lg font-semibold">{level.title}</h3>
         <StarRow stars={level.stars} />
@@ -161,7 +161,7 @@ function Notebook({ zones }: { zones: readonly Zone[] }) {
   const [now] = useState(() => Date.now());
   if (notebook.length === 0) {
     return (
-      <section data-notebook-empty="" className="mt-8 rounded-md border border-line bg-subtle p-5">
+      <section data-notebook-empty="" className="mt-8 vg-card bg-subtle p-5">
         <h2 className="text-lg font-semibold">{NOTEBOOK_COPY.emptyTitle}</h2>
         <p className="mt-1 max-w-prose text-fg-muted">{NOTEBOOK_COPY.emptyBody}</p>
         <Link to="/play" className={buttonClass("primary", "mt-5")}>
@@ -194,7 +194,9 @@ export function NotebookPage({ data, onRetry }: { data: NotebookData; onRetry: (
   const projector = useProjector().on;
   return (
     <PageFrame back="/play" backLabel={NOTEBOOK_COPY.back}>
-      <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{NOTEBOOK_COPY.title}</h1>
+      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+        {NOTEBOOK_COPY.title}
+      </h1>
       {projector ? (
         <p data-notebook-projector="" className="mt-3 max-w-prose text-lg text-fg-muted">
           {NOTEBOOK_COPY.projector}
@@ -206,7 +208,7 @@ export function NotebookPage({ data, onRetry }: { data: NotebookData; onRetry: (
           {data.ok ? (
             <Notebook zones={data.zones} />
           ) : (
-            <div role="alert" className="mt-8 rounded-md border border-line bg-warning-tint p-5">
+            <div role="alert" className="mt-8 vg-card bg-warning-tint p-5">
               <h2 className="text-base font-semibold text-fg">{NOTEBOOK_COPY.loadFailed}</h2>
               <p className="mt-1 text-sm text-fg-muted">{NOTEBOOK_COPY.loadFailedHint}</p>
               <button type="button" onClick={onRetry} className={buttonClass("secondary", "mt-4")}>

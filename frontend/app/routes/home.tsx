@@ -9,6 +9,7 @@ import { LearningLoop } from "~/features/landing/LearningLoop";
 import { ShiftDemo } from "~/features/landing/ShiftDemo";
 import { ZonesSection } from "~/features/landing/ZonesSection";
 import { loadZoneContent } from "~/features/zones/content.server";
+import { wakeApi } from "~/lib/wake";
 
 import type { Route } from "./+types/home";
 
@@ -28,7 +29,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
   // A free-tier API sleeps when idle; waking it here hides most of the cold start before the
   // visitor opens the campus. Fire and forget: the landing page needs no answer.
   useEffect(() => {
-    void fetch(`${import.meta.env.VITE_API_BASE_URL ?? ""}/api/health`).catch(() => undefined);
+    void wakeApi();
   }, []);
 
   return (

@@ -165,7 +165,7 @@ describe("the band and the rule of the results (graphics upgrade 4.2.4)", () => 
     expect(bands).toHaveLength(1);
     const band = bands[0] as HTMLElement;
     expect(band.className).toContain("bg-subtle");
-    expect(band.className).toContain("rounded-md");
+    expect(band.className).toContain("vg-card");
     expect(band.className).toContain("p-4");
     // As wide as the rest of the results, not the section's whole width.
     expect(band.className).toContain("max-w-prose");

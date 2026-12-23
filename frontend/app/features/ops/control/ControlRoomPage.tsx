@@ -145,7 +145,9 @@ export default function ControlRoomPage({ level }: { level: SimulationLevel }): 
         <div className="max-w-prose">
           <div aria-hidden="true" className="h-[5px] w-12 bg-brand" />
           <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2">
-            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{level.title}</h1>
+            <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+              {level.title}
+            </h1>
             <span
               data-cr-stamp=""
               className="inline-flex items-center rounded-sm bg-brand-tint px-2 py-0.5 text-xs font-semibold text-ink"
@@ -156,11 +158,7 @@ export default function ControlRoomPage({ level }: { level: SimulationLevel }): 
           <p className="mt-3 text-lg text-fg-muted">{level.brief}</p>
           <p className="mt-2 text-sm text-fg-muted">{CONTROL_PAGE_VI.stampNote}</p>
 
-          <section
-            aria-labelledby={`${ids}-scene`}
-            data-cr-scene=""
-            className="mt-6 rounded-md border border-line bg-surface p-4"
-          >
+          <section aria-labelledby={`${ids}-scene`} data-cr-scene="" className="mt-6 vg-card p-4">
             <h2 id={`${ids}-scene`} className="text-sm font-semibold">
               {CONTROL_PAGE_VI.sceneHeading}
             </h2>

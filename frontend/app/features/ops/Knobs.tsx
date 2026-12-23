@@ -157,7 +157,7 @@ export function Knobs({
 
 function Toy({ legend, children }: { legend: string; children: ReactNode }) {
   return (
-    <fieldset className="min-w-0 rounded-md border border-line bg-surface px-4 pt-1 pb-3">
+    <fieldset className="min-w-0 vg-card px-4 pt-1 pb-3">
       <legend className="px-1 text-sm font-semibold">{legend}</legend>
       <div className="space-y-2">{children}</div>
     </fieldset>

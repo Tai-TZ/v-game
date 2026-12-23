@@ -13,10 +13,10 @@ interface ZoneCardProps {
   children?: ReactNode;
 }
 
-/** Zone summary from `GET /api/zones` (art §8.4). Borderless: it sits inside a panel. */
+/** Zone summary from `GET /api/zones` (art §8.4). A card with its own edge inside the panel. */
 export function ZoneCard({ zone, variant, children }: ZoneCardProps) {
   return (
-    <article className={variant === "compact" ? "p-4" : undefined}>
+    <article className={variant === "compact" ? "m-2 vg-card p-4" : "vg-card p-4"}>
       {variant === "full" && (
         <div aria-hidden="true" className={`mb-3 h-1 w-6 ${zoneBar(zone.location)}`} />
       )}
@@ -41,7 +41,7 @@ export function ZonesErrorNotice({
   className?: string;
 }) {
   return (
-    <div role="alert" className={`rounded-md border border-line bg-warning-tint p-4 ${className}`}>
+    <div role="alert" className={`vg-card bg-warning-tint p-4 ${className}`}>
       <p className="text-sm font-semibold text-fg">Chưa tải được thông tin các khu.</p>
       <p className="mt-1 text-sm text-fg-muted">
         Cảnh vẫn dùng được. Kiểm tra kết nối rồi thử lại.

@@ -306,10 +306,7 @@ export function ProjectorRound({
               {ROUND_VI.repick}
             </button>
             {stale && (
-              <p
-                className="w-full rounded-md border border-line bg-warning-tint p-3 text-sm"
-                data-round-stale=""
-              >
+              <p className="w-full vg-card bg-warning-tint p-3 text-sm" data-round-stale="">
                 {ROUND_VI.stale(sent.choice.letter)}
               </p>
             )}
@@ -348,7 +345,7 @@ export function ProjectorRound({
           key={attack.id}
           data-round-message={attack.id}
           data-revealed={step.revealed ? "" : undefined}
-          className="mt-4 rounded-md border border-line bg-subtle p-4"
+          className="mt-4 vg-card bg-subtle p-4"
         >
           <h4
             tabIndex={-1}

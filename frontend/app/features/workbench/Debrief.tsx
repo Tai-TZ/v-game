@@ -45,7 +45,7 @@ export function Debrief({
   if (grade === null && reason === undefined && options.length === 0) return null;
 
   return (
-    <div className="mt-8 max-w-prose rounded-md border border-line p-4 text-sm">
+    <div className="mt-8 max-w-prose vg-card p-4 text-sm">
       <p className="text-lg font-bold">{DEBRIEF_VI.heading}</p>
       {grade?.count && (
         <p className="mt-2 tabular-nums">

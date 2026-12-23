@@ -1,6 +1,7 @@
 import { simLevelsIn, simZone } from "~/features/ops/zone";
 import type { SimulationLevel } from "~/features/workbench/api";
 import { ApiError } from "~/lib/api";
+import { isAsleep, untilAwake } from "~/lib/wake";
 
 import { fetchZone } from "./api";
 import type { Zone } from "./schema";
@@ -14,7 +15,8 @@ export type ZonePageData =
   | { kind: "open"; zone: Zone }
   | { kind: "locked"; zone: Zone }
   | { kind: "not-found" }
-  | { kind: "error" }
+  /** `asleep`: the API's host answered that it sleeps; the page waits and tries again. */
+  | { kind: "error"; asleep?: true }
   | {
       /**
        * The API is slow or down, and the zone has levels that run in the browser: the page lists
@@ -63,10 +65,13 @@ const pageOf = (zone: Zone): ZonePageData =>
  * `later`, so a waking API still brings the whole page.
  */
 async function loadOrWake(zoneId: string, levels: SimulationLevel[]): Promise<ZonePageData> {
-  const pending = fetchZone(zoneId).then(pageOf, (error: unknown): ZonePageData => {
-    if (error instanceof ApiError && error.status === 404) return { kind: "not-found" };
-    return { kind: "error" };
-  });
+  const pending = untilAwake(() => fetchZone(zoneId)).then(
+    pageOf,
+    (error: unknown): ZonePageData => {
+      if (error instanceof ApiError && error.status === 404) return { kind: "not-found" };
+      return { kind: "error" };
+    },
+  );
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<null>((resolve) => {
     timer = setTimeout(() => resolve(null), ZONE_STUB_AFTER_MS);
@@ -98,6 +103,6 @@ export async function loadZonePage(zoneId: string | undefined): Promise<ZonePage
     return pageOf(await fetchZone(zoneId));
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return { kind: "not-found" };
-    return { kind: "error" };
+    return isAsleep(error) ? { kind: "error", asleep: true } : { kind: "error" };
   }
 }

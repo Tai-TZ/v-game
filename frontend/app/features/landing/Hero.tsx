@@ -20,26 +20,35 @@ export function Hero({ zones }: { zones: readonly Zone[] }) {
 
   return (
     <section className="relative isolate overflow-hidden bg-ink text-on-ink">
-      <img
-        key={theme.id}
-        src={largest ? themeAssetUrl(theme.id, largest.src) : undefined}
-        srcSet={srcSet}
-        sizes="100vw"
-        width={hero.width}
-        height={hero.height}
-        alt={hero.alt}
-        fetchPriority="high"
-        decoding="async"
-        className="absolute inset-0 -z-20 size-full object-cover object-[60%_center]"
-      />
-      {/* Scrim keeps the headline legible over any photo. */}
+      {/* Below lg the art is its own band above the text; from lg it fills the section. */}
+      <div className="relative lg:absolute lg:inset-0 lg:-z-20">
+        <img
+          key={theme.id}
+          src={largest ? themeAssetUrl(theme.id, largest.src) : undefined}
+          srcSet={srcSet}
+          sizes="100vw"
+          width={hero.width}
+          height={hero.height}
+          alt={hero.alt}
+          fetchPriority="high"
+          decoding="async"
+          data-hero-art=""
+          className="block aspect-video max-h-[28rem] w-full object-cover object-[60%_center] lg:aspect-auto lg:size-full lg:max-h-none"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-x-0 bottom-0 h-8 bg-linear-to-t from-ink lg:hidden"
+        />
+      </div>
+      {/* From lg the text column (at most 59 % of the width) sits on 90 % ink or more. */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-linear-to-t from-ink via-ink/85 to-ink/20 md:bg-linear-to-r"
+        data-hero-scrim=""
+        className="absolute inset-0 -z-10 hidden bg-linear-to-r from-ink from-30% via-ink/90 via-60% to-transparent lg:block"
       />
-      <div className="mx-auto flex min-h-[34rem] max-w-6xl flex-col justify-end px-4 py-16 sm:px-6 md:min-h-[40rem] md:justify-center md:py-24">
+      <div className="mx-auto flex max-w-6xl flex-col px-4 pt-8 pb-16 sm:px-6 lg:min-h-[max(40rem,33vw)] lg:justify-center lg:py-24">
         <div className="max-w-xl space-y-6">
-          <h1 className="text-display font-bold sm:text-display-lg">
+          <h1 className="font-display text-display font-bold sm:text-display-lg">
             Học AI bằng cách sửa những agent đang làm hỏng việc
           </h1>
           <p className="text-lg text-on-ink-muted">

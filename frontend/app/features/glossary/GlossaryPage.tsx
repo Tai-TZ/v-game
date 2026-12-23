@@ -45,7 +45,7 @@ function Entry({ term, current }: { term: GlossaryTerm; current: boolean }) {
       data-entry={term.id}
       data-current={current}
       tabIndex={-1}
-      className="scroll-mt-6 rounded-md border border-line bg-surface p-4 data-[current=true]:border-brand data-[current=true]:bg-brand-tint"
+      className="scroll-mt-6 vg-card p-4 data-[current=true]:border-brand data-[current=true]:bg-brand-tint"
     >
       <h2 className="text-lg font-semibold">{term.term}</h2>
       {term.aka.length > 0 && (
@@ -86,7 +86,9 @@ export function GlossaryPage() {
   return (
     <PageFrame back="/play" backLabel="Về khuôn viên">
       <div aria-hidden="true" className="h-[5px] w-12 bg-brand" />
-      <h1 className="mt-4 text-3xl font-bold tracking-tight sm:text-4xl">Từ điển một chạm</h1>
+      <h1 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+        Từ điển một chạm
+      </h1>
       <p className="mt-3 max-w-prose text-lg text-fg-muted">
         Những từ chính của game, xếp A đến Z. Trong màn chơi, chạm vào từ có gạch chấm là hiện đúng
         thẻ ở đây.

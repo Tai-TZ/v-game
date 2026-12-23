@@ -502,8 +502,8 @@ Gốc ở chân, mặt hướng `+z` cục bộ (`rotation.y = heading` của `m
 | Thứ | Spec |
 |---|---|
 | Vòng tương tác (`D-ring`) | `RingGeometry(0.55, 0.66, 40)` nằm ngang, `y = 0.052`, `MeshBasicMaterial({ color: player })` đục. Đặt tại điểm tương tác gần nhất (`NPC_SPOT` hoặc `site.door`) khi người chơi trong `INTERACT_RADIUS`; ẩn khi không có. |
-| Huy hiệu "!" (DOM) | neo thế giới `(NPC_SPOT.x, 1.85, NPC_SPOT.z)`. Hộp `28×28`, `grid size-7 place-items-center rounded-sm border-2 border-surface bg-accent text-on-brand text-lg font-bold leading-none` (viền `surface` từ 2026-10-09, luôn có: `accent` trên đường ban đêm chỉ 1.1:1). Chỉ hiện khi chưa gặp cô Lan trong phiên. Không nhảy, không nhấp nháy. |
-| Nhãn khu (DOM) | neo: Thư viện `(−8.5, 4.1, 2.0)`, Tháp canh `(8.8, 6.95, 1.7)`, Chợ `(0, 3.6, 7.6)`. Chữ: `zone.name` (API; nếu chưa có thì dùng tên trong §4) + `" · "` + `"Đang mở"` (`text-success font-semibold`) hoặc `"Sắp mở"` (`text-fg-muted font-medium`). Hộp `rounded-sm border border-line bg-surface px-2 py-1 text-xs font-semibold text-fg whitespace-nowrap`. Landmark không có nhãn (không tương tác). |
+| Huy hiệu "!" (DOM) | neo thế giới `(NPC_SPOT.x, 1.85, NPC_SPOT.z)`. Hộp `28×28`, `grid size-7 place-items-center rounded-md border-2 border-edge bg-accent text-on-brand text-lg font-bold leading-none`. Ban ngày viền `edge`; ban đêm (`[data-sky="night"] [data-badge]` trong `app.css`) viền `surface`, vì `accent` trên đường ban đêm chỉ 1.1:1 và viền `edge` gần như chìm vào trời đêm (khoảng 1:1). Chỉ hiện khi chưa gặp cô Lan trong phiên. Không nhảy, không nhấp nháy. |
+| Nhãn khu (DOM) | neo: Thư viện `(−8.5, 4.1, 2.0)`, Tháp canh `(8.8, 6.95, 1.7)`, Chợ `(0, 3.6, 7.6)`. Chữ: `zone.name` (API; nếu chưa có thì dùng tên trong §4) + `" · "` + `"Đang mở"` (`text-success font-semibold`) hoặc `"Sắp mở"` (`text-fg-muted font-medium`). Hộp `rounded-md border-2 border-edge bg-surface px-2 py-1 text-xs font-semibold text-fg whitespace-nowrap`. Landmark không có nhãn (không tương tác). |
 | Lớp DOM thế giới | một `div` `pointer-events-none absolute inset-0 z-10`, `aria-hidden="true"`. Mỗi phần tử đặt bằng `el.style.transform = translate3d(px, py, 0) translate(−50%, −100%)` qua ref (CSSOM, hợp CSP), chỉ cập nhật trong frame đã có render (khi camera đổi). Ở follow mode, ẩn phần tử có neo nằm ngoài màn hình quá 24 px. |
 
 ---
@@ -876,3 +876,52 @@ Nguồn: chủ dự án hỏi "có cách nào làm cho đẹp hơn, nâng đồ 
 5. **Ngân sách:** 18 → 19 draw call, đỉnh 34 422 → 34 986 tam giác (trần 35 500), `/play` 293,2 → 293,8 kB gzip (+0,65 kB).
 6. **Không làm:** SSAO, bloom, `EffectComposer`, shadow map (cấm ở §1.3, §3 và test ngân sách render; tốn 15–40 kB và một lượt toàn màn mỗi khung); bóng đổ CSS dưới đế (cấm ở §10; `box-shadow` không theo được viền đế khi xoay 360°, `filter: drop-shadow` làm mờ lại cả lớp canvas mỗi khung bận); nhiễu màu đất tần số thấp (phá luật mặt trên đúng hex manifest, đọc như vết bẩn; vạch cỏ cắt là bản có chủ đích). Hoãn: viền mờ quanh bóng nắng (≈ +800 tam giác, rủi ro thứ tự stencil) và AO góc trong trên toà (chạm mọi builder).
 7. **Câu hỏi mở cho chủ dự án:** một sắc trời cùng tông rất nhẹ (±3% độ sáng theo `--vg-sky`) không tốn GPU và thêm chiều sâu sau đế, nhưng §1.3, §2.5 và §10 cấm gradient bầu trời. Có thêm ngoại lệ thứ ba cạnh lớp sương (§14) không, hay giữ trời phẳng? Bóng đổ dưới đế vẫn bị loại dù trả lời thế nào.
+
+## 16. Quyết định 2026-12-22: Phố nắng
+
+Nguồn: `docs/superpowers/specs/2026-12-22-pho-nang-ui-design.md`. Chủ dự án thấy giao diện xám và phẳng, chọn hướng Phố nắng cho toàn bộ giao diện. Giá trị dưới đây là giá trị đã phát hành của gói giao diện thị trấn (`public/themes/town`). Khi mục này khác §2 hoặc §14 về màu và ánh sáng của gói này, mục này thay thế.
+
+1. **Token giao diện** (`theme.css`). Giấy kem làm nền, mực nâu đen, xanh ngọc cho hành động chính, đỏ son làm điểm nhấn, vàng nghệ làm mảng sáng. Ba token mới `highlight`, `edge`, `font-display` được khai ở mọi gói và ở khối dự phòng `:root`.
+
+   | Token | Giá trị | Token | Giá trị |
+   |---|---|---|---|
+   | `canvas` | `#f6eedc` | `brand` | `#1f6f6b` |
+   | `surface` | `#fffaf0` | `brand-strong` | `#134845` |
+   | `subtle` | `#efe4cc` | `brand-tint` | `#d6ebe7` |
+   | `text` | `#2a2522` | `accent` | `#b5482f` |
+   | `text-muted` | `#5c4f45` | `accent-tint` | `#f8e1d6` |
+   | `ink` | `#2a2522` | `highlight` (mới) | `#e8b84a` |
+   | `ink-soft` | `#3d3430` | `edge` (mới) | `#2a2522` |
+   | `on-ink-muted` | `#d9ccb4` | `scene-sky` | `#cfe6e2` |
+   | `border` | `#e2d5b8` | `radius-sm` | `6px` |
+   | `border-strong` | `#8c7b66` | `radius-md` | `12px` |
+
+2. **Sa bàn** (`manifest.json`, `campus`). Chỉ đổi màu và ánh sáng, không thêm draw call.
+
+   | Khoá | Giá trị |
+   |---|---|
+   | `ground`, `path`, `plaza` | `#9cbf6e`, `#f1e4c6`, `#f4ead2` |
+   | `water`, `foliage`, `trunk` | `#6fb8bd`, `#4f8a3c`, `#7a5a3a` |
+   | `player`, `npc` | `#1f6f6b`, `#b5482f` |
+   | `landmark` (tường, gờ, mái, nhấn) | `#f3d98c`, `#d9a23a`, `#1f6f6b`, `#b5482f` |
+   | `library` (tường, gờ, mái) | `#f4dc95`, `#d6b25a`, `#b5482f` |
+   | `watchtower` (tường, gờ, mái) | `#efe6d2`, `#cdbb98`, `#1f6f6b` |
+   | `market` (tường, gờ, mái) | `#f4cd7e`, `#d39a3c`, `#8a3220` |
+
+3. **Đêm xanh, đọc được.** `lights.night`: trời `#9fb0d8`, đất `#9a9cb0`, bán cầu 1.0, trăng `#c9d6ff` 0.36 từ `[-0.35, 1, 0.75]`, rim 0.1. Tường thư viện và chợ ban đêm giữ tỉ lệ độ sáng mặt trên ít nhất 0.19 so với ban ngày (`townPalette.test.ts`). Đây gần như là trần: `darkness` (§14 mục 5) phải bằng 1 vào ban đêm, nên mặt trên không được sáng quá 0.2. Muốn đêm sáng hơn thì phải đổi công thức `darkness`, và đó là một quyết định sau.
+4. **Font tiêu đề:** Bricolage Grotesque 800 (OFL, tự host trong `public/themes/town/fonts/`, ba subset latin, latin-ext, vietnamese, `font-display: swap`). Dùng qua tiện ích `font-display` cho h1 và h2 trang chủ, h1 trang khu, đầu màn và ba màn mô phỏng. Chữ thân vẫn là Be Vietnam Pro. Gói còn lại dùng font của chính nó.
+5. **Hình khối.**
+   - Nút (`buttonClass`): `primary`, `secondary`, `on-ink` có viền 2 px và cạnh đáy 4 px, góc `radius-md`. Viền `primary` là `brand-strong`, viền `secondary` là `edge`. `quiet` và `inline` không viền.
+   - Bấm thì nút lún 2 px trong 75 ms. Đây là chuyển động trả lời một lần bấm, hợp §7. Giảm chuyển động hoặc nút bị khoá thì không lún.
+   - Chip và nhãn HUD trên khuôn viên: viền `edge` 2 px, góc `radius-md`.
+   - `vg-card`: viền `edge` 2 px, đáy 4 px, `radius-md`, nền `surface`. Dùng cho thẻ khu, thẻ màn, cột Mục tiêu ở đầu màn, các hộp kết quả, vòng học và các khu học ở trang chủ, và sổ tay.
+   - Không `box-shadow`, không bóng mờ.
+6. **Màn chờ:** khung dự phòng khi tải có một sa bàn tĩnh vẽ bằng SVG (class token, không thuộc tính `style`) trên nền `canvas`, dòng "Đang tải V-Game…" là vùng `status`. Sa bàn chỉ nhấp nhô khi đang tải và khi người xem không bật giảm chuyển động.
+7. **Ảnh mở đầu nắng.** Ảnh hero của gói thị trấn vẽ lại theo bảng màu này. Dưới `lg`, ảnh là một dải riêng phía trên chữ, chữ nằm trên nền `ink` đặc. Từ `lg`, ảnh phủ cả khối dưới một lớp `ink` đậm ít nhất 90 % suốt cột chữ.
+8. **Sơ đồ máy thành sơ đồ tuyến** (hướng đã chốt, làm ở PR sau, chỉ sửa `MachineMap.tsx`). Vẫn giữ sa bàn máy isometric.
+   - Tuyến dày tô theo thứ chạy trên đó: câu hỏi và trả lời màu `brand`, lệnh gọi tool màu `accent`, đoạn bị cắt vẫn là nét đứt `danger`.
+   - Các bước là ga đánh số trên một đường, ga đang xem tô đặc, vẫn là nút bấm được bằng bàn phím. Ở 375 px dải ga cuộn trong khung của nó.
+   - Một "chuyến" (dấu tròn viền mực) chỉ chạy tới ga khi người chơi bấm bước, trượt 250 ms; giảm chuyển động thì nhảy thẳng. Chưa chọn bước thì nó đứng ở "Khách gõ cửa".
+   - Ổ trống là vòng nét đứt có dấu cộng màu `accent`. Chú giải màu tuyến nằm dưới sơ đồ.
+
+Không mở lệnh cấm nào: trời phẳng, không idle, không hậu kỳ.

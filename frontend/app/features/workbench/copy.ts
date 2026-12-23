@@ -1,3 +1,5 @@
+import { SERVER_SLEEPS_VI } from "~/lib/wake";
+
 import { domain, isAllowed, nodeIds, type Env } from "./bench";
 import type { Change } from "./diff";
 import type { Confidence, Why } from "./guess";
@@ -229,11 +231,6 @@ export const FIRST_TOUCH_VI: Partial<Record<BlockType, string>> = {
 };
 
 /** Projector mode (`?chieu=1`, lesson-plan appendix R1-R10). */
-/** Why the first call of a while is slow: the free-tier API sleeps (Render, X9). One sentence,
- * shared by every screen that waits on it. */
-export const SERVER_SLEEPS_VI =
-  "Máy chủ ngủ sau 15 phút không ai dùng và cần khoảng một phút để dậy.";
-
 export const PROJECTOR_VI = {
   guessHeading: "Cả lớp đoán",
   // The lesson plan's own question for minute 0-5.
