@@ -13,6 +13,14 @@ def test_health(client: TestClient) -> None:
     assert response.json() == {"status": "ok"}
 
 
+def test_health_answers_head_for_uptime_monitors(client: TestClient) -> None:
+    # Free uptime monitors send HEAD and report anything but 2xx as down.
+    response = client.head("/api/health")
+
+    assert response.status_code == 200
+    assert response.content == b""
+
+
 def test_list_zones_returns_summaries_in_content_order(client: TestClient) -> None:
     response = client.get("/api/zones")
 
