@@ -6,14 +6,14 @@
 
 ## 1. Từng ngày học và chỗ của nó trong V-Game
 
-"V-Game đang có" gồm cả level ở dạng kế hoạch hay kịch bản; tới 2026-10-08 chỉ Thư viện L1–L3 đã xây; từ 2026-12-03 có thêm Cổng nạp liệu (Thư viện, màn 4).
+"V-Game đang có" gồm cả level ở dạng kế hoạch hay kịch bản; tới 2026-10-08 chỉ Thư viện L1–L3 đã xây; từ 2026-12-03 có thêm Cổng nạp liệu (Thư viện, màn 4). Từ 2026-12-24 có thêm Lịch sử phình to (Chợ, màn 1).
 
 | Ngày | Nội dung chính | V-Game đang có | Độ phủ | Lấp bằng |
 |---|---|---|---|---|
 | 1. Nền tảng LLM | token (tiếng Việt tốn hơn), output đắt 3–5 lần input, context window, `max_tokens` và `stop_reason`, temperature, streaming | Chợ M1 (ngân sách token), M2 (profile) | Một phần | Vi mô "Hoá đơn 1.000 khách", "Nhiệt độ 0 không phải công tắc ổn định", "Vì sao bị cắt?", "Mặt bàn có hạn"; level Thợ nghĩ lâu (D14) |
 | 2. Định khung bài toán | 4 phản mẫu (có "không có baseline"), cổng vòng đời, luật hay workflow hay LLM hay agent; Go, Not-yet, No-go | Phòng ý tưởng; thẻ quyết định "Prompt, RAG, tool hay fine-tune?" | Một phần | Level "Có cần AI không?" (D14) |
 | 3. Agent ReAct | phổ từ bot tới agent, agent tốn khoảng 4,5 lần, vòng ReAct, xuống cấp êm khi tool hỏng, `MAX_ITERATIONS` | Chợ M2 `agent_react` (engine đang hoãn) | Một phần | Agent đi vòng (D13); vi mô "Tìm 3 lỗi trong trace", "Song song hay nối tiếp?" |
-| 4. Prompt, context, tool, kiểm soát | hỏi lại khi thiếu thông tin chặn, few-shot không miễn phí, quản lý phiên bản prompt với tập giữ lại, dữ liệu động cần `fetched_at` và `valid_until`, thang rủi ro tool | Chợ M1, M3; Thư viện L1 (trích dẫn); Tháp W1 | Một phần; **khoảng trống lớn nhất** | Hỏi lại hay đoán? (T25), Dữ liệu sống (D14), Phiếu khai (T6); vi mô "Thang rủi ro tool" |
+| 4. Prompt, context, tool, kiểm soát | hỏi lại khi thiếu thông tin chặn, few-shot không miễn phí, quản lý phiên bản prompt với tập giữ lại, dữ liệu động cần `fetched_at` và `valid_until`, thang rủi ro tool | Chợ M1, M3; Thư viện L1 (trích dẫn); Tháp W1; **màn [Lịch sử phình to](scenarios/history-compaction.md) (Chợ M3, đã xây 2026-12-24)** | Một phần; **khoảng trống lớn nhất** | Hỏi lại hay đoán? (T25), Dữ liệu sống (D14), Phiếu khai (T6); vi mô "Thang rủi ro tool" |
 | 5–6. Sản phẩm, hackathon | Product Canvas, trust UX; từ spec tới demo | Phòng ý tưởng | Một phần | Trust UX đưa vào Bàn duyệt (T22) |
 | 7. Embedding, vector store | 3 loại dữ liệu, che PII trước khi embed, chia đoạn, P@k, R@k, MRR, khi nào không dùng RAG | **Thư viện L1–L2 (đã xây)** | Mạnh, một phần | Vi mô "Ba loại dữ liệu"; Cổng nạp liệu (che PII) |
 | 8. RAG pipeline | dense và BM25, RRF k = 60, rerank, biến đổi truy vấn, agentic RAG, RAGAS | **Thư viện L1–L3 (đã xây)** | Mạnh | Câu hỏi hai ý (T21); vi mô "Tự tay trộn RRF", "Đọc vị bảng điểm RAG", "Tách câu hỏi" |

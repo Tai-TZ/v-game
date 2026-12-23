@@ -23,17 +23,25 @@ def test_bundled_catalog_satisfies_invariants() -> None:
     for zone in catalog.zones:
         assert [level.order for level in zone.levels] == list(range(1, len(zone.levels) + 1))
         # An engine zone's engine levels end on its incident; a simulation may follow it (the
-        # Library's Cổng nạp liệu), and the operations zone is simulations only.
+        # Library's Cổng nạp liệu), and the operations zone is simulations only. The market's
+        # incident is its simulation, Lịch sử phình to, first while the two engine levels wait.
         engine = [level for level in zone.levels if level.kind != "simulation"]
-        if zone.id != "operations":
+        if zone.id not in ("operations", "market"):
             assert engine[-1].kind == "incident"
             assert zone.levels[: len(engine)] == engine
     assert {zone.id: zone.status for zone in catalog.zones} == {
         "library": "open",
         "watchtower": "open",
-        "market": "coming_soon",
+        "market": "open",
         "operations": "open",
     }
+    market = catalog.find_zone("market")
+    assert market is not None
+    assert [(level.id, level.kind, level.status) for level in market.levels] == [
+        ("history-compaction", "simulation", "open"),
+        ("context-packing", "standard", "coming_soon"),
+        ("model-routing", "standard", "coming_soon"),
+    ]
     watchtower = catalog.find_zone("watchtower")
     assert watchtower is not None
     assert {level.id: level.status for level in watchtower.levels} == {
@@ -116,7 +124,12 @@ def test_a_simulation_level_has_no_engine_level_file() -> None:
         for level in zone.levels
         if level.kind == "simulation"
     ]
-    assert simulations == ["library-intake", "ops-rush-hour", "ops-control-room"]
+    assert simulations == [
+        "library-intake",
+        "history-compaction",
+        "ops-rush-hour",
+        "ops-control-room",
+    ]
     for level_id in simulations:
         with pytest.raises(KeyError):
             load_level(level_id)

@@ -50,6 +50,21 @@ def test_the_control_room_answers_metadata_and_never_runs(client: TestClient) ->
     assert response.json() == NOT_FOUND
 
 
+def test_the_market_history_answers_metadata_and_never_runs(client: TestClient) -> None:
+    """Lịch sử phình to (history-compaction.md): the same branch, in the market."""
+    body = client.get("/api/levels/history-compaction").json()
+
+    assert (body["zone"], body["kind"], body["title"]) == (
+        "market",
+        "simulation",
+        "Lịch sử phình to",
+    )
+    assert "starter_graph" not in body
+    response = client.post("/api/runs?level=history-compaction", content=reference(), headers=JSON)
+    assert response.status_code == 404
+    assert response.json() == NOT_FOUND
+
+
 def test_the_library_intake_answers_metadata_in_its_zone_and_never_runs(
     client: TestClient,
 ) -> None:

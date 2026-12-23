@@ -238,7 +238,13 @@ describe("hints (brief §4)", () => {
       text: "Nhấn E để vào Tháp canh",
       actionable: true,
     });
-    expect(hintFor("market", fallback, NAMES).text).toBe("Chợ model · Sắp mở");
+    expect(hintFor("market", fallback, NAMES).text).toBe("Nhấn E để vào Chợ model");
+    // No zone of the seed is still coming; one that is says so, and is no way in.
+    const coming = { ...fallback, market: { ...fallback.market, status: "coming_soon" as const } };
+    expect(hintFor("market", coming, NAMES)).toEqual({
+      text: "Chợ model · Sắp mở",
+      actionable: false,
+    });
   });
 
   it("names each NPC from the theme (npc-cast v0.4 §7.1)", () => {

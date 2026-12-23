@@ -7,7 +7,7 @@ import { NPC_ROLES } from "../npcs";
 import { siteInfo, type SiteInfo } from "../sites";
 import { NpcDialog } from "./NpcDialog";
 
-// A zone not open yet: the market is the one still coming once the watchtower opened.
+// A zone not open yet. Every zone of the seed is open since 2026-12-24, so a test names its own.
 const watchtower: SiteInfo = { ...siteInfo(null).watchtower, status: "coming_soon" };
 
 function show(props: {

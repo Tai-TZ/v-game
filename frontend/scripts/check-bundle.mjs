@@ -15,6 +15,8 @@
 //   - the Library's Cổng nạp liệu (app/features/library-intake/, library-intake design §3.11) is
 //     a simulation page under the same rule: its lazy entry, cosine table included, adds at most
 //     60 kB, and the table is in that entry's chunks alone, never in /play or the workbench;
+//   - the market's Lịch sử phình to (app/features/history-compaction/) is a simulation page under
+//     the same 60 kB rule;
 //   - the campus scene keeps the R3F catalogue diet: its chunks hold the scene's own catalogue
 //     and no /play chunk holds a class only the full three.js catalogue brings.
 // Writes build/bundle-report.json (read by the e2e suite) and removes the manifest from the
@@ -28,12 +30,18 @@ const PLAY_BUDGET_BYTES = 300_000;
 const WORKBENCH_BUDGET_BYTES = 120_000;
 const OPS_BUDGET_BYTES = 60_000;
 // The lazy pages of the simulation levels: each one is its own entry with its own budget, under
-// app/features/ops/ (Trạm vận hành) or app/features/library-intake/ (Cổng nạp liệu).
-const SIM_DIRS = ["app/features/ops/", "app/features/library-intake/"];
+// app/features/ops/ (Trạm vận hành), app/features/library-intake/ (Cổng nạp liệu) or
+// app/features/history-compaction/ (Lịch sử phình to).
+const SIM_DIRS = [
+  "app/features/ops/",
+  "app/features/library-intake/",
+  "app/features/history-compaction/",
+];
 const OPS_ENTRIES = [
   "app/features/ops/OpsLevelPage.tsx",
   "app/features/ops/control/ControlRoomPage.tsx",
   "app/features/library-intake/IntakePage.tsx",
+  "app/features/history-compaction/HistoryPage.tsx",
 ];
 // Cổng nạp liệu's precomputed cosines: the intake page's own data.
 const INTAKE_ENTRY = "app/features/library-intake/IntakePage.tsx";
