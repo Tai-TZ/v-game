@@ -9,6 +9,8 @@ import {
   type ReactNode,
 } from "react";
 
+import { Tip, TIP_HOST } from "~/components/ui/Tip";
+
 import { bladeCuts } from "./bladeCuts";
 import {
   isAllowed,
@@ -576,6 +578,7 @@ const SOCKET_REACH = 56;
  * is wide enough to draw it at one unit a pixel, and a scroll from the empty sockets where not.
  */
 const ZOOMS = [100, 150, 200] as const;
+const ZOOM_BUTTON = `${TIP_HOST} size-11 shrink-0 rounded-full border-2 border-fg font-bold disabled:cursor-not-allowed disabled:opacity-40`;
 
 /** A step of the walk-through as a station: its numbered dot on the line, the step below. */
 const STEP_CHIP =
@@ -1284,9 +1287,9 @@ export function MachineMap({
           aria-label="Thu nhỏ"
           disabled={zoom === ZOOMS[0]}
           onClick={() => setZoom(ZOOMS[Math.max(ZOOMS.indexOf(zoom) - 1, 0)] ?? 100)}
-          className="size-11 shrink-0 rounded-full border-2 border-fg font-bold disabled:cursor-not-allowed disabled:opacity-40"
+          className={ZOOM_BUTTON}
         >
-          −
+          −<Tip>Thu nhỏ</Tip>
         </button>
         <span className="w-14 shrink-0 text-center font-mono font-bold tabular-nums">{zoom}%</span>
         <button
@@ -1294,9 +1297,9 @@ export function MachineMap({
           aria-label="Phóng to"
           disabled={zoom === ZOOMS[ZOOMS.length - 1]}
           onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.indexOf(zoom) + 1, ZOOMS.length - 1)] ?? 100)}
-          className="size-11 shrink-0 rounded-full border-2 border-fg font-bold disabled:cursor-not-allowed disabled:opacity-40"
+          className={ZOOM_BUTTON}
         >
-          +
+          +<Tip>Phóng to</Tip>
         </button>
       </div>
 

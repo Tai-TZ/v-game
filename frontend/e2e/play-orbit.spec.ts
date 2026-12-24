@@ -159,8 +159,37 @@ test.describe("campus view, desktop", () => {
     await expect(page.getByRole("button", { name: "Nhấn E để vào Chợ model" })).toBeVisible();
   });
 
-  test("keeps the view buttons inside their corner", async ({ page }) => {
-    const box = await page.getByRole("group", { name: "Góc nhìn" }).boundingBox();
+  test("keeps the view buttons inside their corner, and names each to mouse and keyboard", async ({
+    page,
+  }) => {
+    const group = page.getByRole("group", { name: "Góc nhìn" });
+    const tips = group.locator("[data-tip]:visible");
+    await expect(tips).toHaveCount(0);
+    for (const button of await group.getByRole("button").all()) {
+      const name = (await button.getAttribute("aria-label")) ?? "";
+      await button.hover();
+      await expect(tips).toHaveCount(1);
+      await expect(tips).toContainText(name);
+      await expect(tips).toBeInViewport({ ratio: 1 });
+    }
+    // The compass is quiet at home, its name is not: the tip keeps its full strength.
+    await viewButton(page, COMPASS).hover();
+    expect(
+      await tips.evaluate((tip) => {
+        let seen = 1;
+        for (let el: Element | null = tip; el; el = el.parentElement)
+          seen *= Number(getComputedStyle(el).opacity);
+        return seen;
+      }),
+    ).toBe(1);
+    await page.mouse.move(400, 60);
+    await expect(tips).toHaveCount(0);
+    await viewButton(page, "Xoay ngược chiều kim đồng hồ").focus();
+    await page.keyboard.press("Tab");
+    await expect(viewButton(page, COMPASS)).toBeFocused();
+    await expect(tips).toHaveText(COMPASS);
+
+    const box = await group.boundingBox();
     expect(box).not.toBeNull();
     if (box) {
       expect(box.x).toBeGreaterThanOrEqual(1280 - VIEW_CONTROLS.width);

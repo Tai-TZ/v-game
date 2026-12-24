@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 
 import { buttonClass } from "~/components/ui/button";
 import { ChevronDownIcon } from "~/components/ui/icons";
+import { Tip, TIP_HOST } from "~/components/ui/Tip";
 
 import { SCRUB_VI } from "./copy";
 import type { CaseView } from "./run";
@@ -39,9 +40,10 @@ export function Scrub({
         disabled={at === 0}
         onClick={() => step(at - 1)}
         aria-label={SCRUB_VI.prev}
-        className={buttonClass("inline", "px-2")}
+        className={buttonClass("inline", `${TIP_HOST} px-2`)}
       >
         <ChevronDownIcon className="size-4 shrink-0 rotate-90" />
+        <Tip align="start">{SCRUB_VI.prev}</Tip>
       </button>
       <label className="flex min-w-0 flex-1 items-center gap-2">
         <span className="sr-only">{SCRUB_VI.label}</span>
@@ -60,9 +62,10 @@ export function Scrub({
         disabled={at === cases.length - 1}
         onClick={() => step(at + 1)}
         aria-label={SCRUB_VI.next}
-        className={buttonClass("inline", "px-2")}
+        className={buttonClass("inline", `${TIP_HOST} px-2`)}
       >
         <ChevronDownIcon className="size-4 shrink-0 -rotate-90" />
+        <Tip>{SCRUB_VI.next}</Tip>
       </button>
       <p className="shrink-0 text-sm tabular-nums">{SCRUB_VI.at(at + 1, cases.length)}</p>
     </div>
