@@ -23,6 +23,16 @@ function open(id: string) {
 }
 const card = (id: string) => document.querySelector<HTMLElement>(`[data-term-card="${id}"]`);
 
+/**
+ * jsdom lays out no lines, so whether a text may break is read from the nearest class that says so
+ * (white-space is inherited). Where the lines really break is e2e/glossary.spec.ts's.
+ */
+function wraps(node: Node | null | undefined): boolean {
+  const from = node instanceof Element ? node : node?.parentElement;
+  const setter = from?.closest(".whitespace-nowrap, .whitespace-normal");
+  return !setter?.classList.contains("whitespace-nowrap");
+}
+
 describe("Term", () => {
   it("is a button that says whether its card is open, and toggles it", () => {
     render(
@@ -236,6 +246,79 @@ describe("Term", () => {
     expect(shown?.parentElement?.hasAttribute("data-host")).toBe(true);
     // The heading stays the word, so a region named by it keeps its name.
     expect(screen.getByRole("heading").textContent).toBe("Vòm Sao");
+  });
+});
+
+describe("the punctuation after a Term", () => {
+  const tally = () => {
+    render(
+      <MemoryRouter {...at()}>
+        <p>
+          5{" "}
+          <Term id="cau-an" after=",">
+            câu ẩn
+          </Term>{" "}
+          và 2 câu bẫy
+        </p>
+      </MemoryRouter>,
+    );
+    return screen.getByRole("button", { name: "câu ẩn" });
+  };
+
+  it("stays on the line of the word, whose own words may still wrap", () => {
+    const word = tally();
+    const comma = word.nextSibling;
+    // Beside the button, not in it: the button's name is the word alone.
+    expect(comma?.textContent).toBe(",");
+    expect(wraps(comma)).toBe(false);
+    expect(wraps(word)).toBe(true);
+    // The sentence is the same text, in the same order.
+    expect(document.querySelector("p")?.textContent).toBe("5 câu ẩn, và 2 câu bẫy");
+  });
+
+  it("leaves the card that opens under it to wrap as ever", () => {
+    tally();
+    open("cau-an");
+    expect(card("cau-an")).not.toBeNull();
+    expect(wraps(card("cau-an"))).toBe(true);
+    // After the comma: a card between the word and its comma would part them for good.
+    expect(document.querySelector("p")?.textContent).toMatch(/^5 câu ẩn,Câu ẩn/);
+  });
+
+  it("is kept when the id is no word of the glossary", () => {
+    render(
+      <p>
+        <Term id="khong-co-id" after=".">
+          chữ thường
+        </Term>
+      </p>,
+    );
+    expect(document.querySelector("p")?.textContent).toBe("chữ thường.");
+  });
+
+  it("is taken by TermText from the text that follows, all of it and nothing else", () => {
+    const text = "Trợ lý (đã đếm token), rồi trích dẫn: đúng RAG/top_k";
+    render(
+      <MemoryRouter {...at()}>
+        <p>
+          <TermText text={text} ids={["agent", "token", "trich-dan", "rag", "top-k"]} />
+        </p>
+      </MemoryRouter>,
+    );
+    expect(document.querySelector("p")?.textContent).toBe(text);
+    const held = [...document.querySelectorAll<HTMLElement>("[data-term]")].map((word) => {
+      const next = word.nextSibling;
+      return [word.textContent, next && !wraps(next) ? next.textContent : null];
+    });
+    expect(held).toEqual([
+      // A space comes next: the line may break there, as it may in any sentence.
+      ["Trợ lý", null],
+      ["token", "),"],
+      ["trích dẫn", ":"],
+      ["RAG", "/"],
+      // The end of the text.
+      ["top_k", null],
+    ]);
   });
 });
 

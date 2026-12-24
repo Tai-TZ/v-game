@@ -1,54 +1,37 @@
-import { useId, useState, type ReactElement } from "react";
+import { useId, type ReactElement, type ReactNode } from "react";
 
-import { buttonClass } from "~/components/ui/button";
+import { Flip } from "./Flip";
+import { SIM_BACKSIDE_VI } from "./simCopy";
 
-export interface SimBacksideCopy {
-  open: string;
-  close: string;
-  heading: string;
-  sections: readonly { title: string; lines: readonly string[] }[];
+/** Lật mặt sau: what the simulation simplifies and what the real thing does, behind a button. */
+export function SimBackside({ children }: { children: ReactNode }): ReactElement {
+  const id = useId();
+  return (
+    <Flip words={SIM_BACKSIDE_VI} data-sim-backside-toggle="">
+      <section aria-labelledby={id} data-sim-backside="" className="mt-4">
+        <h2 id={id} className="text-lg font-semibold">
+          {SIM_BACKSIDE_VI.heading}
+        </h2>
+        {children}
+      </section>
+    </Flip>
+  );
 }
 
-/**
- * Lật mặt sau for the market's levels, button included: what the simulation simplifies and what
- * the real thing does. Words only; Giờ cao điểm has its own table in `Backside.tsx`.
- */
-export function SimBackside({ copy }: { copy: SimBacksideCopy }): ReactElement {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="mt-10">
-      <button
-        type="button"
-        data-sim-backside-toggle=""
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen((was) => !was)}
-        className={buttonClass("secondary", "motion-reduce:transition-none")}
-      >
-        {open ? copy.close : copy.open}
-      </button>
-      <section
-        id={id}
-        hidden={!open}
-        aria-labelledby={`${id}-heading`}
-        data-sim-backside=""
-        className="mt-4 max-w-prose"
-      >
-        <h2 id={`${id}-heading`} className="text-lg font-semibold">
-          {copy.heading}
-        </h2>
-        {copy.sections.map(({ title, lines }) => (
-          <div key={title}>
-            <h3 className="mt-6 font-semibold">{title}</h3>
-            {lines.map((line) => (
-              <p key={line} className="mt-2 text-sm">
-                {line}
-              </p>
-            ))}
-          </div>
-        ))}
-      </section>
+/** The backside as titled paragraphs, for a level that needs no table or list. */
+export function BacksideText({
+  sections,
+}: {
+  sections: readonly { title: string; lines: readonly string[] }[];
+}): ReactElement[] {
+  return sections.map(({ title, lines }) => (
+    <div key={title} className="max-w-prose">
+      <h3 className="mt-6 font-semibold">{title}</h3>
+      {lines.map((line) => (
+        <p key={line} className="mt-2 text-sm">
+          {line}
+        </p>
+      ))}
     </div>
-  );
+  ));
 }

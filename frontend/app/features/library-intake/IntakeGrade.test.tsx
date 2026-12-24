@@ -1,9 +1,9 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import axe from "axe-core";
-import { createElement, createRef } from "react";
+import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderLesson } from "~/features/micro/test-render";
@@ -14,8 +14,7 @@ import { NAIVE, REFERENCE, STARTER, WORKED_EXAMPLE, withStation, type Pipeline }
 import { CASES } from "./content";
 import { GRADE_VI, HINTS_VI, LOT_VI, PROBE_VI, RUN_VI, spellPipeline } from "./copy";
 import { gradeIntake, pipelineKey } from "./graded";
-import { IntakeGrade } from "./IntakeGrade";
-import IntakePage from "./IntakePage";
+import IntakePage, { words } from "./IntakePage";
 import { evaluateLot } from "./lot";
 import { INTAKE_KEY, readIntake } from "./storage";
 import { arrange } from "./test-conveyor";
@@ -48,13 +47,13 @@ afterEach(() => {
 
 const grade = () => fireEvent.click(screen.getByRole("button", { name: GRADE_VI.button }));
 const panel = () => {
-  const node = document.querySelector<HTMLElement>("[data-intake-grade]");
+  const node = document.querySelector<HTMLElement>("[data-sim-grade]");
   if (!node) throw new Error("no grade panel");
   return node;
 };
 const stars = () => panel().querySelector("[data-intake-stars], [data-ops-stars]")?.textContent;
 const evidenceOf = (star: number) =>
-  panel().querySelector(`[data-intake-evidence="${star}"]`)?.textContent ?? "";
+  panel().querySelector(`[data-sim-evidence="${star}"]`)?.textContent ?? "";
 const openHint = (n: number) =>
   fireEvent.click(screen.getByRole("button", { name: `Mở gợi ý ${n}` }));
 const run = () => fireEvent.click(screen.getByRole("button", { name: RUN_VI.button }));
@@ -71,11 +70,11 @@ function expectNoHiddenText(container: HTMLElement) {
 describe("Chấm sao", () => {
   it("fails the starter with totals only, and the librarian reads the store", () => {
     const { container } = show();
-    expect(container.querySelector("[data-intake-grade]")).toBeNull();
+    expect(container.querySelector("[data-sim-grade]")).toBeNull();
     grade();
     expect(stars()).toBe("0/3 sao");
     expect(
-      [...panel().querySelectorAll("[data-intake-star]")].map((n) => n.getAttribute("data-pass")),
+      [...panel().querySelectorAll("[data-sim-star]")].map((n) => n.getAttribute("data-pass")),
     ).toEqual(["false", "false", "false"]);
     expect(evidenceOf(1)).toBe("4/10 câu đạt: câu mẫu 0/3, câu ẩn 4/5, câu bẫy 0/2.");
     expect(evidenceOf(2)).toBe(
@@ -85,18 +84,14 @@ describe("Chấm sao", () => {
       "Câu bẫy: 0/2 đạt. Bản ghi còn dữ liệu cá nhân chưa che trong kho: 1.",
     );
     expect(
-      [...panel().querySelectorAll("[data-intake-diagnosis-line]")].map((n) =>
-        n.getAttribute("data-intake-diagnosis-line"),
-      ),
+      [...panel().querySelectorAll("[data-sim-line]")].map((n) => n.getAttribute("data-sim-line")),
     ).toEqual(["expired_in_top", "doubled", "dedupe_off"]);
-    expect(
-      panel().querySelector('[data-intake-diagnosis-line="expired_in_top"]')?.textContent,
-    ).toBe(
+    expect(panel().querySelector('[data-sim-line="expired_in_top"]')?.textContent).toBe(
       "Câu #1 nhận tb-04, hết hiệu lực từ 10/01/2026. Trợ lý đọc đúng tờ mình đưa, chỉ là tờ đó cũ.",
     );
     expect(panel().querySelector("figcaption")?.textContent).toBe("Cô Lan xem lại kho");
     // Sums only: no single hidden case's verdict in the stars' text.
-    const verdicts = [...panel().querySelectorAll("[data-intake-star]")]
+    const verdicts = [...panel().querySelectorAll("[data-sim-star]")]
       .map((n) => n.textContent)
       .join(" ");
     expect(verdicts).not.toMatch(/câu ẩn #|câu bẫy #|tb-/u);
@@ -120,10 +115,10 @@ describe("Chấm sao", () => {
     grade();
     expect(stars()).toBe("3/3 sao");
     expect(panel().querySelectorAll('[data-star="earned"]')).toHaveLength(3);
-    expect(panel().querySelector("[data-intake-win]")?.textContent).toBe(
+    expect(panel().querySelector("[data-sim-win]")?.textContent).toBe(
       "Cô Lan: Kho giữ đúng 22 thông báo, mỗi tờ hợp lệ một lần, và lần chạy thứ hai thêm 0 tờ. 10/10 câu đạt, tờ ngắn tb-09 vẫn còn trong kho, và 1 tờ có dữ liệu cá nhân vào kho đã che.",
     );
-    expect(panel().querySelector("[data-intake-diagnosis]")).toBeNull();
+    expect(panel().querySelector("[data-sim-diagnosis]")).toBeNull();
     expect(levelStars(readProgress(), "library", "library-intake")).toBe(3);
     expect(progressWrites()).toBe(1);
     arrange(STARTER);
@@ -140,20 +135,7 @@ describe("Chấm sao", () => {
 
   it("praises what the store shows, each clause from its own fact, never one key", () => {
     const view = gradeIntake(REFERENCE);
-    const win = (praise: typeof view.praise) => {
-      const { container, unmount } = render(
-        <IntakeGrade
-          view={{ ...view, praise }}
-          repeat={false}
-          stale={false}
-          quiet={false}
-          headingRef={createRef()}
-        />,
-      );
-      const text = container.querySelector("[data-intake-win]")?.textContent ?? "";
-      unmount();
-      return text;
-    };
+    const win = (praise: typeof view.praise) => words({ ...view, praise }).win;
     const base = win(view.praise);
     expect(base).toContain("Kho giữ đúng 22 thông báo, mỗi tờ hợp lệ một lần");
     expect(win({ ...view.praise, stored: 21 })).toContain("Kho giữ đúng 21 thông báo");
@@ -164,7 +146,7 @@ describe("Chấm sao", () => {
     expect(win({ ...view.praise, masked: 0 })).not.toContain("đã che");
     for (const text of [base, win({ ...view.praise, shortKept: false, masked: 0 })]) {
       expect(text).not.toMatch(/chìa khoá|chìa khóa|bí quyết|nhờ|việc khó nhất/u);
-      expect(text.replace(/^Cô Lan: /u, "").split(/(?<=\.)\s/u)).toHaveLength(2); // npc-cast
+      expect(text.split(/(?<=\.)\s/u)).toHaveLength(2); // npc-cast
     }
   });
 
@@ -173,34 +155,32 @@ describe("Chấm sao", () => {
     arrange(NAIVE["I-N3"]);
     grade();
     const verdicts = () =>
-      [
-        ...panel().querySelectorAll(
-          "[data-intake-star], [data-ops-stars], [data-intake-diagnosis]",
-        ),
-      ].map((node) => node.textContent);
+      [...panel().querySelectorAll("[data-sim-star], [data-ops-stars], [data-sim-diagnosis]")].map(
+        (node) => node.textContent,
+      );
     const first = verdicts();
-    expect(panel().querySelector("[data-intake-regrade]")).toBeNull();
+    expect(panel().querySelector("[data-sim-regrade]")).toBeNull();
     grade();
     expect(verdicts()).toEqual(first);
-    expect(panel().querySelector("[data-intake-regrade]")?.textContent).toContain(
+    expect(panel().querySelector("[data-sim-regrade]")?.textContent).toContain(
       "không được đếm cho gợi ý 3",
     );
     // A move or a knob that cannot act is not a new pipeline: Máy là chữ is off in I-N3.
     fireEvent.click(screen.getByRole("button", { name: "Đưa Máy là chữ xuống" }));
     grade();
     expect(verdicts()).toEqual(first);
-    expect(panel().querySelector("[data-intake-regrade]")).not.toBeNull();
+    expect(panel().querySelector("[data-sim-regrade]")).not.toBeNull();
     expect(readIntake().grades).toHaveLength(1);
   });
 
   it("says the result is the previous pipeline's once an edit changes it", () => {
     const { container } = show();
     grade();
-    expect(container.querySelector("[data-intake-stale]")).toBeNull();
+    expect(container.querySelector("[data-sim-stale]")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox", { name: "Bật Tem hạn" }));
-    expect(container.querySelector("[data-intake-stale]")?.textContent).toBe(GRADE_VI.stale);
+    expect(container.querySelector("[data-sim-stale]")?.textContent).toBe(GRADE_VI.stale);
     grade();
-    expect(container.querySelector("[data-intake-stale]")).toBeNull();
+    expect(container.querySelector("[data-sim-stale]")).toBeNull();
   });
 });
 
@@ -545,7 +525,7 @@ describe("the graded page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lật mặt sau" }));
     expect(container.querySelector("[style]")).toBeNull();
     expect(container.innerHTML).not.toContain("\u2014");
-    const page = container.querySelector("[data-intake-page]");
+    const page = container.querySelector("[data-sim-page]");
     if (!page) throw new Error("no page");
     // Verb-first, every button on the graded page.
     const labels = [...page.querySelectorAll("button")].map(

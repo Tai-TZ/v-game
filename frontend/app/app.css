@@ -233,6 +233,11 @@
   background: var(--color-surface);
 }
 
+/* The one title of a page. */
+@utility vg-page-title {
+  @apply font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight;
+}
+
 @layer base {
   /* Safe fallbacks in case a theme stylesheet fails to load. */
   :root {

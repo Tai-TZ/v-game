@@ -38,10 +38,10 @@ describe("the control room page", () => {
     const { container } = show();
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1.textContent).toBe("Phòng điều khiển");
-    expect(h1.parentElement?.querySelector("[data-cr-stamp]")?.textContent).toBe("Mô phỏng");
+    expect(h1.parentElement?.querySelector("[data-sim-stamp]")?.textContent).toBe("Mô phỏng");
     const order = [
-      "[data-cr-stamp]",
-      "[data-cr-npc-line]",
+      "[data-sim-stamp]",
+      "[data-sim-npc-line]",
       "[data-cr-rules]",
       "[data-cr-summary]",
       "[data-cr-table]",
@@ -50,10 +50,10 @@ describe("the control room page", () => {
     for (let i = 1; i < order.length; i += 1) {
       expect((order[i - 1] as Node).compareDocumentPosition(order[i] as Node) & 4).toBe(4);
     }
-    expect(container.querySelector("[data-cr-npc-line]")?.textContent).toBe(
+    expect(container.querySelector("[data-sim-npc-line]")?.textContent).toBe(
       "Máy không hỏng lúc nó sập. Máy hỏng từ lúc nó bắt đầu chậm mà không ai biết.",
     );
-    expect(container.querySelector("[data-ops-control-page]")).not.toBeNull();
+    expect(container.querySelector("[data-sim-page]")).not.toBeNull();
   });
 
   it("replays the sample on every add, edit and remove", () => {
@@ -154,7 +154,7 @@ describe("the control room page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Thêm luật" }));
     expect(container.querySelector("[style]")).toBeNull();
     expect(container.innerHTML).not.toContain("style=");
-    const page = container.querySelector("[data-ops-control-page]");
+    const page = container.querySelector("[data-sim-page]");
     const classes = [...(page?.querySelectorAll("[class]") ?? [])].map(
       (node) => node.getAttribute("class") ?? "",
     );
@@ -167,7 +167,7 @@ describe("the control room page", () => {
   it("passes axe's structural rules", async () => {
     const { container } = show();
     fireEvent.click(screen.getByRole("button", { name: "Xem biểu đồ" }));
-    const page = container.querySelector("[data-ops-control-page]");
+    const page = container.querySelector("[data-sim-page]");
     if (!page) throw new Error("no page");
     const result = await axe.run(page, {
       runOnly: {

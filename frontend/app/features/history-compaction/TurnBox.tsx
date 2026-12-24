@@ -24,7 +24,7 @@ export function TurnBox({
   return (
     <div data-hc-box={turn}>
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={`${id}-turn`} className="text-sm font-medium">
+        <label htmlFor={`${id}-turn`} className="text-sm">
           {BOX_VI.turn}
         </label>
         <span aria-hidden="true" className="text-sm font-semibold tabular-nums">

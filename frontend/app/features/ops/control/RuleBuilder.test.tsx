@@ -43,7 +43,7 @@ describe("the rule builder", () => {
     const slider = first.getByLabelText<HTMLInputElement>("Ngưỡng");
     expect(slider.type).toBe("range");
     expect(slider.getAttribute("aria-valuetext")).toBe("4.000 ms");
-    expect(card(container, 0).querySelector("[data-cr-value]")?.textContent).toBe("4.000 ms");
+    expect(card(container, 0).querySelector("[data-sim-value]")?.textContent).toBe("4.000 ms");
   });
 
   it("adds a card with focus on its first menu, and stops at 4 with the reason shown", () => {

@@ -3,14 +3,10 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { buttonClass } from "~/components/ui/button";
 
 import { failsAt, nextHint, targetStar, type OpsRecord, type StarNo } from "./ladder";
+import { SIM_HINTS_VI } from "./simCopy";
 
-/** A level's hint copy: the ladder's words, its three hints and what each lock waits for. */
+/** A level's three hints, and what the locks on the second and the third wait for. */
 export interface LadderCopy {
-  heading: string;
-  lede: (star: number) => string;
-  done: string;
-  open: (n: number) => string;
-  label: (n: number) => string;
   texts: readonly string[];
   lock2: string;
   lock3: (star: number, fails: number) => string;
@@ -20,7 +16,6 @@ export interface LadderCopy {
 export interface VariantCopy {
   heading: string;
   body: (star: number) => string;
-  passedBefore: string;
   button: string;
   pass: (star: number) => string;
   fail: (star: number) => string;
@@ -83,12 +78,14 @@ export function HintLadder({
     <section
       aria-labelledby="ops-hints"
       data-ops-hints=""
-      className="mt-8 max-w-prose vg-card p-4 chieu:hidden"
+      className="max-w-prose vg-card p-4 chieu:hidden"
     >
       <h2 id="ops-hints" className="text-lg font-semibold">
-        {copy.heading}
+        {SIM_HINTS_VI.heading}
       </h2>
-      <p className="mt-1 text-sm text-fg-muted">{star === null ? copy.done : copy.lede(star)}</p>
+      <p className="mt-1 text-sm text-fg-muted">
+        {star === null ? SIM_HINTS_VI.done : SIM_HINTS_VI.lede(star)}
+      </p>
       {opened > 0 && (
         <ol className="mt-3 space-y-3">
           {copy.texts.slice(0, opened).map((text, index) => (
@@ -98,7 +95,7 @@ export function HintLadder({
               tabIndex={-1}
               data-ops-hint={index + 1}
             >
-              <span className="font-semibold">{copy.label(index + 1)}: </span>
+              <span className="font-semibold">{SIM_HINTS_VI.label(index + 1)}: </span>
               {text}
             </li>
           ))}
@@ -114,7 +111,7 @@ export function HintLadder({
           }}
           className={buttonClass("secondary", "mt-3 motion-reduce:transition-none")}
         >
-          {copy.open(next)}
+          {SIM_HINTS_VI.open(next)}
         </button>
       )}
       {lock && (
@@ -128,7 +125,7 @@ export function HintLadder({
           <h3 className="font-semibold">{variantCopy.heading}</h3>
           <p className="mt-1 text-sm">{variantCopy.body(record.variant.star)}</p>
           {record.variant.passed && (
-            <p className="mt-1 text-sm text-fg-muted">{variantCopy.passedBefore}</p>
+            <p className="mt-1 text-sm text-fg-muted">{SIM_HINTS_VI.variantPassed}</p>
           )}
           <button
             type="button"

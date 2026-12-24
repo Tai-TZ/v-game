@@ -592,7 +592,7 @@ Vòng lặp duy nhất được phép là khối logo đang chờ trong màn ch�
 | Hạng mục | Giá trị |
 |---|---|
 | Font | `font-sans` (font của theme) |
-| Thang chữ | 12 (`text-xs`: nhãn, chip), 14 (`text-sm`: nút, gợi ý, tóm tắt), 16 (`text-base`: lời thoại), 18 (`text-lg`: tên khu trong thẻ), 30/36 (`text-3xl sm:text-4xl`: h1 trang khu). Đậm: 400 thân, 600 nút và nhãn, 700 tiêu đề |
+| Thang chữ | 12 (`text-xs`: nhãn, chip), 14 (`text-sm`: nút, gợi ý, tóm tắt), 16 (`text-base`: lời thoại), 18 (`text-lg`: tên khu trong thẻ), 30/36 (`text-3xl sm:text-4xl`: h1 trang khu). Đậm: 400 thân, 600 nút và nhãn, 700 tiêu đề; không dùng 500 (sửa 2026-12-24). Tên trang và tên màn dùng `vg-page-title` |
 | Khoảng cách | bội số 4/8: lề ngoài `16` (mobile) / `24` (`lg`), padding panel `16` / `20`, gap `8`, `12`, `16` |
 | Bo góc | `rounded-sm` cho nút, chip, nhãn, huy hiệu; `rounded-md` cho panel, sheet, thẻ |
 | Độ nổi | viền, không bóng: panel trên cảnh dùng `bg-surface border border-line-strong`; thẻ trong trang dùng `border-line` |

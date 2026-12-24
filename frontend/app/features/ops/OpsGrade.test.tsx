@@ -73,7 +73,7 @@ function setConfig(c: OpsConfig) {
 const gradeButton = () => screen.getByRole("button", { name: "Chấm trên 3 đêm ẩn" });
 const grade = () => fireEvent.click(gradeButton());
 const panel = () => {
-  const node = document.querySelector<HTMLElement>("[data-ops-grade]");
+  const node = document.querySelector<HTMLElement>("[data-sim-grade]");
   if (!node) throw new Error("no grade panel");
   return node;
 };
@@ -83,11 +83,11 @@ const openHint = (n: number) =>
 describe("grading on the hidden nights", () => {
   it("fails the starter with totals only: no hidden seed or single night's number in the DOM", () => {
     const { container } = show();
-    expect(container.querySelector("[data-ops-grade]")).toBeNull();
+    expect(container.querySelector("[data-sim-grade]")).toBeNull();
     grade();
     expect(panel().querySelector("[data-ops-stars]")?.textContent).toBe("0/3 sao");
     expect(
-      [...panel().querySelectorAll("[data-ops-star]")].map((n) => n.getAttribute("data-pass")),
+      [...panel().querySelectorAll("[data-sim-star]")].map((n) => n.getAttribute("data-pass")),
     ).toEqual(["false", "false", "false"]);
     expect(panel().textContent).toContain("Các đêm ẩn có tải và thời điểm lỗi khác đêm mẫu.");
     const html = container.innerHTML;
@@ -111,7 +111,7 @@ describe("grading on the hidden nights", () => {
       }
     }
     // Anh Tùng reads the sample night.
-    expect(panel().querySelector('[data-ops-diagnosis-line="retry_storm"]')).not.toBeNull();
+    expect(panel().querySelector('[data-sim-line="retry_storm"]')).not.toBeNull();
   });
 
   it("moves focus to the result heading, on a re-grade too", () => {
@@ -131,13 +131,13 @@ describe("grading on the hidden nights", () => {
     grade();
     expect(panel().querySelector("[data-ops-stars]")?.textContent).toBe("3/3 sao");
     // The praise is about the hidden nights: beside the stars, not in the sample's diagnosis.
-    expect(panel().querySelector("[data-ops-win]")?.textContent).toBe(
+    expect(panel().querySelector("[data-sim-win]")?.textContent).toBe(
       "Anh Tùng: Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Biết chờ đúng hẹn của 429 là việc khó nhất của người trực ca.",
     );
-    expect(panel().querySelector("[data-ops-diagnosis] [data-ops-win]")).toBeNull();
+    expect(panel().querySelector("[data-sim-diagnosis] [data-sim-win]")).toBeNull();
     // The reference's sample night has nothing to diagnose: no empty box under the stars.
     expect(diagnose(simulate(REFERENCE, SAMPLE_SEED))).toEqual([]);
-    expect(panel().querySelector("[data-ops-diagnosis]")).toBeNull();
+    expect(panel().querySelector("[data-sim-diagnosis]")).toBeNull();
     expect(levelStars(readProgress(), "operations", "ops-rush-hour")).toBe(3);
     expect(progressWrites()).toBe(1);
     setConfig(STARTER);
@@ -160,7 +160,7 @@ describe("grading on the hidden nights", () => {
     });
     grade();
     expect(panel().querySelector("[data-ops-stars]")?.textContent).toBe("3/3 sao");
-    const win = panel().querySelector("[data-ops-win]")?.textContent ?? "";
+    const win = panel().querySelector("[data-sim-win]")?.textContent ?? "";
     expect(win).toBe(
       "Anh Tùng: Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Giữ số lần thử lại dưới mức bão là việc khó của người trực ca.",
     );
@@ -172,10 +172,10 @@ describe("grading on the hidden nights", () => {
     setConfig(NAIVE["G-N3"]);
     grade();
     expect(panel().querySelector("[data-ops-stars]")?.textContent).toBe("3/3 sao");
-    const diagnosis = panel().querySelector("[data-ops-diagnosis]");
-    expect(diagnosis?.querySelector('[data-ops-diagnosis-line="late_fallback"]')).not.toBeNull();
-    expect(diagnosis?.querySelector("[data-ops-win]")).toBeNull();
-    const win = panel().querySelector("[data-ops-win]");
+    const diagnosis = panel().querySelector("[data-sim-diagnosis]");
+    expect(diagnosis?.querySelector('[data-sim-line="late_fallback"]')).not.toBeNull();
+    expect(diagnosis?.querySelector("[data-sim-win]")).toBeNull();
+    const win = panel().querySelector("[data-sim-win]");
     expect(win).not.toBeNull();
     expect((win as Node).compareDocumentPosition(diagnosis as Node) & 4).toBe(4);
   });
@@ -184,26 +184,26 @@ describe("grading on the hidden nights", () => {
     show();
     setConfig(NAIVE["G-N4"]);
     grade();
-    expect(panel().querySelector("[data-ops-sample-only]")?.textContent).toBe(
+    expect(panel().querySelector("[data-sim-sample-only]")?.textContent).toBe(
       "Sao 1, Sao 2, Sao 3 đạt trên đêm mẫu. Đêm mẫu ổn nhưng các đêm ẩn thì không: lỗi và tải rơi vào lúc khác.",
     );
     setConfig(REFERENCE);
     grade();
-    expect(panel().querySelector("[data-ops-sample-only]")).toBeNull();
+    expect(panel().querySelector("[data-sim-sample-only]")).toBeNull();
   });
 
   it("re-grades an unchanged config to the same result, and says it does not count", () => {
     show();
     grade();
     const verdicts = () =>
-      [...panel().querySelectorAll("[data-ops-star], [data-ops-stars], [data-ops-diagnosis]")].map(
+      [...panel().querySelectorAll("[data-sim-star], [data-ops-stars], [data-sim-diagnosis]")].map(
         (node) => node.textContent,
       );
     const first = verdicts();
-    expect(panel().querySelector("[data-ops-regrade]")).toBeNull();
+    expect(panel().querySelector("[data-sim-regrade]")).toBeNull();
     grade();
     expect(verdicts()).toEqual(first);
-    expect(panel().querySelector("[data-ops-regrade]")?.textContent).toContain(
+    expect(panel().querySelector("[data-sim-regrade]")?.textContent).toContain(
       "không được đếm cho gợi ý 3",
     );
     expect(readOps(LEVEL.id).grades).toHaveLength(1);
@@ -212,13 +212,13 @@ describe("grading on the hidden nights", () => {
   it("says the result is the previous config's once a knob moves", () => {
     show();
     grade();
-    expect(panel().querySelector("[data-ops-stale]")).toBeNull();
+    expect(panel().querySelector("[data-sim-stale]")).toBeNull();
     toggle("warmup", true);
-    expect(panel().querySelector("[data-ops-stale]")?.textContent).toBe(
+    expect(panel().querySelector("[data-sim-stale]")?.textContent).toBe(
       "Kết quả của cấu hình trước khi bạn chỉnh. Chấm lại để xem cấu hình mới.",
     );
     grade();
-    expect(panel().querySelector("[data-ops-stale]")).toBeNull();
+    expect(panel().querySelector("[data-sim-stale]")).toBeNull();
   });
 });
 
@@ -398,7 +398,7 @@ describe("the graded page", () => {
     openHint(2);
     fireEvent.click(screen.getByRole("button", { name: "Lật mặt sau" }));
     expect(container.querySelector("[style]")).toBeNull();
-    const page = container.querySelector("[data-ops-page]");
+    const page = container.querySelector("[data-sim-page]");
     if (!page) throw new Error("no page");
     const result = await axe.run(page, {
       runOnly: {

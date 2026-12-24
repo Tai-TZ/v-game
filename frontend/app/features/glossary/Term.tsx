@@ -49,7 +49,7 @@ function TermCard({
       aria-label={`Giải nghĩa: ${term.term}`}
       data-term-card={term.id}
       // Under 24 px nothing is legible from the back of a room: text-sm is 24.5 px there.
-      className="mt-2 block max-w-full rounded-md border border-line bg-surface p-3 text-left text-sm font-normal text-fg sm:max-w-sm chieu:text-base chieu:sm:max-w-xl"
+      className="mt-2 block max-w-full rounded-md border border-line bg-surface p-3 text-left text-sm font-normal whitespace-normal text-fg sm:max-w-sm chieu:text-base chieu:sm:max-w-xl"
     >
       <span className="block font-semibold">{term.term}</span>
       {term.aka.length > 0 && (
@@ -80,11 +80,18 @@ function TermCard({
 export function Term({
   id,
   children,
+  after,
   host = null,
   chip = false,
 }: {
   id: string;
   children?: ReactNode;
+  /**
+   * The punctuation right after the word, "," or ")". A button is one box to the line breaker,
+   * which may break on either side of it: a comma left in the text that follows can start the
+   * next line by itself. Given here it stays with the word, and reads and copies the same.
+   */
+  after?: string | undefined;
   /**
    * The word is a topic chip's whole text, a line of 16 px: the button takes a 24 px target out
    * of the chip's own padding (same size of chip), as a target of a pointer should.
@@ -133,11 +140,19 @@ export function Term({
     };
   }, [open]);
 
-  if (!term) return <>{children}</>;
+  if (!term)
+    return (
+      <>
+        {children}
+        {after}
+      </>
+    );
   const shown = open ? <TermCard term={term} id={cardId} ref={card} /> : null;
 
   return (
-    <span ref={root}>
+    // With `after`, a line may end inside the word (one longer than its column) or inside the card,
+    // never between the word and its marks.
+    <span ref={root} className={after ? "whitespace-nowrap" : undefined}>
       <button
         ref={button}
         type="button"
@@ -145,16 +160,21 @@ export function Term({
         aria-expanded={open}
         aria-controls={open ? cardId : undefined}
         onClick={() => setOpen(!open)}
-        className={`cursor-pointer rounded-sm underline decoration-dotted decoration-2 underline-offset-4 hover:bg-brand-tint aria-expanded:bg-brand-tint ${
+        className={`cursor-pointer rounded-sm whitespace-normal underline decoration-dotted decoration-2 underline-offset-4 hover:bg-brand-tint aria-expanded:bg-brand-tint ${
           chip ? "-my-1 inline-flex min-h-6 items-center" : ""
         }`}
       >
         {children ?? term.term}
       </button>
+      {after}
       {host && shown ? createPortal(shown, host) : shown}
     </span>
   );
 }
+
+/** The marks a text opens with. After a Term they are the Term's to hold (its `after`). */
+const marksOf = (part: Part | undefined) =>
+  typeof part === "string" ? (/^[\p{P}\p{S}]+/u.exec(part)?.[0] ?? "") : "";
 
 /** A text with its marked words as Terms (see `splitTerms`). */
 export function TermParts({
@@ -166,15 +186,16 @@ export function TermParts({
 }) {
   return (
     <>
-      {parts.map((part, at) =>
-        typeof part === "string" ? (
-          part
-        ) : (
-          <Term key={at} id={part.id} host={host}>
-            {part.text}
-          </Term>
-        ),
-      )}
+      {parts.map((part, at) => {
+        if (typeof part !== "string") {
+          return (
+            <Term key={at} id={part.id} host={host} after={marksOf(parts[at + 1])}>
+              {part.text}
+            </Term>
+          );
+        }
+        return typeof parts[at - 1] === "object" ? part.slice(marksOf(part).length) : part;
+      })}
     </>
   );
 }

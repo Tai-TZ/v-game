@@ -28,7 +28,7 @@ const has = (selector: string) => document.querySelector(selector) !== null;
 const click = (selector: string) => fireEvent.click(get(selector));
 const slide = (selector: string, value: number) =>
   fireEvent.change(get(selector), { target: { value: String(value) } });
-const grade = () => click("[data-hc-grade-button]");
+const grade = () => click("[data-sim-grade-button]");
 /** From the starter to hint 3's settings. */
 const solve = () => {
   for (const field of ["rang_buoc", "dinh_chinh", "cau_hoi_mo"])

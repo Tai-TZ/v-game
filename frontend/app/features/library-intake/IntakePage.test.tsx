@@ -50,22 +50,22 @@ describe("Cổng nạp liệu's page", () => {
     const { q, all, text } = show();
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1.textContent).toBe("Cổng nạp liệu");
-    expect(h1.parentElement?.querySelector("[data-intake-stamp]")?.textContent).toBe("Mô phỏng");
+    expect(h1.parentElement?.querySelector("[data-sim-stamp]")?.textContent).toBe("Mô phỏng");
     expect(all("[data-intake-complaints] li").map((li) => li.textContent)).toEqual([
       ...PAGE_VI.complaints,
     ]);
     expect(PAGE_VI.complaints).toHaveLength(3);
-    expect(text('[data-intake-npc-line="apprentice"]')).toBe(
+    expect(text('[data-sim-npc-line="apprentice"]')).toBe(
       "Em nạp hết cho nhanh ạ. Lọc làm gì cho mất công.",
     );
-    expect(text('[data-intake-npc-line="librarian"]')).toBe(
+    expect(text('[data-sim-npc-line="librarian"]')).toBe(
       "Trợ lý không bịa đâu. Nó đọc đúng những gì mình đưa vào.",
     );
-    expect(q('[data-intake-npc-line="librarian"]')?.previousElementSibling?.textContent).toBe(
-      `${NPC_VI.librarian.name}, thủ thư ca tối`,
+    expect(q('[data-sim-npc-line="librarian"]')?.previousElementSibling?.textContent).toBe(
+      `${NPC_VI.librarian.name} · ${NPC_VI.librarian.role}`,
     );
     const order = [
-      "[data-intake-stamp]",
+      "[data-sim-stamp]",
       "[data-intake-complaints]",
       "[data-intake-conveyor]",
       "[data-intake-run]",
@@ -259,7 +259,7 @@ describe("Cổng nạp liệu's page", () => {
     fireEvent.click(screen.getByRole("button", { name: PROBE_VI.button }));
     expect(container.querySelector("[style]")).toBeNull();
     expect(container.innerHTML).not.toContain("style=");
-    const page = container.querySelector("[data-intake-page]");
+    const page = container.querySelector("[data-sim-page]");
     const classes = [...(page?.querySelectorAll("[class]") ?? [])].map(
       (node) => node.getAttribute("class") ?? "",
     );
@@ -274,7 +274,7 @@ describe("Cổng nạp liệu's page", () => {
     run();
     fireEvent.click(screen.getByRole("button", { name: PROBE_VI.button }));
     expect(container.textContent).not.toContain("\u2014");
-    const page = container.querySelector("[data-intake-page]");
+    const page = container.querySelector("[data-sim-page]");
     const labels = [...(page?.querySelectorAll("button") ?? [])].map(
       (b) => b.getAttribute("aria-label") ?? b.textContent,
     );
@@ -289,7 +289,7 @@ describe("Cổng nạp liệu's page", () => {
     run();
     run();
     fireEvent.click(screen.getByRole("button", { name: PROBE_VI.button }));
-    const page = container.querySelector("[data-intake-page]");
+    const page = container.querySelector("[data-sim-page]");
     if (!page) throw new Error("no page");
     const result = await axe.run(page, {
       runOnly: {

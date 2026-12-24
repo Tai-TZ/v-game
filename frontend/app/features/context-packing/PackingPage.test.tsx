@@ -29,7 +29,7 @@ const click = (selector: string) => fireEvent.click(get(selector));
 const choose = (value: string) => click(`[data-cp-choice="${value}"]`);
 const slide = (name: string, value: number) =>
   fireEvent.change(get(`[data-cp-slider="${name}"]`), { target: { value: String(value) } });
-const grade = () => click("[data-cp-grade-button]");
+const grade = () => click("[data-sim-grade-button]");
 /** From the starter to hint 3's settings. */
 const solve = () => {
   choose("con_hieu_luc");

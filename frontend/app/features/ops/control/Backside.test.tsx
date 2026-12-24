@@ -34,7 +34,7 @@ const requirements = (toml: string): string[] =>
 
 describe("Lật mặt sau", () => {
   it("lays out the burn rate, symptoms, labels and V-Game, in that order", () => {
-    const { container } = render(<Backside id="side" />);
+    const { container } = render(<Backside />);
     expect([...container.querySelectorAll("h2, h3")].map((h) => h.textContent)).toEqual([
       "Mặt sau: ngoài đời thật",
       "Báo động theo tốc độ đốt ngân sách lỗi",
@@ -55,7 +55,7 @@ describe("Lật mặt sau", () => {
   });
 
   it("says what V-Game watches, each line as the repository's config has it", () => {
-    const { container } = render(<Backside id="side" />);
+    const { container } = render(<Backside />);
     const vgame = [...container.querySelectorAll("[data-cr-vgame] li")].map((li) => li.textContent);
     expect(vgame).toEqual([...CONTROL_BACKSIDE_VI.vgame]);
     const [rules, metrics, logs, byHand, nearest] = vgame;

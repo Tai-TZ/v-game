@@ -67,7 +67,7 @@ function StoreRun({
           <p className="mt-1 text-sm text-fg-muted">{STORE_VI.empty}</p>
         ) : (
           <details className="mt-2 text-sm">
-            <summary className="min-h-11 cursor-pointer py-2.5 font-medium text-brand">
+            <summary className="min-h-11 cursor-pointer py-2.5 font-semibold text-brand">
               {STORE_VI.list}
             </summary>
             <p className="font-mono text-xs leading-relaxed break-words">

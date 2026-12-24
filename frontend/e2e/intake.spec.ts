@@ -40,9 +40,9 @@ for (const viewport of VIEWPORTS) {
       });
       await page.goto(LEVEL);
       await expect(page.getByRole("heading", { level: 1, name: "Cổng nạp liệu" })).toBeVisible();
-      await expect(page.locator("[data-intake-stamp]")).toHaveText("Mô phỏng");
+      await expect(page.locator("[data-sim-stamp]")).toHaveText("Mô phỏng");
       await expect(page.locator("[data-intake-station]")).toHaveCount(7);
-      await expect(page.locator('[data-intake-npc-line="apprentice"]')).toHaveText(
+      await expect(page.locator('[data-sim-npc-line="apprentice"]')).toHaveText(
         "Em nạp hết cho nhanh ạ. Lọc làm gì cho mất công.",
       );
       expect(asked.filter((path) => !path.startsWith("/api/health"))).toEqual([]);
@@ -188,7 +188,7 @@ async function buildReferenceByKeyboard(page: Page) {
   }
   await station("min_words").locator('[data-intake-field="min"]').focus();
   await page.keyboard.press("ArrowRight");
-  await expect(station("min_words").locator("[data-intake-min]")).toHaveText("5 chữ");
+  await expect(station("min_words").locator("[data-sim-value]")).toHaveText("5 chữ");
   await page.getByRole("radio", { name: "Nối thêm" }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: "Ghi đè theo mã" })).toBeChecked();
@@ -210,24 +210,24 @@ for (const viewport of VIEWPORTS) {
       await gradeButton.click();
       await expect(result).toBeFocused();
       await expect(page.locator("[data-ops-stars]")).toHaveText("0/3 sao");
-      await expect(page.locator('[data-intake-star="1"]')).toHaveAttribute("data-pass", "false");
-      await expect(page.locator('[data-intake-evidence="1"]')).toHaveText(
+      await expect(page.locator('[data-sim-star="1"]')).toHaveAttribute("data-pass", "false");
+      await expect(page.locator('[data-sim-evidence="1"]')).toHaveText(
         "4/10 câu đạt: câu mẫu 0/3, câu ẩn 4/5, câu bẫy 0/2.",
       );
-      await expect(page.locator('[data-intake-diagnosis-line="expired_in_top"]')).toContainText(
+      await expect(page.locator('[data-sim-line="expired_in_top"]')).toContainText(
         "Câu #1 nhận tb-04",
       );
       await expect(page.getByRole("button", { name: "Mở gợi ý 1" })).toBeVisible();
       expect(await sideways(page)).toBe(0);
 
       await buildReferenceByKeyboard(page);
-      await expect(page.locator("[data-intake-stale]")).toBeVisible();
+      await expect(page.locator("[data-sim-stale]")).toBeVisible();
       await gradeButton.focus();
       await page.keyboard.press("Enter");
       await expect(result).toBeFocused();
       await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
-      await expect(page.locator('[data-intake-star][data-pass="true"]')).toHaveCount(3);
-      await expect(page.locator("[data-intake-win]")).toContainText(
+      await expect(page.locator('[data-sim-star][data-pass="true"]')).toHaveCount(3);
+      await expect(page.locator("[data-sim-win]")).toContainText(
         "Kho giữ đúng 22 thông báo, mỗi tờ hợp lệ một lần",
       );
       expect(await sideways(page)).toBe(0);
@@ -279,7 +279,7 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole("button", { name: "Mở gợi ý 2" }).click();
       await expect(page.locator("[data-ops-hint-lock]")).toContainText("đang có 1/3");
 
-      const flip = page.locator("[data-intake-backside-toggle]");
+      const flip = page.locator("[data-sim-backside-toggle]");
       await expect(flip).toHaveText("Lật mặt sau");
       await flip.click();
       await expect(flip).toHaveAttribute("aria-expanded", "true");
@@ -316,13 +316,13 @@ for (const viewport of VIEWPORTS) {
       await buildReferenceByKeyboard(page);
       await page.getByRole("button", { name: "Chấm sao", exact: true }).click();
       await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
-      await expect(page.locator("[data-intake-grade]")).toContainText("Chế độ chiếu");
+      await expect(page.locator("[data-sim-grade]")).toContainText("Chế độ chiếu");
       // R3: no hints on the room's screen, the variant included; the grade still shows.
       await expect(page.locator("[data-ops-hints]")).toBeHidden();
       await expect(page.getByRole("button", { name: "Mở gợi ý 1" })).toBeHidden();
       await page.getByRole("button", { name: "Xem dòng dõi" }).click();
       await page.getByRole("button", { name: "Lật mặt sau" }).click();
-      await expect(page.locator("[data-intake-backside]")).toBeVisible();
+      await expect(page.locator("[data-sim-backside]")).toBeVisible();
       const writes = await page.evaluate(
         () => (window as unknown as { __writes: string[] }).__writes,
       );

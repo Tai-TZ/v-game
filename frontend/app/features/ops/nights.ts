@@ -7,6 +7,7 @@
 
 import { HIDDEN_SEEDS, VARIANT_SEED, type OpsConfig } from "./config";
 import { diagnose, type DiagnosisLine } from "./diagnose";
+import { starOf } from "./gated";
 import { grade, STAR_RULES, type Grade } from "./grade";
 import { configKey, type StarNo } from "./ladder";
 import { simulate, type SimResult } from "./simulate";
@@ -58,9 +59,6 @@ export function totalsPass(totals: Totals, star: StarNo): boolean {
       );
   }
 }
-
-export const starOf = (g: Pick<Grade, "s1" | "s2" | "s3">, star: StarNo): boolean =>
-  star === 1 ? g.s1 : star === 2 ? g.s2 : g.s3;
 
 export interface NightsGrade {
   key: string;

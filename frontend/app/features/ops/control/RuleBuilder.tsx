@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, type ReactElement, type ReactNode } from "rea
 
 import { buttonClass } from "~/components/ui/button";
 
+import { Slider } from "../SimKnobs";
 import { HOLDS, KINDS, METRICS, WINDOWS, type Rule } from "./config";
 import { HOLD_VI, KIND_VI, METRIC_VI, RULES_VI, thresholdText, WINDOW_VI } from "./copy";
 import { addRule, canAdd, domainOf, removeRule, replaceRule } from "./ruleEdit";
@@ -39,50 +40,56 @@ export function RuleBuilder({
   return (
     <div data-cr-rules="" className="mt-4">
       {rules.length === 0 && (
-        <p data-cr-no-rules="" className="text-sm text-fg-muted">
+        <p data-cr-no-rules="" className="mb-4 text-sm text-fg-muted">
           {RULES_VI.empty}
         </p>
       )}
-      <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {rules.map((rule, index) => (
-          <li key={index} className="min-w-0">
-            <RuleCard
-              index={index}
-              rule={rule}
-              firstRef={(node) => {
-                firstFields.current[index] = node;
-              }}
-              onEdit={(patch) => onChange(replaceRule(rules, index, patch))}
-              onRemove={() => {
-                focus.current = "add";
-                onChange(removeRule(rules, index));
-              }}
-            />
-          </li>
+          <RuleCard
+            key={index}
+            index={index}
+            rule={rule}
+            firstRef={(node) => {
+              firstFields.current[index] = node;
+            }}
+            onEdit={(patch) => onChange(replaceRule(rules, index, patch))}
+            onRemove={() => {
+              focus.current = "add";
+              onChange(removeRule(rules, index));
+            }}
+          />
         ))}
-      </ol>
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
-        {/* At the cap the button is disabled with the reason beside it, never hidden. */}
-        <button
-          ref={addRef}
-          type="button"
-          data-cr-add=""
-          disabled={full}
-          aria-describedby={full ? fullNote : undefined}
-          onClick={() => {
-            if (!canAdd(rules)) return;
-            focus.current = "new";
-            onChange(addRule(rules));
-          }}
-          className={buttonClass("secondary", "motion-reduce:transition-none")}
+        {/* The next card's place. At the cap the button is disabled with the reason beside it,
+            never hidden. */}
+        <div
+          className={
+            full
+              ? "col-span-full flex flex-wrap items-center gap-x-4 gap-y-2"
+              : "mt-2.5 grid place-items-center rounded-md border-2 border-dashed border-line-strong p-4"
+          }
         >
-          {RULES_VI.add}
-        </button>
-        {full && (
-          <p id={fullNote} data-cr-full="" className="text-sm text-fg-muted">
-            {RULES_VI.full}
-          </p>
-        )}
+          <button
+            ref={addRef}
+            type="button"
+            data-cr-add=""
+            disabled={full}
+            aria-describedby={full ? fullNote : undefined}
+            onClick={() => {
+              if (!canAdd(rules)) return;
+              focus.current = "new";
+              onChange(addRule(rules));
+            }}
+            className={buttonClass("secondary", "motion-reduce:transition-none")}
+          >
+            {RULES_VI.add}
+          </button>
+          {full && (
+            <p id={fullNote} data-cr-full="" className="text-sm text-fg-muted">
+              {RULES_VI.full}
+            </p>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -103,9 +110,8 @@ function RuleCard({
 }): ReactElement {
   const id = useId();
   const domain = domainOf(rule);
-  const text = thresholdText(rule);
   return (
-    <fieldset data-cr-rule={index} className="h-full min-w-0 vg-card px-4 pt-1 pb-4">
+    <fieldset data-cr-rule={index} className="min-w-0 vg-card px-4 pt-1 pb-4">
       <legend className="px-1 text-sm font-semibold">{RULES_VI.card(index)}</legend>
       <div className="space-y-3">
         <Field id={`${id}-metric`} label={RULES_VI.metric}>
@@ -145,33 +151,16 @@ function RuleCard({
             </p>
           )}
         </Field>
-        <div>
-          <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor={`${id}-threshold`} className="text-sm font-medium">
-              {RULES_VI.threshold[rule.kind]}
-            </label>
-            {/* Not an <output>: that is a live region, and aria-valuetext already speaks it. */}
-            <span
-              aria-hidden="true"
-              data-cr-value=""
-              className="shrink-0 text-sm font-semibold tabular-nums"
-            >
-              {text}
-            </span>
-          </div>
-          <input
-            id={`${id}-threshold`}
-            type="range"
-            data-cr-field="threshold"
-            min={domain.min}
-            max={domain.max}
-            step={domain.step}
-            value={rule.threshold}
-            aria-valuetext={text}
-            onChange={(event) => onEdit({ threshold: Number(event.currentTarget.value) })}
-            className="h-11 w-full cursor-pointer accent-brand"
-          />
-        </div>
+        <Slider
+          data-cr-field="threshold"
+          label={RULES_VI.threshold[rule.kind]}
+          text={thresholdText(rule)}
+          min={domain.min}
+          max={domain.max}
+          step={domain.step}
+          value={rule.threshold}
+          onChange={(threshold) => onEdit({ threshold })}
+        />
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
           <Field id={`${id}-window`} label={RULES_VI.window}>
             <select
@@ -225,7 +214,7 @@ function RuleCard({
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-sm">
         {label}
       </label>
       {children}

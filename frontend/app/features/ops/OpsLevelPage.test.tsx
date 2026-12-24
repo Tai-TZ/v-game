@@ -31,10 +31,10 @@ describe("the rush-hour page", () => {
     const { container } = show();
     const h1 = screen.getByRole("heading", { level: 1 });
     expect(h1.textContent).toBe("Giờ cao điểm");
-    expect(h1.parentElement?.querySelector("[data-ops-stamp]")?.textContent).toBe("Mô phỏng");
+    expect(h1.parentElement?.querySelector("[data-sim-stamp]")?.textContent).toBe("Mô phỏng");
     const order = [
-      "[data-ops-stamp]",
-      "[data-ops-npc-line]",
+      "[data-sim-stamp]",
+      "[data-sim-npc-line]",
       "[data-ops-knobs]",
       "[data-ops-cards]",
       "[data-ops-board]",
@@ -45,7 +45,7 @@ describe("the rush-hour page", () => {
       // DOCUMENT_POSITION_FOLLOWING: the next one comes after the previous one.
       expect(before.compareDocumentPosition(order[i] as Node) & 4).toBe(4);
     }
-    expect(container.querySelector("[data-ops-npc-line]")?.textContent).toBe(
+    expect(container.querySelector("[data-sim-npc-line]")?.textContent).toBe(
       "Máy không sập vì đông người. Máy sập vì ai cũng bấm lại cùng một lúc.",
     );
   });
@@ -66,7 +66,7 @@ describe("the rush-hour page", () => {
       "trước: 52,0 s",
     );
     expect(container.querySelector("[data-ops-ghost]")).not.toBeNull();
-    expect(container.querySelector('[data-ops-page] [role="status"]')?.textContent).toBe(
+    expect(container.querySelector('[data-sim-page] [role="status"]')?.textContent).toBe(
       `Đã chạy lại. Trả lời trong 20 s: ${cardValue(container, "answered")}. P95: ${p95}. ${expected.stats.providerCalls} lời gọi provider.`,
     );
   });
@@ -117,7 +117,7 @@ describe("the rush-hour page", () => {
 
   it("moves nothing with reduced motion: no animation, and every transition is cut", () => {
     const { container } = show();
-    const page = container.querySelector("[data-ops-page]");
+    const page = container.querySelector("[data-sim-page]");
     const classes = [...(page?.querySelectorAll("[class]") ?? [])].map(
       (node) => node.getAttribute("class") ?? "",
     );
@@ -132,7 +132,7 @@ describe("the rush-hour page", () => {
   it("passes axe's structural rules", async () => {
     const { container } = show();
     fireEvent.click(screen.getByRole("button", { name: "Xem biểu đồ" }));
-    const page = container.querySelector("[data-ops-page]");
+    const page = container.querySelector("[data-sim-page]");
     if (!page) throw new Error("no page");
     const result = await axe.run(page, {
       runOnly: {

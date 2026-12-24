@@ -47,7 +47,7 @@ for (const viewport of VIEWPORTS) {
       });
       await page.goto(LEVEL);
       await expect(page.getByRole("heading", { level: 1, name: "Giờ cao điểm" })).toBeVisible();
-      await expect(page.locator("[data-ops-stamp]")).toHaveText("Mô phỏng");
+      await expect(page.locator("[data-sim-stamp]")).toHaveText("Mô phỏng");
       await expect(page.locator("[data-ops-board] tbody tr")).toHaveCount(10);
       await expect(cardValue(page, "p95")).toHaveText("52,0 s");
       expect(asked.filter((path) => !path.startsWith("/api/health"))).toEqual([]);
@@ -194,8 +194,8 @@ for (const viewport of VIEWPORTS) {
       await gradeButton.click();
       await expect(result).toBeFocused();
       await expect(page.locator("[data-ops-stars]")).toHaveText("0/3 sao");
-      await expect(page.locator('[data-ops-star="1"]')).toHaveAttribute("data-pass", "false");
-      await expect(page.locator('[data-ops-diagnosis-line="retry_storm"]')).toBeVisible();
+      await expect(page.locator('[data-sim-star="1"]')).toHaveAttribute("data-pass", "false");
+      await expect(page.locator('[data-sim-line="retry_storm"]')).toBeVisible();
       await expect(page.getByRole("button", { name: "Mở gợi ý 1" })).toBeVisible();
 
       await setReferenceByKeyboard(page);
@@ -203,7 +203,7 @@ for (const viewport of VIEWPORTS) {
       await page.keyboard.press("Enter");
       await expect(result).toBeFocused();
       await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
-      await expect(page.locator("[data-ops-win]")).toBeVisible();
+      await expect(page.locator("[data-sim-win]")).toBeVisible();
       expect(await sideways(page)).toBe(0);
 
       // The stars outlive a reload, and the zone's level list shows them.
@@ -230,7 +230,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator("[data-ops-board] thead th[data-ops-hint]")).toHaveCount(2);
       await expect(page.locator("[data-ops-hint-lock]")).toContainText("đang có 1/3");
 
-      const flip = page.locator("[data-ops-backside-toggle]");
+      const flip = page.locator("[data-sim-backside-toggle]");
       await expect(flip).toHaveText("Lật mặt sau");
       await flip.click();
       await expect(flip).toHaveAttribute("aria-expanded", "true");
@@ -266,7 +266,7 @@ for (const viewport of VIEWPORTS) {
       await setReferenceByKeyboard(page);
       await page.getByRole("button", { name: "Chấm trên 3 đêm ẩn" }).click();
       await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
-      await expect(page.locator("[data-ops-grade]")).toContainText("Chế độ chiếu");
+      await expect(page.locator("[data-sim-grade]")).toContainText("Chế độ chiếu");
       // R3: no hints on the room's screen, the variant included; the grade still shows.
       await expect(page.locator("[data-ops-hints]")).toBeHidden();
       await expect(page.getByRole("button", { name: "Mở gợi ý 1" })).toBeHidden();
@@ -337,7 +337,7 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole("link", { name: "Vào màn Phòng điều khiển" }).click();
       await expect(page).toHaveURL(/\/play\/operations\/ops-control-room$/);
       await expect(page.getByRole("heading", { level: 1, name: "Phòng điều khiển" })).toBeVisible();
-      await expect(page.locator("[data-cr-stamp]")).toHaveText("Mô phỏng");
+      await expect(page.locator("[data-sim-stamp]")).toHaveText("Mô phỏng");
       expect(await sideways(page)).toBe(0);
       expect(consoleErrors).toEqual([]);
     });
@@ -386,8 +386,8 @@ for (const viewport of VIEWPORTS) {
       await page.getByRole("link", { name: "Vào màn Phòng điều khiển" }).click();
       await expect(page).toHaveURL(/\/play\/operations\/ops-control-room$/);
       await expect(page.getByRole("heading", { level: 1, name: "Phòng điều khiển" })).toBeVisible();
-      await expect(page.locator("[data-ops-control-page]")).toBeVisible();
-      await expect(page.locator("[data-ops-page]")).toHaveCount(0);
+      await expect(page.locator("[data-cr-rules]")).toBeVisible();
+      await expect(page.locator("[data-ops-board]")).toHaveCount(0);
       expect(await sideways(page)).toBe(0);
     });
 

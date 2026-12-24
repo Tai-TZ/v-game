@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import axe from "axe-core";
-import { createElement, createRef } from "react";
+import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderLesson } from "~/features/micro/test-render";
@@ -16,8 +16,7 @@ import {
   WORKED_EXAMPLE,
   type Rule,
 } from "./config";
-import ControlRoomPage from "./ControlRoomPage";
-import { ControlGrade } from "./ControlGrade";
+import ControlRoomPage, { words } from "./ControlRoomPage";
 import { gradeNights, nightOf, ruleSetKey } from "./controlNights";
 import { bucketLabel, duration, ruleText } from "./copy";
 import { CONTROL_KEY, readControl } from "./storage";
@@ -67,13 +66,13 @@ function setRules(rules: readonly Rule[]) {
 const gradeButton = () => screen.getByRole("button", { name: "Chấm trên 3 đêm ẩn" });
 const grade = () => fireEvent.click(gradeButton());
 const panel = () => {
-  const node = document.querySelector<HTMLElement>("[data-ops-grade]");
+  const node = document.querySelector<HTMLElement>("[data-sim-grade]");
   if (!node) throw new Error("no grade panel");
   return node;
 };
 const stars = () => panel().querySelector("[data-ops-stars]")?.textContent;
 const evidenceOf = (star: number) =>
-  panel().querySelector(`[data-ops-evidence="${star}"]`)?.textContent ?? "";
+  panel().querySelector(`[data-sim-evidence="${star}"]`)?.textContent ?? "";
 const openHint = (n: number) =>
   fireEvent.click(screen.getByRole("button", { name: `Mở gợi ý ${n}` }));
 /** A small edit the replay can tell apart: rule 1's hold, and back. */
@@ -88,11 +87,11 @@ const LOAD: Rule = { metric: "luot_hoi", kind: "nguong", threshold: 400, window:
 describe("grading on the hidden nights", () => {
   it("fails the starter with totals only: no seed or single night's number in the DOM", () => {
     const { container } = show();
-    expect(container.querySelector("[data-ops-grade]")).toBeNull();
+    expect(container.querySelector("[data-sim-grade]")).toBeNull();
     grade();
     expect(stars()).toBe("0/3 sao");
     expect(
-      [...panel().querySelectorAll("[data-ops-star]")].map((n) => n.getAttribute("data-pass")),
+      [...panel().querySelectorAll("[data-sim-star]")].map((n) => n.getAttribute("data-pass")),
     ).toEqual(["false", "false", "false"]);
 
     const nights = HIDDEN_SEEDS.map((seed) => nightOf(telemetry(seed), STARTER));
@@ -112,7 +111,7 @@ describe("grading on the hidden nights", () => {
 
     // No single night's count or time in the hidden nights' verdicts (the diagnosis below reads
     // the sample, whose own counts may happen to match), nor a seed anywhere on the page.
-    const text = [...panel().querySelectorAll("[data-ops-star], [data-ops-stars]")]
+    const text = [...panel().querySelectorAll("[data-sim-star], [data-ops-stars]")]
       .map((n) => n.textContent)
       .join(" ");
     const html = container.innerHTML;
@@ -128,11 +127,9 @@ describe("grading on the hidden nights", () => {
 
     // The operator reads the sample night, naming the metric of each line.
     expect(
-      [...panel().querySelectorAll("[data-ops-diagnosis-line]")].map((n) =>
-        n.getAttribute("data-ops-diagnosis-line"),
-      ),
+      [...panel().querySelectorAll("[data-sim-line]")].map((n) => n.getAttribute("data-sim-line")),
     ).toEqual(["late", "false_alarms", "no_refusal_rule", "series_jump"]);
-    expect(panel().querySelector('[data-ops-diagnosis-line="late"]')?.textContent).toBe(
+    expect(panel().querySelector('[data-sim-line="late"]')?.textContent).toBe(
       "Sự cố A bắt đầu ngày 3, 10:00, luật đầu tiên trên P95 thời gian trả lời bắt đầu kêu sau 16 giờ 10 phút, quá hạn 16 giờ của sự cố này.",
     );
     expect(panel().querySelector("figcaption")?.textContent).toBe(
@@ -157,11 +154,11 @@ describe("grading on the hidden nights", () => {
     grade();
     expect(stars()).toBe("3/3 sao");
     expect(panel().querySelectorAll('[data-star="earned"]')).toHaveLength(3);
-    expect(panel().querySelector("[data-ops-win]")?.textContent).toBe(
+    expect(panel().querySelector("[data-sim-win]")?.textContent).toBe(
       "Cô trực trạm vận hành: Ba đêm ẩn đều qua: sự cố nào cũng có luật đúng metric kêu trong hạn, và không đêm nào quá 1 báo động giả. Em so P95 với nền của từng đêm, và cả ba đêm, mỗi đêm một mức thường, đều thấy A trong hạn.",
     );
     // Nothing to say about the reference's sample: no empty box under the stars.
-    expect(panel().querySelector("[data-ops-diagnosis]")).toBeNull();
+    expect(panel().querySelector("[data-sim-diagnosis]")).toBeNull();
     expect(levelStars(readProgress(), "operations", "ops-control-room")).toBe(3);
     expect(progressWrites()).toBe(1);
     setRules(STARTER);
@@ -179,20 +176,7 @@ describe("grading on the hidden nights", () => {
   it("praises what the rules do: the baseline sentence only for a baseline P95 rule", () => {
     const sample = telemetry(SAMPLE_SEED);
     const view = gradeNights(REFERENCE, sample, nightOf(sample, REFERENCE));
-    const win = (baselineP95: boolean) => {
-      const { container, unmount } = render(
-        <ControlGrade
-          view={{ ...view, praise: { baselineP95 } }}
-          repeat={false}
-          stale={false}
-          quiet={false}
-          headingRef={createRef()}
-        />,
-      );
-      const text = container.querySelector("[data-ops-win]")?.textContent ?? "";
-      unmount();
-      return text;
-    };
+    const win = (baselineP95: boolean) => words({ ...view, praise: { baselineP95 } }).win;
     expect(win(true)).toContain("Em so P95 với nền của từng đêm");
     expect(win(false)).not.toContain("nền");
     expect(win(false)).toContain(
@@ -210,16 +194,16 @@ describe("grading on the hidden nights", () => {
     setRules([...REFERENCE.slice(0, 3), LOAD]);
     grade();
     expect(stars()).toBe("2/3 sao");
-    expect(panel().querySelector("[data-ops-sample-only]")?.textContent).toBe(
+    expect(panel().querySelector("[data-sim-sample-only]")?.textContent).toBe(
       "Sao 3 đạt trên đêm mẫu, nhưng các đêm ẩn thì chưa: sự cố rơi vào giờ khác, lớn nhỏ khác, và mỗi đêm có mức P95 thường của riêng nó.",
     );
-    expect(panel().querySelector('[data-ops-diagnosis-line="load_rule"]')?.textContent).toBe(
+    expect(panel().querySelector('[data-sim-line="load_rule"]')?.textContent).toBe(
       "Lượt hỏi là tải, không phải triệu chứng: luật trên lượt hỏi không bắt được sự cố nào ở đây.",
     );
     setRules(REFERENCE);
     grade();
-    expect(panel().querySelector("[data-ops-sample-only]")).toBeNull();
-    expect(panel().querySelector('[data-ops-diagnosis-line="load_rule"]')).toBeNull();
+    expect(panel().querySelector("[data-sim-sample-only]")).toBeNull();
+    expect(panel().querySelector('[data-sim-line="load_rule"]')).toBeNull();
   });
 
   it("re-grades an unchanged set, in any order, to the same result, and says it does not count", () => {
@@ -227,33 +211,33 @@ describe("grading on the hidden nights", () => {
     setRules(NAIVE["CR-N4"]);
     grade();
     const verdicts = () =>
-      [...panel().querySelectorAll("[data-ops-star], [data-ops-stars], [data-ops-diagnosis]")].map(
+      [...panel().querySelectorAll("[data-sim-star], [data-ops-stars], [data-sim-diagnosis]")].map(
         (node) => node.textContent,
       );
     const first = verdicts();
-    expect(panel().querySelector("[data-ops-regrade]")).toBeNull();
+    expect(panel().querySelector("[data-sim-regrade]")).toBeNull();
     grade();
     expect(verdicts()).toEqual(first);
-    expect(panel().querySelector("[data-ops-regrade]")?.textContent).toContain(
+    expect(panel().querySelector("[data-sim-regrade]")?.textContent).toContain(
       "không được đếm cho gợi ý 3",
     );
     setRules([...NAIVE["CR-N4"]].reverse());
     grade();
     expect(verdicts()).toEqual(first);
-    expect(panel().querySelector("[data-ops-regrade]")).not.toBeNull();
+    expect(panel().querySelector("[data-sim-regrade]")).not.toBeNull();
     expect(readControl().grades).toHaveLength(1);
   });
 
   it("says the result is the previous set's once a rule changes", () => {
     show();
     grade();
-    expect(panel().querySelector("[data-ops-stale]")).toBeNull();
+    expect(panel().querySelector("[data-sim-stale]")).toBeNull();
     set(0, "hold", 15);
-    expect(panel().querySelector("[data-ops-stale]")?.textContent).toBe(
+    expect(panel().querySelector("[data-sim-stale]")?.textContent).toBe(
       "Kết quả của bộ luật trước khi bạn sửa. Chấm lại để xem bộ luật mới.",
     );
     grade();
-    expect(panel().querySelector("[data-ops-stale]")).toBeNull();
+    expect(panel().querySelector("[data-sim-stale]")).toBeNull();
   });
 });
 
@@ -294,7 +278,7 @@ describe("the incident bands", () => {
     grade();
     cleanup();
     const { container } = show();
-    expect(container.querySelector("[data-ops-grade]")).toBeNull();
+    expect(container.querySelector("[data-sim-grade]")).toBeNull();
     expect(container.querySelectorAll("[data-cr-incident]")).toHaveLength(3);
   });
 });
@@ -469,7 +453,7 @@ describe("the graded page", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lật mặt sau" }));
     expect(container.querySelector("[style]")).toBeNull();
     expect(container.innerHTML).not.toContain("—");
-    const page = container.querySelector("[data-ops-control-page]");
+    const page = container.querySelector("[data-sim-page]");
     if (!page) throw new Error("no page");
     const result = await axe.run(page, {
       runOnly: {

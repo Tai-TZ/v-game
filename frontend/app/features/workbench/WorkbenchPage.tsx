@@ -97,9 +97,7 @@ export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () 
     case "not-found":
       return (
         <PageFrame back={back} backLabel={BACK_TO_LEVELS}>
-          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
-            Không tìm thấy màn này
-          </h1>
+          <h1 className="vg-page-title">Không tìm thấy màn này</h1>
           <p className="mt-3 text-fg-muted">Đường dẫn không khớp màn nào của khu.</p>
           <ProjectorLink to={back} className={buttonClass("primary", "mt-8")}>
             {BACK_TO_LEVELS}
