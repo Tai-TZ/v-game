@@ -50,6 +50,37 @@ test.describe("watchtower W1", () => {
     await expect(picked).toHaveCSS("opacity", "1");
   });
 
+  for (const viewport of [
+    { width: 375, height: 812 },
+    { width: 1280, height: 800 },
+  ]) {
+    test(`lines the four lanes up as one scale, at ${viewport.width} px`, async ({ page }) => {
+      await page.setViewportSize(viewport);
+      await page.goto("/play/watchtower/vi-mo/thang-rui-ro-tool");
+      const steps = page.locator("[data-card]").first().locator("[data-step]");
+      await expect(steps).toHaveCount(4);
+      // How far below its cell's edge each number, row of marks and label starts. A short label
+      // used to fit beside its number while the longer ones wrapped, so no two rows lined up.
+      const tops = await steps.evaluateAll((cells) =>
+        cells.map((cell) => {
+          const from = cell.getBoundingClientRect().top;
+          const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+          const parts: { top: number }[] = [...cell.querySelectorAll("[data-mark-on]")]
+            .slice(0, 1)
+            .map((mark) => mark.getBoundingClientRect());
+          while (text.nextNode()) {
+            const range = document.createRange();
+            range.selectNodeContents(text.currentNode);
+            parts.push(range.getBoundingClientRect());
+          }
+          return parts.map(({ top }) => Math.round(top - from));
+        }),
+      );
+      expect(tops[0]).toHaveLength(3);
+      expect(tops).toEqual(Array(4).fill(tops[0]));
+    });
+  }
+
   test("plays W1's recorded starter run with the API down, bad refunds and all", async ({
     page,
   }) => {

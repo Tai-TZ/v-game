@@ -16,12 +16,13 @@ import {
 } from "./toolRisk";
 
 /**
- * On top of the shared chip: a full-width cell holding number, label and marks, and the picked
- * lane kept at full strength once the ladder is checked (the fieldset locks; a dimmed pick read
- * as unselected next to its verdict).
+ * On top of the shared chip: a full-width cell with the step (number and marks) over its label,
+ * so the four steps line up whatever their labels' length, and the picked lane kept at full
+ * strength once the ladder is checked (the fieldset locks; a dimmed pick read as unselected next
+ * to its verdict).
  */
 const LANE_CHIP =
-  "h-auto min-h-11 w-full flex-wrap justify-start gap-x-2 gap-y-1 py-2 text-left peer-checked:peer-disabled:opacity-100";
+  "h-auto min-h-11 w-full flex-col items-start justify-start gap-1 py-2 text-left text-balance peer-checked:peer-disabled:opacity-100";
 
 const laneLabel = (id: LaneId) => LANES.find((l) => l.id === id)?.label ?? id;
 
@@ -74,19 +75,19 @@ export function ToolRiskPage() {
                         className="peer sr-only"
                       />
                       <span data-step={index + 1} className={`${CHIP} ${LANE_CHIP}`}>
-                        <span aria-hidden="true" className="font-semibold tabular-nums">
-                          {index + 1}
+                        <span aria-hidden="true" className="flex items-center gap-2">
+                          <span className="font-semibold tabular-nums">{index + 1}</span>
+                          <span className="flex gap-0.5">
+                            {LANES.map((_, mark) =>
+                              mark <= index ? (
+                                <span key={mark} data-mark-on="" className="size-1.5 bg-current" />
+                              ) : (
+                                <span key={mark} className="size-1.5 bg-current opacity-30" />
+                              ),
+                            )}
+                          </span>
                         </span>
                         {lane.label}
-                        <span aria-hidden="true" className="flex gap-0.5">
-                          {LANES.map((_, mark) =>
-                            mark <= index ? (
-                              <span key={mark} data-mark-on="" className="size-1.5 bg-current" />
-                            ) : (
-                              <span key={mark} className="size-1.5 bg-line" />
-                            ),
-                          )}
-                        </span>
                       </span>
                     </label>
                   ))}
