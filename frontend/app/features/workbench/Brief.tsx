@@ -13,8 +13,8 @@ import { Scene } from "./Scene";
 import type { PublicLevel } from "./schema";
 
 /**
- * Page head (§8.2): title, brief and cô Lan on the left; from `lg` the star goals and tonight's
- * questions sit in the right column (over the aside), so the bench and "Mở ca" reach the first
+ * Page head (§8.2): title, brief, cô Lan and the warm-up on the left; from `lg` the star goals and
+ * tonight's questions sit in the right column (over the aside), so the machine is on the first
  * screen at 1280×800.
  */
 export function Brief({ level, won = false }: { level: PublicLevel; won?: boolean }) {
@@ -77,17 +77,6 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
               </ol>
             </details>
           )}
-          {/* An optional micro lesson before the level (roadmap X18): never in the way. */}
-          {warmupsBefore(level.zone, level.id).map((lesson) => (
-            <ProjectorLink
-              key={lesson.id}
-              to={microHref(lesson)}
-              data-warmup=""
-              className="mt-2 flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
-            >
-              Khởi động 2 phút: {lesson.title}
-            </ProjectorLink>
-          ))}
         </Goals>
       }
     >
@@ -95,6 +84,17 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
       {copy && (
         <Scene scene={copy.scene} npc={npcOf(copy)} line={copy.intro} won={won} win={copy.win1} />
       )}
+      {/* An optional micro lesson before the level (roadmap X18): never in the way. */}
+      {warmupsBefore(level.zone, level.id).map((lesson) => (
+        <ProjectorLink
+          key={lesson.id}
+          to={microHref(lesson)}
+          data-warmup=""
+          className="mt-3 inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
+        >
+          Khởi động 2 phút: {lesson.title}
+        </ProjectorLink>
+      ))}
     </LevelHead>
   );
 }

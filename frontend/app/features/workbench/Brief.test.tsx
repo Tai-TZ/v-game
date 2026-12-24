@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Brief } from "./Brief";
 import { testEnv, type LevelId } from "./test-fixtures";
 
-/** The warm-up micro lesson is a link beside the goals, optional, never a step (roadmap X18). */
+/** The warm-up micro lesson is a link under the story, optional, never a step (roadmap X18). */
 
 afterEach(cleanup);
 
@@ -36,6 +36,15 @@ describe("the brief's warm-up", () => {
       expect(links[0]?.textContent).toBe(`Khởi động 2 phút: ${title}`);
       cleanup();
     }
+  });
+
+  it("comes with the story, before the goals: beside them it left a hole under the story", () => {
+    show("grounded-citation");
+    const link = document.querySelector("[data-warmup]");
+    const goals = document.querySelector("[data-goals]");
+    expect(link && goals && link.compareDocumentPosition(goals)).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it("offers nothing on a level without one", () => {
