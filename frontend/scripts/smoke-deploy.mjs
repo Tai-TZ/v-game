@@ -3,8 +3,9 @@
 //   node frontend/scripts/smoke-deploy.mjs https://v-game-theta.vercel.app
 //
 // Checks pages and the SPA fallback, the security headers, that each page's CSP allows its own
-// inline scripts, that only the public theme packs are served, and that the API answers. The API may be asleep on a free plan, so /api/health
-// is retried for up to six minutes. Exits 1 with a list of failures.
+// inline scripts, that only the public theme packs are served, and that the API answers. The API
+// may be asleep on a free plan, so /api/health is retried for up to six minutes. Exits 1 with a
+// list of failures.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

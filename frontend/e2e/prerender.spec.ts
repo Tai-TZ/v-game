@@ -93,6 +93,51 @@ test.describe("opened by its address", () => {
   }
 });
 
+test.describe("reloaded further down", () => {
+  // Lower than any of these pages is tall, so that each has somewhere to be.
+  test.use({
+    viewport: ({ viewport }, provide) => provide({ width: viewport?.width ?? 1280, height: 480 }),
+  });
+
+  for (const at of [
+    "/play/library",
+    "/play/library/grounded-citation",
+    "/play/market/context-packing",
+    "/play/watchtower/vi-mo/thang-rui-ro-tool",
+    "/play/so-on",
+    "/play/tu-dien",
+  ]) {
+    test(`${at} comes back where it was`, async ({ page }) => {
+      await mockWorkbenchApi(page);
+      const whole = () =>
+        expect(page.getByRole("status").filter({ hasText: /^Đang (tải|mở)/ })).toHaveCount(0);
+      await page.goto(at);
+      await whole();
+      const y = await page.evaluate(() => {
+        const { scrollHeight } = document.documentElement;
+        window.scrollTo(0, Math.round((scrollHeight - window.innerHeight) * 0.7));
+        return window.scrollY;
+      });
+      expect(y).toBeGreaterThan(100);
+      await page.reload();
+      await whole();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+    });
+  }
+});
+
+for (const [at, chunk] of [
+  ["/play/market/context-packing", "PackingPage"],
+  ["/play/watchtower/vi-mo/thang-rui-ro-tool", "ToolRiskPage"],
+] as const) {
+  test(`${at}: the code of its own is on its way before the app runs`, async ({ page }) => {
+    await page.route("**/assets/entry.client-*.js", (route) => route.abort()); // it never does
+    const own = page.waitForResponse((response) => response.url().includes(`/assets/${chunk}-`));
+    await page.goto(at);
+    expect((await own).status()).toBe(200);
+  });
+}
+
 test("an address the build does not know still opens, from the fallback page", async ({
   page,
   consoleErrors,

@@ -66,6 +66,10 @@ trước khi JS tải xong. `app/prerender.ts` lấy danh sách từ `public/con
   trang như build rồi hydrate nó, và gom mọi lời phàn nàn của React.
 - **Chế độ chiếu.** Một script nhỏ trong HTML (`ProjectorFirstPaint`) đặt cỡ chữ của phòng ngay từ lần
   vẽ đầu. Sau đó `useProjectorClass` giữ lớp này.
+- **Phần thân là chunk riêng** (màn mô phỏng, bài khởi động). `scripts/preload-pages.mjs` ghi tên chunk
+  đó vào HTML sau khi build, nên nó tải cùng lúc với app thay vì đợi app chạy rồi mới bắt đầu.
+- **Chỗ đang đọc.** HTML ngắn hơn trang thật, và React Router không đặt lại chỗ cuộn cho trang nó
+  không tự vẽ. `RestoreScroll` làm việc đó một lần, sau khi cả trang hiện ra.
 - **Route mới** có `loader` thì phải có ít nhất một trang dựng sẵn; `headers` và `action` không dùng
   được với `ssr: false`.
 - **E2E.** Mở thẳng địa chỉ thì mock của API nội dung không còn tác dụng; bài nào cần đổi nội dung thì
