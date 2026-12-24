@@ -546,7 +546,7 @@ function Slot(props: BenchProps & { type: BlockType; open: boolean; onPick: () =
         id={slotId(env, type)}
         aria-labelledby={titleId}
         data-slot-open="false"
-        className={`rounded-md border-2 border-b-4 px-4 py-2 transition-colors duration-150 ${frame}`}
+        className={`rounded-md border-2 border-b-4 px-4 py-2 ${frame}`}
       >
         {head}
         {graded && view && <Grade c={view.followed} />}
@@ -560,7 +560,7 @@ function Slot(props: BenchProps & { type: BlockType; open: boolean; onPick: () =
       id={slotId(env, type)}
       aria-labelledby={titleId}
       data-slot-open="true"
-      className={`rounded-md border-2 border-b-4 p-4 transition-colors duration-150 ${frame}`}
+      className={`rounded-md border-2 border-b-4 p-4 ${frame}`}
     >
       {head}
       {optional && (
