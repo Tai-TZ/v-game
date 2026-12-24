@@ -1,13 +1,10 @@
 import type { SimulationLevel } from "~/features/workbench/api";
 
 /**
- * The simulation levels the route opens without asking the API (Task 4 ruling 1). A 0-call level
- * runs in the browser, so it must open while a free instance sleeps: the route reads this map
- * before any fetch. It copies zones.json (the one source of zone content) field for field, in
- * its order, and levels.test.ts pins the two equal so they cannot drift. Metadata only: no
- * simulator code here, so the route chunk stays small. Besides Trạm vận hành's two levels, the
- * Library's Cổng nạp liệu (library-intake design §3.1) and the market's Lịch sử phình to
- * (history-compaction.md) are here.
+ * Every simulation level's words, copied from zones.json (the one source of zone content) field
+ * for field, in its order; levels.test.ts pins the two equal so they cannot drift. Metadata only,
+ * and its own lazy chunk: `sim-routes.ts` loads it for a simulation level alone, so a workbench
+ * level never pays for it (check-bundle's workbench budget).
  */
 export const SIM_LEVELS: Readonly<Record<string, Omit<SimulationLevel, "id">>> = {
   "library-intake": {
@@ -28,6 +25,13 @@ export const SIM_LEVELS: Readonly<Record<string, Omit<SimulationLevel, "id">>> =
     brief:
       "Sân khấu chợ đêm dựng nhầm sân vì trợ lý quên lời đính chính giữa một buổi trò chuyện 30 lượt. Chọn cách nén lịch sử để thùng context không tràn mà lời dặn vẫn còn.",
     concepts: ["Nén lịch sử", "Trạng thái phải giữ", "Ngân sách token", "Cache theo phần đầu"],
+  },
+  "context-packing": {
+    zoneId: "market",
+    title: "Đóng thùng context",
+    brief:
+      "Khách đem thiếu tiền vì trợ lý báo giá theo bảng phí 2024: tờ mới bị đẩy ra khỏi thùng. Chọn tờ nào vào thùng context, xếp bao nhiêu và chừa chỗ cho câu trả lời.",
+    concepts: ["Cửa sổ ngữ cảnh", "Lọc bản hết hiệu lực", "Cỡ mảnh tài liệu", "max_tokens"],
   },
   "ops-rush-hour": {
     zoneId: "operations",
@@ -50,14 +54,3 @@ export const SIM_LEVELS: Readonly<Record<string, Omit<SimulationLevel, "id">>> =
     ],
   },
 };
-
-/** The level at `/play/:zoneId/:levelId` when it is a known simulation in that zone; else null. */
-export function simLevel(
-  zoneId: string | undefined,
-  levelId: string | undefined,
-): SimulationLevel | null {
-  if (!zoneId || !levelId || !Object.hasOwn(SIM_LEVELS, levelId)) return null;
-  const level = SIM_LEVELS[levelId];
-  if (level?.zoneId !== zoneId) return null;
-  return { id: levelId, ...level, concepts: [...level.concepts] };
-}

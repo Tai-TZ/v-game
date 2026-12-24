@@ -6,8 +6,11 @@ import { recordStars } from "~/features/progress/progress";
 import type { SimulationLevel } from "~/features/workbench/api";
 import { BACK_TO_LEVELS, VIZ_STAMP } from "~/features/workbench/copy";
 
+import { starOf } from "../ops/gated";
+import { HiddenGrade } from "../ops/HiddenGrade";
 import { HintLadder } from "../ops/HintLadder";
 import { addGrade, gradedBefore, look, openHint, variantRan } from "../ops/ladder";
+import { SimBackside } from "../ops/SimBackside";
 import { Answers } from "./Answers";
 import { historyKey, STARTER, type HistoryConfig } from "./config";
 import {
@@ -15,6 +18,7 @@ import {
   BACKSIDE_VI,
   BOX_VI,
   CHART_VI,
+  diagnosisText,
   evidence,
   GRADE_VI,
   HINTS_VI,
@@ -22,8 +26,7 @@ import {
   PAGE_VI,
   VARIANT_VI,
 } from "./copy";
-import { gradeHistory, gradeVariant, SAMPLE, starOf, type GradeView } from "./grade";
-import { HistoryGrade } from "./HistoryGrade";
+import { gradeHistory, gradeVariant, SAMPLE, type GradeView } from "./grade";
 import { Knobs } from "./Knobs";
 import { play } from "./simulate";
 import { useHistoryRecord } from "./storage";
@@ -48,7 +51,6 @@ export default function HistoryPage({ level }: { level: SimulationLevel }): Reac
     null,
   );
   const [variant, setVariant] = useState<ReturnType<typeof gradeVariant> | null>(null);
-  const [backOpen, setBackOpen] = useState(false);
   const { record, commit, quiet } = useHistoryRecord();
   const resultRef = useRef<HTMLHeadingElement>(null);
   const boxRef = useRef<HTMLHeadingElement>(null);
@@ -172,8 +174,15 @@ export default function HistoryPage({ level }: { level: SimulationLevel }): Reac
             {GRADE_VI.button}
           </button>
           {graded && (
-            <HistoryGrade
-              view={graded.view}
+            <HiddenGrade
+              grade={graded.view.grade}
+              copy={GRADE_VI}
+              evidence={(star) => evidence(graded.view.totals, star)}
+              sampleOnly={graded.view.sampleOnly}
+              diagnosis={graded.view.diagnosis.map((d) => ({
+                kind: d.kind,
+                text: diagnosisText(d),
+              }))}
               repeat={graded.repeat}
               stale={graded.view.key !== historyKey(config)}
               quiet={quiet}
@@ -201,39 +210,7 @@ export default function HistoryPage({ level }: { level: SimulationLevel }): Reac
               onOpen={() => commit(openHint)}
               onVariant={runVariant}
             />
-            <div className="mt-10">
-              <button
-                type="button"
-                data-hc-backside-toggle=""
-                aria-expanded={backOpen}
-                aria-controls={`${ids}-back`}
-                onClick={() => setBackOpen((open) => !open)}
-                className={buttonClass("secondary", "motion-reduce:transition-none")}
-              >
-                {backOpen ? BACKSIDE_VI.close : BACKSIDE_VI.open}
-              </button>
-              <section
-                id={`${ids}-back`}
-                hidden={!backOpen}
-                aria-labelledby={`${ids}-back-heading`}
-                data-hc-backside=""
-                className="mt-4 max-w-prose"
-              >
-                <h2 id={`${ids}-back-heading`} className="text-lg font-semibold">
-                  {BACKSIDE_VI.heading}
-                </h2>
-                {BACKSIDE_VI.sections.map(({ title, lines }) => (
-                  <div key={title}>
-                    <h3 className="mt-6 font-semibold">{title}</h3>
-                    {lines.map((line) => (
-                      <p key={line} className="mt-2 text-sm">
-                        {line}
-                      </p>
-                    ))}
-                  </div>
-                ))}
-              </section>
-            </div>
+            <SimBackside copy={BACKSIDE_VI} />
           </>
         )}
       </div>

@@ -103,10 +103,9 @@
           "id": "context-packing",
           "order": 2,
           "title": "Đóng thùng context",
-          "brief": "Ngữ cảnh vượt ngân sách token. Chọn và xếp những gì thật cần cho vừa thùng mà không bỏ sót thông tin quan trọng.",
-          "concepts": ["Ngân sách token", "Cửa sổ ngữ cảnh", "Ưu tiên thông tin"],
-          "kind": "standard",
-          "status": "coming_soon"
+          "brief": "Khách đem thiếu tiền vì trợ lý báo giá theo bảng phí 2024: tờ mới bị đẩy ra khỏi thùng. Chọn tờ nào vào thùng context, xếp bao nhiêu và chừa chỗ cho câu trả lời.",
+          "concepts": ["Cửa sổ ngữ cảnh", "Lọc bản hết hiệu lực", "Cỡ mảnh tài liệu", "max_tokens"],
+          "kind": "simulation"
         },
         {
           "id": "model-routing",

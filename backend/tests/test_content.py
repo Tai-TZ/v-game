@@ -24,7 +24,7 @@ def test_bundled_catalog_satisfies_invariants() -> None:
         assert [level.order for level in zone.levels] == list(range(1, len(zone.levels) + 1))
         # An engine zone's engine levels end on its incident; a simulation may follow it (the
         # Library's Cổng nạp liệu), and the operations zone is simulations only. The market's
-        # incident is its simulation, Lịch sử phình to, first while the two engine levels wait.
+        # incident is its simulation, Lịch sử phình to, first while the one engine level waits.
         engine = [level for level in zone.levels if level.kind != "simulation"]
         if zone.id not in ("operations", "market"):
             assert engine[-1].kind == "incident"
@@ -39,7 +39,7 @@ def test_bundled_catalog_satisfies_invariants() -> None:
     assert market is not None
     assert [(level.id, level.kind, level.status) for level in market.levels] == [
         ("history-compaction", "simulation", "open"),
-        ("context-packing", "standard", "coming_soon"),
+        ("context-packing", "simulation", "open"),
         ("model-routing", "standard", "coming_soon"),
     ]
     watchtower = catalog.find_zone("watchtower")
@@ -127,6 +127,7 @@ def test_a_simulation_level_has_no_engine_level_file() -> None:
     assert simulations == [
         "library-intake",
         "history-compaction",
+        "context-packing",
         "ops-rush-hour",
         "ops-control-room",
     ]

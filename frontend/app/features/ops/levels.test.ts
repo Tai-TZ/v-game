@@ -3,7 +3,8 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { SIM_LEVELS, simLevel } from "./levels";
+import { SIM_LEVELS } from "./levels";
+import { isSimRoute, loadSimLevel, SIM_ROUTES } from "./sim-routes";
 
 interface SeedLevel {
   id: string;
@@ -40,28 +41,32 @@ describe("the static simulation levels", () => {
     expect(seedSimulations.length).toBeGreaterThan(0);
     const mine = Object.entries(SIM_LEVELS).map(([id, level]) => ({ id, ...level }));
     expect(mine).toEqual(seedSimulations);
+    expect(Object.entries(SIM_ROUTES).map(([id, route]) => ({ id, ...route }))).toEqual(
+      seedSimulations.map(({ id, zoneId, title }) => ({ id, zoneId, title })),
+    );
   });
 
-  it("list the intake, the market's and both of the operations zone's levels, in zones.json's order", () => {
+  it("list every zone's simulations, in zones.json's order", () => {
     expect(Object.keys(SIM_LEVELS)).toEqual([
       "library-intake",
       "history-compaction",
+      "context-packing",
       "ops-rush-hour",
       "ops-control-room",
     ]);
   });
 
-  it("open a known simulation in its own zone only", () => {
-    expect(simLevel("operations", "ops-rush-hour")?.title).toBe("Giờ cao điểm");
-    expect(simLevel("operations", "ops-control-room")?.title).toBe("Phòng điều khiển");
-    expect(simLevel("library", "ops-control-room")).toBeNull();
-    expect(simLevel("library", "ops-rush-hour")).toBeNull();
-    expect(simLevel("operations", "grounded-citation")).toBeNull();
-    expect(simLevel("operations", "constructor")).toBeNull();
-    expect(simLevel(undefined, "ops-rush-hour")).toBeNull();
-    expect(simLevel("library", "library-intake")?.title).toBe("Cổng nạp liệu");
-    expect(simLevel("operations", "library-intake")).toBeNull();
-    expect(simLevel("market", "history-compaction")?.title).toBe("Lịch sử phình to");
-    expect(simLevel("market", "context-packing")).toBeNull();
+  it("open a known simulation in its own zone only", async () => {
+    for (const [id, { zoneId, title }] of Object.entries(SIM_ROUTES)) {
+      const level = await loadSimLevel(zoneId, id);
+      expect(level).toEqual({ id, ...SIM_LEVELS[id] });
+      expect(level?.title).toBe(title);
+      expect(isSimRoute("watchtower", id)).toBe(false);
+    }
+    expect(isSimRoute("operations", "grounded-citation")).toBe(false);
+    expect(isSimRoute("operations", "constructor")).toBe(false);
+    expect(isSimRoute(undefined, "ops-rush-hour")).toBe(false);
+    expect(await loadSimLevel("operations", "library-intake")).toBeNull();
+    expect(await loadSimLevel("market", "model-routing")).toBeNull();
   });
 });
