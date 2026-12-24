@@ -76,13 +76,13 @@ describe("the history page", () => {
     show();
     expect(has("[data-ops-hints]")).toBe(false);
     grade();
-    expect(get('[data-hc-star="1"]').dataset.pass).toBe("false");
-    expect(has("[data-hc-diagnosis]")).toBe(true);
+    expect(get('[data-sim-star="1"]').dataset.pass).toBe("false");
+    expect(has("[data-sim-diagnosis]")).toBe(true);
     solve();
-    expect(has("[data-hc-stale]")).toBe(true);
+    expect(has("[data-sim-stale]")).toBe(true);
     grade();
-    expect(has("[data-hc-stale]")).toBe(false);
-    expect(has("[data-hc-win]")).toBe(true);
+    expect(has("[data-sim-stale]")).toBe(false);
+    expect(has("[data-sim-win]")).toBe(true);
     expect(document.activeElement?.textContent).toBe("Kết quả trên 3 buổi ẩn");
     expect(levelStars(readProgress(), "market", "history-compaction")).toBe(3);
     expect(window.localStorage.getItem(HISTORY_KEY)).toContain('"s3":true');
@@ -119,7 +119,7 @@ describe("the history page", () => {
     show("/?chieu=1");
     solve();
     grade();
-    expect(has("[data-hc-win]")).toBe(true);
+    expect(has("[data-sim-win]")).toBe(true);
     expect(window.localStorage.getItem(HISTORY_KEY)).toBeNull();
     expect(levelStars(readProgress(), "market", "history-compaction")).toBe(0);
   });
@@ -127,7 +127,7 @@ describe("the history page", () => {
   it("has no accessibility violation, graded and with its other side open", async () => {
     const { container } = show();
     grade();
-    click("[data-hc-backside-toggle]");
+    click("[data-sim-backside-toggle]");
     const { violations } = await axe.run(container, {
       rules: { "color-contrast": { enabled: false } },
     });

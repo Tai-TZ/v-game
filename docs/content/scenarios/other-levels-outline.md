@@ -11,6 +11,8 @@ Chị Hạnh là chủ quầy chợ phiên cuối tuần trong khuôn viên: nó
 
 ### M1 · `context-packing` · Đóng thùng context
 
+> Đã xây 2026-12-24 thành màn mô phỏng, thứ tự 2 của khu Chợ: [context-packing.md](context-packing.md) (§10 ghi chỗ khác với phác thảo gốc dưới đây).
+
 - **Mồi:** khách cầm phiếu đi tìm "sạp E9" (không có sạp này) và lội xuống ao; quầy báo giá theo bảng phí cũ.
 - **Đồ chơi → khối:**
   - Kệ tư liệu → `doc_shelf.items` (≤ 12);

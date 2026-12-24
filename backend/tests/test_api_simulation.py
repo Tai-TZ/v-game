@@ -65,6 +65,21 @@ def test_the_market_history_answers_metadata_and_never_runs(client: TestClient) 
     assert response.json() == NOT_FOUND
 
 
+def test_the_market_packing_answers_metadata_and_never_runs(client: TestClient) -> None:
+    """Đóng thùng context (context-packing.md): the same branch, the market's second level."""
+    body = client.get("/api/levels/context-packing").json()
+
+    assert (body["zone"], body["kind"], body["title"]) == (
+        "market",
+        "simulation",
+        "Đóng thùng context",
+    )
+    assert "starter_graph" not in body
+    response = client.post("/api/runs?level=context-packing", content=reference(), headers=JSON)
+    assert response.status_code == 404
+    assert response.json() == NOT_FOUND
+
+
 def test_the_library_intake_answers_metadata_in_its_zone_and_never_runs(
     client: TestClient,
 ) -> None:

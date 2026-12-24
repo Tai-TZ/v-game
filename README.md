@@ -241,7 +241,8 @@ npm run dev             # http://localhost:5173/play, /api proxy sang :8000
 - [ ] Bài vi mô, rà chữ hiển thị, ánh sáng nướng và hậu quả trên campus khi đạt sao
 - [ ] Pilot với một lớp, đo trước/sau
 - [x] Chợ model mở với màn Lịch sử phình to (nén lịch sử hội thoại, 0 lời gọi AI)
-- [ ] Các màn còn lại của Tháp canh (guardrails) và Chợ model (đóng thùng context, chọn model)
+- [x] Chợ model: màn Đóng thùng context (chọn tờ nào vào thùng, 0 lời gọi AI)
+- [ ] Các màn còn lại của Tháp canh (guardrails) và Chợ model (chọn model)
 
 ## Tài liệu
 

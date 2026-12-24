@@ -1,8 +1,8 @@
 import { lazy, Suspense } from "react";
 import { useRevalidator } from "react-router";
 
-import { simLevel } from "~/features/ops/levels";
 import { OpsBoundary, OpsLevelPlaceholder } from "~/features/ops/OpsLevelPlaceholder";
+import { isSimRoute, loadSimLevel } from "~/features/ops/sim-routes";
 import { useRecordVisit } from "~/features/progress/useRecordVisit";
 import { loadLevelPage, type LevelPageData } from "~/features/workbench/api";
 import { LevelPage, LevelPageSkeleton } from "~/features/workbench/WorkbenchPage";
@@ -10,20 +10,33 @@ import { wakeApi } from "~/lib/wake";
 
 import type { Route } from "./+types/play-level";
 
-/** Trạm vận hành's page and its d3 board: its own chunk, fetched only for a simulation level. */
-const OpsLevelPage = lazy(() => import("~/features/ops/OpsLevelPage"));
-/** Phòng điều khiển, the zone's second level: its own chunk under the same lazy boundary. */
-const ControlRoomPage = lazy(() => import("~/features/ops/control/ControlRoomPage"));
-/** The Library's Cổng nạp liệu, with its cosine table: its own chunk, same boundary. */
-const IntakePage = lazy(() => import("~/features/library-intake/IntakePage"));
-/** The market's Lịch sử phình to: its own chunk, same boundary. */
-const HistoryPage = lazy(() => import("~/features/history-compaction/HistoryPage"));
+/** Each simulation level's page: its own lazy chunk, fetched only for that level. */
+const SIM_CHUNKS = {
+  "library-intake": () => import("~/features/library-intake/IntakePage"),
+  "history-compaction": () => import("~/features/history-compaction/HistoryPage"),
+  "context-packing": () => import("~/features/context-packing/PackingPage"),
+  "ops-rush-hour": () => import("~/features/ops/OpsLevelPage"),
+  "ops-control-room": () => import("~/features/ops/control/ControlRoomPage"),
+} as const;
+const OpsLevelPage = lazy(SIM_CHUNKS["ops-rush-hour"]);
+const SIM_PAGES: Readonly<Record<string, typeof OpsLevelPage>> = {
+  "library-intake": lazy(SIM_CHUNKS["library-intake"]),
+  "history-compaction": lazy(SIM_CHUNKS["history-compaction"]),
+  "context-packing": lazy(SIM_CHUNKS["context-packing"]),
+  "ops-rush-hour": OpsLevelPage,
+  "ops-control-room": lazy(SIM_CHUNKS["ops-control-room"]),
+};
 
 export async function clientLoader({ params }: Route.ClientLoaderArgs): Promise<LevelPageData> {
   // A known simulation opens before any fetch: it runs in the browser and never needs the API
   // (Task 4 ruling 1). Every other level has a run ahead of it, so the API is woken now.
-  const level = simLevel(params.zoneId, params.levelId);
-  if (level) return { kind: "simulation", level };
+  if (isSimRoute(params.zoneId, params.levelId)) {
+    // Start on the page's chunk while the level's words load; a failure shows when it renders.
+    const chunk = SIM_CHUNKS[params.levelId as keyof typeof SIM_CHUNKS];
+    void chunk().catch(() => undefined);
+    const level = await loadSimLevel(params.zoneId, params.levelId);
+    if (level) return { kind: "simulation", level };
+  }
   void wakeApi();
   return loadLevelPage(params.zoneId, params.levelId);
 }
@@ -54,15 +67,7 @@ export default function PlayLevel({ loaderData }: Route.ComponentProps) {
   // holds the title and brief while the station's chunk arrives, and stays with "Tải lại trang"
   // if it never does.
   if (loaderData.kind === "simulation") {
-    const { id } = loaderData.level;
-    const SimPage =
-      id === "ops-control-room"
-        ? ControlRoomPage
-        : id === "library-intake"
-          ? IntakePage
-          : id === "history-compaction"
-            ? HistoryPage
-            : OpsLevelPage;
+    const SimPage = SIM_PAGES[loaderData.level.id] ?? OpsLevelPage;
     return (
       <OpsBoundary level={loaderData.level}>
         <Suspense fallback={<OpsLevelPlaceholder level={loaderData.level} />}>

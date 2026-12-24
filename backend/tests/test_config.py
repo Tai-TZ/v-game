@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
@@ -78,7 +80,8 @@ def test_a_zero_cap_still_serves_the_endpoints_that_cost_nothing(settings: Setti
     error there means the Render health check fails and the whole site goes, including the
     endpoints that never touch the key."""
     # Built through the constructor, not model_copy: the validator has to let it through.
-    zero = Settings(**(settings.model_dump() | {"daily_llm_call_cap": 0}), _env_file=None)
+    values: dict[str, Any] = settings.model_dump() | {"daily_llm_call_cap": 0}
+    zero = Settings(**values, _env_file=None)
     with TestClient(create_app(zero)) as client:
         assert client.get("/api/health").status_code == 200
         quota = client.get("/api/quota")

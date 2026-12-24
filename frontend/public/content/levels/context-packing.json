@@ -1,0 +1,1 @@
+{"id": "context-packing", "zone": "market", "kind": "simulation", "title": "Đóng thùng context", "brief": "Khách đem thiếu tiền vì trợ lý báo giá theo bảng phí 2024: tờ mới bị đẩy ra khỏi thùng. Chọn tờ nào vào thùng context, xếp bao nhiêu và chừa chỗ cho câu trả lời.", "concepts": ["Cửa sổ ngữ cảnh", "Lọc bản hết hiệu lực", "Cỡ mảnh tài liệu", "max_tokens"]}

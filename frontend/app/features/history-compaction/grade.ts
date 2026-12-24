@@ -4,6 +4,7 @@
  * conversation; star 3, the fullest request still left room. Stars 2 and 3 count only with 1.
  */
 
+import { gated, sampleOnlyStars, type GatedGrade, type StarNo } from "../ops/gated";
 import {
   FIELDS,
   HIDDEN_SEEDS,
@@ -14,8 +15,6 @@ import {
 } from "./config";
 import { build, type Conversation, type Field } from "./content";
 import { play, type Play } from "./simulate";
-
-export type StarNo = 1 | 2 | 3;
 
 export const STAR_RULES = {
   /** Star 2: mean cost per conversation, in token quy đổi; the variant evening is longer. */
@@ -41,15 +40,6 @@ export interface Totals {
   peak: number;
 }
 
-export interface Grade {
-  stars: 0 | 1 | 2 | 3;
-  s1: boolean;
-  s2: boolean;
-  s3: boolean;
-  /** Stars 2 and 3 before the star-1 gate. */
-  raw: { s2: boolean; s3: boolean };
-}
-
 export type DiagnosisKind =
   "cut" | "dropped" | "field" | "old" | "file" | "often" | "small-talk" | "full";
 
@@ -62,7 +52,7 @@ export interface Diagnosis {
 
 export interface GradeView {
   key: string;
-  grade: Grade;
+  grade: GatedGrade;
   totals: Totals;
   /** Stars whose condition the sample meets and the hidden conversations do not. */
   sampleOnly: readonly StarNo[];
@@ -90,16 +80,11 @@ export function totalsOf(plays: readonly Play[], maxCost: number): Totals {
   };
 }
 
-export function gradeOf(totals: Totals): Grade {
-  const s1 = totals.right === totals.questions;
-  const raw = {
+export const gradeOf = (totals: Totals): GatedGrade =>
+  gated(totals.right === totals.questions, {
     s2: totals.cost <= totals.maxCost,
     s3: totals.peak <= STAR_RULES.maxPeak,
-  };
-  const s2 = s1 && raw.s2;
-  const s3 = s1 && raw.s3;
-  return { stars: (Number(s1) + Number(s2) + Number(s3)) as Grade["stars"], s1, s2, s3, raw };
-}
+  });
 
 const run = (conversations: readonly Conversation[], config: HistoryConfig, maxCost: number) =>
   totalsOf(
@@ -112,26 +97,20 @@ export function gradeHistory(config: HistoryConfig): GradeView {
   const grade = gradeOf(totals);
   const samplePlay = play(SAMPLE, config);
   const sample = gradeOf(totalsOf([samplePlay], STAR_RULES.maxCost));
-  // By each star's own condition: one that only waits for star 1 is not a surprise of its own.
-  const met = { 1: grade.s1, 2: grade.raw.s2, 3: grade.raw.s3 } as const;
-  const sampleOnly = ([1, 2, 3] as const).filter((star) => starOf(sample, star) && !met[star]);
   return {
     key: historyKey(config),
     grade,
     totals,
-    sampleOnly,
+    sampleOnly: sampleOnlyStars(sample, grade),
     diagnosis: diagnose(config, samplePlay, totals, grade),
   };
 }
 
 /** The variant evening after hint 3: longer, and the stage moves twice. */
-export function gradeVariant(config: HistoryConfig): { grade: Grade; totals: Totals } {
+export function gradeVariant(config: HistoryConfig): { grade: GatedGrade; totals: Totals } {
   const totals = run([VARIANT], config, STAR_RULES.variantMaxCost);
   return { grade: gradeOf(totals), totals };
 }
-
-export const starOf = (grade: Grade, star: StarNo): boolean =>
-  star === 1 ? grade.s1 : star === 2 ? grade.s2 : grade.s3;
 
 /**
  * Why stars were missed, at most three lines, the first cause first. Read off the settings and
@@ -141,7 +120,7 @@ export function diagnose(
   config: HistoryConfig,
   sample: Play,
   totals: Totals,
-  grade: Grade,
+  grade: GatedGrade,
 ): Diagnosis[] {
   const out: Diagnosis[] = [];
   const wrong = totals.right < totals.questions;
