@@ -86,7 +86,7 @@ export function GlossaryPage() {
   return (
     <PageFrame back="/play" backLabel="Về khuôn viên">
       <div aria-hidden="true" className="h-[5px] w-12 bg-brand" />
-      <h1 className="mt-4 font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+      <h1 className="mt-4 vg-page-title">
         Từ điển một chạm
       </h1>
       <p className="mt-3 max-w-prose text-lg text-fg-muted">

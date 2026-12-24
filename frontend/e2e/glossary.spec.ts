@@ -8,7 +8,8 @@ import { expect, mockWorkbenchApi, test } from "./fixtures";
  * The one-tap glossary: a dotted word on a level or the zone page opens a card under it, and the
  * card leads to `/play/tu-dien`. Which words and what they say is held by the unit tests; this is
  * what only a browser can show: where the card lands at 375 and 1280, that it never pushes the
- * page sideways, how big it is on the projector, and the filter of the page.
+ * page sideways, that a comma stays on its word's line, how big the card is on the projector, and
+ * the filter of the page.
  */
 const L1 = "/play/library/grounded-citation";
 const W1 = "/play/watchtower/direct-injection";
@@ -112,6 +113,53 @@ for (const viewport of [
       await expect(page).toHaveURL("/play/tu-dien");
       await expect(page.getByRole("heading", { level: 1, name: "Từ điển một chạm" })).toBeFocused();
     });
+  });
+}
+
+/** Each glossary word with a mark right after it ("agent:"), and whether a line break parts them. */
+const marksAfterWords = (page: Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll("main [data-term]")].flatMap((word) => {
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      texts.currentNode = word;
+      let next = texts.nextNode();
+      while (next && word.contains(next)) next = texts.nextNode();
+      const sign = next?.nodeValue?.[0] ?? "";
+      if (!next || !/[\p{P}\p{S}]/u.test(sign)) return [];
+      const range = document.createRange();
+      range.selectNodeContents(word);
+      const lastLine = [...range.getClientRects()].at(-1)?.bottom ?? 0;
+      range.setStart(next, 0);
+      range.setEnd(next, 1);
+      const parted = range.getBoundingClientRect().top > lastLine - 2;
+      return [{ text: `${word.textContent}${sign}`, parted }];
+    }),
+  );
+
+for (const [path, example] of [
+  // "Dựng hàng rào bảo vệ cho agent: chặn prompt injection …"
+  ["/play/watchtower", "agent:"],
+  // "… 10 câu tính sao (3 câu mẫu, 5 câu ẩn, 2 câu bẫy)."
+  [L1, "câu ẩn,"],
+] as const) {
+  test(`${path}: a mark right after a word never starts the next line, at any phone width`, async ({
+    page,
+  }) => {
+    await mockWorkbenchApi(page);
+    await page.goto(path);
+    await expect(page.locator("main [data-term]").first()).toBeVisible();
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    const seen = new Set<string>();
+    const parted: string[] = [];
+    for (let width = 320; width <= 430; width += 5) {
+      await page.setViewportSize({ width, height: 812 });
+      for (const mark of await marksAfterWords(page)) {
+        seen.add(mark.text);
+        if (mark.parted) parted.push(`${mark.text} at ${width} px`);
+      }
+    }
+    expect([...seen]).toContain(example);
+    expect(parted).toEqual([]);
   });
 }
 

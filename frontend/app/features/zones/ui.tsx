@@ -26,7 +26,7 @@ export function ZoneStatusText({
   return status === "open" ? (
     <span className={`font-semibold text-success ${className}`}>Đang mở</span>
   ) : (
-    <span className={`font-medium text-fg-muted ${className}`}>Sắp mở</span>
+    <span className={`font-semibold text-fg-muted ${className}`}>Sắp mở</span>
   );
 }
 
@@ -50,10 +50,7 @@ export function ConceptChips({
     <>
       <ul className={`flex flex-wrap gap-2 ${className}`}>
         {concepts.map((concept) => (
-          <li
-            key={concept}
-            className="rounded-sm border border-line px-2 py-1 text-xs font-medium text-fg"
-          >
+          <li key={concept} className="rounded-sm border border-line px-2 py-1 text-xs text-fg">
             {renderConcept ? renderConcept(concept, cardHost) : concept}
           </li>
         ))}

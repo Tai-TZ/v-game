@@ -1,4 +1,5 @@
 import { cleanup, render } from "@testing-library/react";
+import axe from "axe-core";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CitationLedger } from "./CitationLedger";
@@ -43,6 +44,32 @@ describe("CitationLedger", () => {
     // b2 was pulled and then left out: its bin cell is a marked gap, not c3 shifted left.
     expect(row("bin")[1]?.dataset.state).toBe("gap");
     expect(row("bin")[2]?.dataset.state).toBe("here");
+  });
+
+  it("draws the hole as an empty slot the size of the chip that is not there", () => {
+    draw();
+    const cell = row("bin")[1];
+    const slot = cell?.querySelector('[role="img"]');
+    expect(slot?.getAttribute("aria-label")).toBe("b2: không có");
+    // Nothing is written in it, not even a dash: an outline with no code reads without colour.
+    expect(cell?.textContent).toBe("");
+    expect(slot?.classList).toContain("border-dashed");
+    // The missing code sets its size, from a pseudo-element (which jsdom does not draw).
+    expect(slot?.getAttribute("data-code")).toBe("b2");
+    expect(slot?.classList).toContain("before:content-[attr(data-code)]");
+    // One slot per hole: b2 and zz in the bin, b2 and c3 in the answer, zz in what was pulled.
+    expect(document.querySelectorAll('td [role="img"]')).toHaveLength(5);
+    expect(document.querySelectorAll('td[data-state="gap"]')).toHaveLength(5);
+  });
+
+  it("names the hole in a way axe accepts", async () => {
+    const { container } = draw();
+    // A bare <span> may not carry an aria-label, and with no text in it that is an error.
+    const rules = ["aria-prohibited-attr", "aria-allowed-attr", "role-img-alt"];
+    const result = await axe.run(container, { runOnly: { type: "rule", values: rules } });
+    expect(result.passes.map((rule) => rule.id)).toEqual(expect.arrayContaining(rules));
+    expect(result.violations.map((rule) => rule.id)).toEqual([]);
+    expect(result.incomplete.map((rule) => rule.id)).toEqual([]);
   });
 
   it("marks a cited code the bin never held, in the words the stamps use", () => {

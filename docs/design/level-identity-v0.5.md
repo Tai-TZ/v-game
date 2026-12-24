@@ -64,7 +64,7 @@ Phản hồi của chủ dự án: màn chơi còn quá nhiều chữ, "khác g�
 
 Chủ dự án lấy các hình isometric bấm được ở april-zhu.com/colorfigures-demo làm mẫu (máy giặt, máy pha cà phê, máy bán hàng...). Đã lấy:
 
-- **Chú thích hình** chữ đơn cách ở đầu: "Hình · Cỗ máy trợ lý — <tên level>".
+- **Chú thích hình** chữ đơn cách ở đầu: "Hình · Cỗ máy trợ lý: <tên level>".
 - **Nhãn callout**: thẻ chữ in hoa đóng khung trên đường dẫn tới từng món, hai hàng so le để không đè nhau; món phía trước của cặp tìm kiếm treo nhãn bên dưới. Ở chế độ Nhìn xuyên, nhãn đổi sang tên khối thật.
 - **Nhìn xuyên thật**: vỏ các món thành kính, lộ thứ bên trong: tờ câu hỏi, các trang sách, các mảnh do Lược dao cắt (số mảnh = số vết cắt + 1), sao trong Vòm Sao (sao được kéo sáng lên, đúng `top_k`), phiếu trong Tủ ngăn kéo, thẻ trong Lăng kính.
 - **Bong bóng tường thuật** ở dải phía trên cỗ máy ("Đang kéo đoạn…") và **tờ câu hỏi** trượt dọc băng chuyền tới món của bước vừa bấm, một lần rồi dừng. Trên màn hẹp, khung tự cuộn tới món đó.

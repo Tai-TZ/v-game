@@ -835,7 +835,7 @@ export function MachineMap({
           scrolls sideways on a phone instead of wrapping into 4-5 rows above the machine. */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <figcaption className="font-mono text-sm font-bold">
-          Hình · Cỗ máy trợ lý — {env.level.title}
+          Hình · Cỗ máy trợ lý: {env.level.title}
         </figcaption>
         <div data-view-toggles="" className="flex">
           <button

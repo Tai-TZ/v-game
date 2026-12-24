@@ -66,7 +66,7 @@ test.describe("zone page", () => {
   });
 });
 
-test.describe("the page header at 375 px", () => {
+test.describe("the zone page at 375 px", () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
   test("keeps the way back on one line, the theme button down to its icon", async ({ page }) => {
@@ -80,6 +80,23 @@ test.describe("the page header at 375 px", () => {
     const theme = header.getByRole("button", { name: /Đổi giao diện/ });
     const width = (await theme.boundingBox())?.width ?? 0;
     expect(width).toBeLessThanOrEqual(48);
+  });
+
+  test("starts the warm-up link on the edge of its card's text", async ({ page }) => {
+    await mockApi(page);
+    await page.goto("/play/library");
+    const row = page.locator("[data-warmup-row]").first();
+    // Where the first letter is drawn: the box also holds the padding that used to indent it.
+    const textLeft = (selector: string) =>
+      row
+        .locator(selector)
+        .first()
+        .evaluate((el) => {
+          const text = document.createRange();
+          text.selectNodeContents(el);
+          return text.getClientRects()[0]?.left ?? NaN;
+        });
+    expect(Math.abs((await textLeft("a")) - (await textLeft("p")))).toBeLessThan(1);
   });
 });
 
@@ -103,8 +120,14 @@ test("downloads this browser's session data as a CSV named by its code", async (
     ),
   );
   await page.goto("/play/library");
+  // Few people need it, so it waits folded under its heading.
+  const heading = page.locator("[data-session-export] summary");
+  const button = page.getByRole("button", { name: "Tải dữ liệu buổi học" });
+  await expect(heading).toHaveText("Dữ liệu buổi học của bạn");
+  await expect(button).toBeHidden();
+  await heading.click();
   const download = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Tải dữ liệu buổi học" }).click();
+  await button.click();
   const file = await download;
   const code = await page.evaluate(() => window.localStorage.getItem("vg.session.v1"));
   expect(file.suggestedFilename()).toBe(`v-game-${code}.csv`);
@@ -115,5 +138,8 @@ test("downloads this browser's session data as a CSV named by its code", async (
     "code,level,kind,at,stars,tokens,budget,passed,cases,why,next,hint_target,star,hint_n,principle,right",
   );
   expect(csv).toContain(`${code},grounded-citation,run,1,1,900,15000,1,1`);
+  // The code is copied onto a paper test by hand: folding the rest away must not hide it.
+  await heading.click();
+  await expect(button).toBeHidden();
   await expect(page.getByText(code ?? "", { exact: true })).toBeVisible();
 });

@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { createMemoryRouter, createRoutesStub, RouterProvider } from "react-router";
 import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -56,6 +56,7 @@ function renderPage(data: ZonePageData, onRetry = vi.fn(), entry = "/") {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   window.localStorage.clear();
 });
 
@@ -86,6 +87,16 @@ describe("ZonePage", () => {
     expect(document.querySelector('[data-level="poisoned-documents"]')?.className).toContain(
       "border-dashed",
     );
+  });
+
+  it("writes in the three weights of the type scale (art §8.1), a status as heavy as a label", () => {
+    // The watchtower has a level that is open and levels still coming.
+    renderPage({ kind: "open", zone: zone("watchtower") });
+    const main = screen.getByRole("main");
+    expect(main.querySelector(".font-medium")).toBeNull();
+    const statuses = within(main).getAllByText(/^(Đang|Sắp) mở$/);
+    expect(statuses.map((status) => status.textContent)).toEqual(["Đang mở", "Sắp mở", "Sắp mở"]);
+    for (const status of statuses) expect(status.classList).toContain("font-semibold");
   });
 
   it("offers the session download on an open zone only", () => {
@@ -222,6 +233,44 @@ describe("ZonePage", () => {
     expect(screen.getByRole("link", { name: "Mở từ điển" }).getAttribute("href")).toBe(
       "/play/tu-dien",
     );
+  });
+
+  it("fetches the code of the page a link opens while the player is about to press it", () => {
+    vi.useFakeTimers();
+    // Only a framework router prefetches; the plain one above ignores the prop.
+    const Site = createRoutesStub([
+      {
+        path: "/play/:zoneId",
+        Component: () => (
+          <ZonePage data={{ kind: "open", zone: zone("library") }} onRetry={() => undefined} />
+        ),
+      },
+      ...[":zoneId/:levelId", ":zoneId/vi-mo/:lessonId", "tu-dien", "so-on"].map((path) => ({
+        path: `/play/${path}`,
+        Component: () => null,
+      })),
+    ]);
+    render(
+      <ThemeProvider catalog={catalog}>
+        <Site initialEntries={["/play/library"]} />
+      </ThemeProvider>,
+    );
+    const fetched = () => document.querySelectorAll('link[rel="modulepreload"]').length;
+    const links = [
+      ...screen.getAllByRole("link", { name: /^(Vào màn|Làm bài khởi động) / }),
+      screen.getByRole("link", { name: "Mở từ điển" }),
+      screen.getByRole("link", { name: "Mở sổ ôn" }),
+    ];
+    expect(links).toHaveLength(8);
+    for (const link of links) {
+      expect(fetched()).toBe(0);
+      fireEvent.mouseEnter(link);
+      act(() => {
+        vi.advanceTimersByTime(200);
+      });
+      expect(fetched(), link.getAttribute("href") ?? "").toBeGreaterThan(0);
+      fireEvent.mouseLeave(link);
+    }
   });
 
   it("keeps the hub's chips plain: ConceptChips without a renderer draws no Term", () => {

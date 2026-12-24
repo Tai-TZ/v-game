@@ -53,8 +53,8 @@ export function Hero({ zones }: { zones: readonly Zone[] }) {
           </h1>
           <p className="text-lg text-on-ink-muted">
             {programLead} được dựng thành những ca trực trong một khuôn viên thu nhỏ. Bạn lắp agent,
-            cho nó chạy thật trên câu hỏi của người dùng, rồi lần theo dấu vết để hiểu vì sao nó
-            đúng hay sai.
+            cho nó chạy thật trên câu hỏi của NPC, rồi lần theo dấu vết để hiểu vì sao nó đúng hay
+            sai.
           </p>
           <div className="flex flex-wrap gap-3">
             <Link to="/play" prefetch="intent" className={buttonClass("primary")}>

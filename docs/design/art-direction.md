@@ -503,7 +503,7 @@ Gốc ở chân, mặt hướng `+z` cục bộ (`rotation.y = heading` của `m
 |---|---|
 | Vòng tương tác (`D-ring`) | `RingGeometry(0.55, 0.66, 40)` nằm ngang, `y = 0.052`, `MeshBasicMaterial({ color: player })` đục. Đặt tại điểm tương tác gần nhất (`NPC_SPOT` hoặc `site.door`) khi người chơi trong `INTERACT_RADIUS`; ẩn khi không có. |
 | Huy hiệu "!" (DOM) | neo thế giới `(NPC_SPOT.x, 1.85, NPC_SPOT.z)`. Hộp `28×28`, `grid size-7 place-items-center rounded-md border-2 border-edge bg-accent text-on-brand text-lg font-bold leading-none`. Ban ngày viền `edge`; ban đêm (`[data-sky="night"] [data-badge]` trong `app.css`) viền `surface`, vì `accent` trên đường ban đêm chỉ 1.1:1 và viền `edge` gần như chìm vào trời đêm (khoảng 1:1). Chỉ hiện khi chưa gặp cô Lan trong phiên. Không nhảy, không nhấp nháy. |
-| Nhãn khu (DOM) | neo: Thư viện `(−8.5, 4.1, 2.0)`, Tháp canh `(8.8, 6.95, 1.7)`, Chợ `(0, 3.6, 7.6)`. Chữ: `zone.name` (API; nếu chưa có thì dùng tên trong §4) + `" · "` + `"Đang mở"` (`text-success font-semibold`) hoặc `"Sắp mở"` (`text-fg-muted font-medium`). Hộp `rounded-md border-2 border-edge bg-surface px-2 py-1 text-xs font-semibold text-fg whitespace-nowrap`. Landmark không có nhãn (không tương tác). |
+| Nhãn khu (DOM) | neo: Thư viện `(−8.5, 4.1, 2.0)`, Tháp canh `(8.8, 6.95, 1.7)`, Chợ `(0, 3.6, 7.6)`. Chữ: `zone.name` (API; nếu chưa có thì dùng tên trong §4) + `" · "` + `"Đang mở"` (`text-success font-semibold`) hoặc `"Sắp mở"` (`text-fg-muted font-semibold`). Hộp `rounded-md border-2 border-edge bg-surface px-2 py-1 text-xs font-semibold text-fg whitespace-nowrap`. Landmark không có nhãn (không tương tác). |
 | Lớp DOM thế giới | một `div` `pointer-events-none absolute inset-0 z-10`, `aria-hidden="true"`. Mỗi phần tử đặt bằng `el.style.transform = translate3d(px, py, 0) translate(−50%, −100%)` qua ref (CSSOM, hợp CSP), chỉ cập nhật trong frame đã có render (khi camera đổi). Ở follow mode, ẩn phần tử có neo nằm ngoài màn hình quá 24 px. |
 
 ---
@@ -657,7 +657,7 @@ Khi nói chuyện: bottom sheet thay chỗ gợi ý; insetBottom = chiều cao s
 **Thẻ khu** (dữ liệu `GET /api/zones`):
 - Dòng tiêu đề: `zone.name` (`text-lg font-bold`) + trạng thái cùng hàng chữ (`text-sm`, "Đang mở" `text-success font-semibold` / "Sắp mở" `text-fg-muted`).
 - `zone.summary`: `mt-2 text-sm text-fg-muted`.
-- Khái niệm: `ul mt-3 flex flex-wrap gap-2`, mỗi mục `rounded-sm border border-line px-2 py-1 text-xs font-medium text-fg`. Thẻ chữ nhật có viền, không nền pastel, không bo tròn kiểu viên thuốc.
+- Khái niệm: `ul mt-3 flex flex-wrap gap-2`, mỗi mục `rounded-sm border border-line px-2 py-1 text-xs text-fg`. Thẻ chữ nhật có viền, không nền pastel, không bo tròn kiểu viên thuốc.
 - Số màn: `mt-3 text-sm text-fg-muted`, dạng "3 màn".
 - Thanh màu khu 24×4 px phía trên tên: `bg-brand` (library), `bg-ink` (watchtower), `bg-accent` (market). Ánh xạ này trùng màu mái trong manifest của cả hai theme đang có.
 

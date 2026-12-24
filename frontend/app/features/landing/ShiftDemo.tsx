@@ -110,7 +110,7 @@ export function ShiftDemo() {
             </div>
           </div>
 
-          <div aria-live="polite" className="min-h-64">
+          <div aria-live="polite">
             {stage === "predict" ? (
               <div className="grid h-full place-items-center rounded-md border border-dashed border-line p-6 text-center text-sm text-fg-muted">
                 Kết quả chạy sẽ hiện ở đây.

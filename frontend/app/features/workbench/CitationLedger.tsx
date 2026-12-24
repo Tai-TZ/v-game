@@ -26,9 +26,14 @@ function Cell({
   return (
     <td data-id={row.id} data-state={state} className="px-1 py-1 align-top">
       {state === "gap" ? (
-        <span className="text-fg-muted" aria-label={`${row.id}: ${LEDGER_VI.gap}`}>
-          —
-        </span>
+        // An empty slot, as large as the chip that is not there: the code sets its size, unseen,
+        // from a pseudo-element, so there is no text to read, find or copy where nothing is.
+        <span
+          role="img"
+          data-code={row.id}
+          aria-label={`${row.id}: ${LEDGER_VI.gap}`}
+          className={`${CHIP} border-dashed border-line-strong before:invisible before:content-[attr(data-code)]`}
+        />
       ) : (
         <span
           className={`${CHIP} ${

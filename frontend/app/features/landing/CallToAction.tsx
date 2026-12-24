@@ -2,6 +2,8 @@ import { Link } from "react-router";
 
 import { buttonClass } from "~/components/ui/button";
 
+import { FIRST_LEVEL } from "./firstLevel";
+
 export function CallToAction() {
   return (
     <section className="bg-brand text-on-brand">
@@ -12,9 +14,15 @@ export function CallToAction() {
             Bắt đầu với màn đầu tiên: dạy trợ lý tra cứu thôi bịa điều luật.
           </p>
         </div>
-        <Link to="/play" prefetch="intent" className={buttonClass("on-ink")}>
-          Vào khuôn viên
-        </Link>
+        {/* On the brand colour the filled light button leads, not `primary`. */}
+        <div className="flex flex-wrap gap-3">
+          <Link to={FIRST_LEVEL} prefetch="intent" className={buttonClass("secondary")}>
+            Vào màn đầu tiên
+          </Link>
+          <Link to="/play" prefetch="intent" className={buttonClass("on-ink")}>
+            Vào khuôn viên
+          </Link>
+        </div>
       </div>
     </section>
   );

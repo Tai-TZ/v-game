@@ -39,7 +39,7 @@ function ZoneHeader({ zone }: { zone: Zone }) {
     <>
       <div aria-hidden="true" className={`h-[5px] w-12 ${zoneBar(zone.location)}`} />
       <div className="mt-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+        <h1 className="vg-page-title">
           {zone.name}
         </h1>
         <ZoneStatusText status={zone.status} className="text-sm" />
@@ -110,10 +110,13 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                   </p>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                     <WarmupDone lessonId={lesson.id} />
+                    {/* On a line of its own (a phone) its text starts where the row's text does;
+                        at the end of a wide row `mr-2` ends it where "Vào màn" ends its own. */}
                     <ProjectorLink
                       to={microHref(lesson)}
+                      prefetch="intent"
                       aria-label={`Làm bài khởi động ${lesson.title}`}
-                      className={buttonClass("quiet")}
+                      className={buttonClass("inline", "mr-2")}
                     >
                       Làm bài khởi động
                     </ProjectorLink>
@@ -166,6 +169,7 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
                   ) : (
                     <ProjectorLink
                       to={`/play/${data.zone.id}/${level.id}`}
+                      prefetch="intent"
                       aria-label={`Vào màn ${level.title}`}
                       className={buttonClass(
                         (visited ? visited.id === level.id : index === 0) ? "primary" : "secondary",
@@ -184,11 +188,11 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
             <ProjectorLink to={hubAt(data.zone)} className={buttonClass("secondary")}>
               {BACK_LABEL}
             </ProjectorLink>
-            <ProjectorLink to={glossaryHref()} className={buttonClass("quiet")}>
+            <ProjectorLink to={glossaryHref()} prefetch="intent" className={buttonClass("quiet")}>
               Mở từ điển
             </ProjectorLink>
             {mine && (
-              <Link to="/play/so-on" className={buttonClass("quiet")}>
+              <Link to="/play/so-on" prefetch="intent" className={buttonClass("quiet")}>
                 Mở sổ ôn
               </Link>
             )}
@@ -218,7 +222,7 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
     case "not-found":
       return (
         <Frame back={hubAt(null)}>
-          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
+          <h1 className="vg-page-title">
             Không tìm thấy khu này
           </h1>
           <p className="mt-3 text-fg-muted">Đường dẫn không khớp khu nào trong khuôn viên.</p>
