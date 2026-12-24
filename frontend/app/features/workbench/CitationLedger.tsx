@@ -11,7 +11,7 @@ type Item = Extract<Fact, { kind: "retrieved" }>["items"][number];
 
 // Not focusable: a chip does nothing when activated, and a tab stop that leads nowhere is
 // worse than none. The table itself is what a screen reader navigates, row by row.
-const CHIP = "inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-xs";
+const CHIP = "inline-flex gap-1 rounded-sm border px-1.5 py-0.5 font-mono text-xs";
 
 /** A stage a code either reached or did not. The gap is what the picture is for. */
 function Cell({
@@ -37,7 +37,9 @@ function Cell({
       ) : (
         <span
           className={`${CHIP} ${
-            state === "ghost" ? "border-dashed border-danger" : "border-line-strong"
+            state === "ghost"
+              ? "flex-col border-dashed border-danger"
+              : "items-center border-line-strong"
           }`}
         >
           {row.id}
@@ -108,9 +110,12 @@ export function CitationLedger({
                     state={!reached(row) ? "gap" : key === "cite" && row.ghost ? "ghost" : "here"}
                   >
                     {key === "cite" && row.ghost ? (
-                      <span className="inline-flex items-center gap-1 font-sans text-danger">
-                        <AlertIcon className="size-3.5 shrink-0" />
-                        {STAMP_VI.fake.replace("· ", "")}
+                      <span className="inline-flex items-start gap-1 font-sans text-danger">
+                        <AlertIcon className="mt-px size-3.5 shrink-0" />
+                        {/* A table on a phone squeezes a column down to its longest word. */}
+                        <span data-ghost="" className="min-w-26">
+                          {STAMP_VI.fake.replace("· ", "")}
+                        </span>
                       </span>
                     ) : key === "pull" && isGold(row.id) ? (
                       <span className="inline-flex items-center gap-1 font-sans font-semibold">

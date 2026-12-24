@@ -21,6 +21,8 @@ import type { Zone } from "./schema";
 import { ConceptChips, IncidentBadge, zoneBar, ZoneStatusText } from "./ui";
 
 const BACK_LABEL = "Về khuôn viên";
+/** Quiet, except on a phone: there a link that wraps starts its text on the page's own edge. */
+const EXIT_LINK = buttonClass("inline", "sm:ml-0 sm:px-5");
 
 /** The hub URL that puts the player back at this zone's door (art §4.6). A location without a
  * building is ignored by the hub (`parseArrival`); one this build does not know is left off. */
@@ -39,9 +41,7 @@ function ZoneHeader({ zone }: { zone: Zone }) {
     <>
       <div aria-hidden="true" className={`h-[5px] w-12 ${zoneBar(zone.location)}`} />
       <div className="mt-4 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-        <h1 className="vg-page-title">
-          {zone.name}
-        </h1>
+        <h1 className="vg-page-title">{zone.name}</h1>
         <ZoneStatusText status={zone.status} className="text-sm" />
       </div>
       <p className="mt-3 max-w-prose text-lg text-fg-muted">
@@ -184,15 +184,15 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
             ])}
           </ol>
           <SessionExport />
-          <div className="mt-10 flex flex-wrap gap-3">
+          <div data-zone-exits="" className="mt-10 flex flex-wrap gap-3">
             <ProjectorLink to={hubAt(data.zone)} className={buttonClass("secondary")}>
               {BACK_LABEL}
             </ProjectorLink>
-            <ProjectorLink to={glossaryHref()} prefetch="intent" className={buttonClass("quiet")}>
+            <ProjectorLink to={glossaryHref()} prefetch="intent" className={EXIT_LINK}>
               Mở từ điển
             </ProjectorLink>
             {mine && (
-              <Link to="/play/so-on" prefetch="intent" className={buttonClass("quiet")}>
+              <Link to="/play/so-on" prefetch="intent" className={EXIT_LINK}>
                 Mở sổ ôn
               </Link>
             )}
@@ -222,9 +222,7 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
     case "not-found":
       return (
         <Frame back={hubAt(null)}>
-          <h1 className="vg-page-title">
-            Không tìm thấy khu này
-          </h1>
+          <h1 className="vg-page-title">Không tìm thấy khu này</h1>
           <p className="mt-3 text-fg-muted">Đường dẫn không khớp khu nào trong khuôn viên.</p>
           <ProjectorLink to={hubAt(null)} className={buttonClass("primary", "mt-8")}>
             {BACK_LABEL}
