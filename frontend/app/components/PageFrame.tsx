@@ -4,6 +4,7 @@ import { useLocation, useNavigation, useRevalidator } from "react-router";
 import { buttonClass } from "~/components/ui/button";
 import { ChevronLeftIcon } from "~/components/ui/icons";
 import { useProjector, useProjectorClass } from "~/features/projector/projector";
+import { ProjectorFirstPaint } from "~/features/projector/ProjectorFirstPaint";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { ThemeToggle } from "~/features/theme/ThemeToggle";
 import { OPENED_KEY } from "~/lib/scroll";
@@ -62,6 +63,7 @@ export function PageFrame({
 
   return (
     <>
+      <ProjectorFirstPaint />
       {/* Projector mode at 375 px (R10): at 175 % the way back, the way out and the theme button
           no longer fit one 16-unit row, which pushed the page 45 px sideways and the way back to
           one word a line. There the row wraps instead; elsewhere it is the same single row. */}
