@@ -600,6 +600,8 @@ Vòng lặp duy nhất được phép là khối logo đang chờ trong màn ch�
 | Lớp phủ modal | `bg-ink/20` (token có alpha), click vào thì đóng |
 | Focus | luật toàn cục `:focus-visible` (2 px `brand`, offset 2 px) đã có. `brand` trên trời: 7.0:1 / 5.35:1. Sửa 2026-10-09 (§14): điều khiển nằm trên cảnh (`.on-scene` và con trực tiếp: cụm nút trên, khung cảnh) dùng vòng `surface` khi `data-sky="night"`; nút Góc nhìn dùng vòng `brand` lõm vào trong (offset -4 px), luôn nằm trên `surface` |
 | Vùng chạm | mọi nút `h-11` (44 px) và `min-w-11`; gợi ý tương tác `h-12`; dòng trong danh sách khu `min-h-12` |
+| Nút chỉ có hình | tên hiện ngay khi rê chuột hoặc Tab tới, kèm phím tắt nếu có: `Tip` (`components/ui/Tip.tsx`), không dùng `title`. Chữ trùng `aria-label`; phím tắt khai thêm `aria-keyshortcuts` (thêm 2026-12-25) |
+| Nút "Kiểm tra" của bài khởi động | luôn bấm được. Còn thiếu thì không chấm: nhảy tới thẻ thiếu đầu tiên và ghi "Chưa chọn…" ở mọi thẻ thiếu (`CheckRow`, `MissingLine`, thêm 2026-12-25) |
 | z-index | canvas `z-0` → nhãn thế giới `z-10` → cụm nút `z-20` → gợi ý, panel `z-30` → lớp phủ + hội thoại `z-40` → danh sách khu `z-50` |
 
 Lưu ý cho coder: `ThemeToggle` hiện `h-10` (40 px) và nền trong suốt. Trên `/play` cần biến thể `h-11 bg-surface border-line-strong`, và dưới 640 px chỉ hiện icon (tên theme vẫn có trong `sr-only`).
