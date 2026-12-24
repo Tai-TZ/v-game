@@ -30,7 +30,7 @@ export interface LotRow {
   ok: boolean;
 }
 
-export interface LotResult {
+interface LotResult {
   rows: LotRow[];
   /** Rows whose outcome is the expected one. */
   okCount: number;

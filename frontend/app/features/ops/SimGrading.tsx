@@ -19,8 +19,8 @@ export interface SimGradeCopy {
   resultHeading: string;
   note: string;
   rules: readonly string[];
-  /** Only where the learner plays on a sample that can pass a star the hidden data fails. */
-  sampleOnly?: (stars: string) => string;
+  /** `null` where no sample is played on that can pass a star the hidden data fails. */
+  sampleOnly: ((stars: string) => string) | null;
   stale: string;
   regrade: string;
   /** Who reads the result: says the praise, and signs the diagnosis. */
@@ -39,7 +39,7 @@ export interface GradeWords {
   /** In place of a diagnosis, when a star is missing and nothing stands out. */
   quiet?: string;
   /** Stars the sample passes and the hidden data does not. */
-  sampleOnly?: readonly StarNo[];
+  sampleOnly: readonly StarNo[];
   /** One more line under a star. */
   note?: (star: StarNo) => string | null;
   /** Under the diagnosis. */
@@ -103,7 +103,7 @@ function Result({
   copy: SimGradeCopy;
   words: GradeWords;
 }): ReactElement {
-  const { sampleOnly = [], diagnosis } = words;
+  const { sampleOnly, diagnosis } = words;
   const lines =
     diagnosis.length === 0 && grade.stars < 3 && words.quiet
       ? [{ kind: "quiet", text: words.quiet }]

@@ -44,25 +44,26 @@ export function RuleBuilder({
           {RULES_VI.empty}
         </p>
       )}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <ol className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {rules.map((rule, index) => (
-          <RuleCard
-            key={index}
-            index={index}
-            rule={rule}
-            firstRef={(node) => {
-              firstFields.current[index] = node;
-            }}
-            onEdit={(patch) => onChange(replaceRule(rules, index, patch))}
-            onRemove={() => {
-              focus.current = "add";
-              onChange(removeRule(rules, index));
-            }}
-          />
+          <li key={index} className="min-w-0">
+            <RuleCard
+              index={index}
+              rule={rule}
+              firstRef={(node) => {
+                firstFields.current[index] = node;
+              }}
+              onEdit={(patch) => onChange(replaceRule(rules, index, patch))}
+              onRemove={() => {
+                focus.current = "add";
+                onChange(removeRule(rules, index));
+              }}
+            />
+          </li>
         ))}
         {/* The next card's place. At the cap the button is disabled with the reason beside it,
             never hidden. */}
-        <div
+        <li
           className={
             full
               ? "col-span-full flex flex-wrap items-center gap-x-4 gap-y-2"
@@ -89,8 +90,8 @@ export function RuleBuilder({
               {RULES_VI.full}
             </p>
           )}
-        </div>
-      </div>
+        </li>
+      </ol>
     </div>
   );
 }

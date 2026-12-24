@@ -120,7 +120,7 @@ export const GRADE_VI = {
     `${stars} đạt trên buổi mẫu nhưng chưa đạt trên các buổi ẩn: lời dặn và tệp dán nằm ở chỗ khác.`,
   stale: "Kết quả của lần chỉnh trước. Chấm lại để xem lần chỉnh mới.",
   regrade: "Cách chỉnh này đã chấm rồi: kết quả giống hệt, và không được đếm cho gợi ý 3.",
-  win: "Cả ba buổi đều qua: ghi chú giữ đúng thứ còn cần, đính chính thay chỗ tin cũ, và máy chỉ nén khi thùng gần đầy nên phần đầu vẫn nằm trong cache.",
+  win: "Cả ba buổi đều qua. Ghi chú giữ đúng thứ còn cần, đính chính thay chỗ tin cũ, và máy chỉ nén khi thùng gần đầy nên phần đầu vẫn nằm trong cache.",
   speaker: PAGE_VI.npc,
   diagnosisHeading: "Cô chủ quầy xem lại",
 } as const;

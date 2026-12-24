@@ -162,7 +162,7 @@ export function gradeNights(
   };
 }
 
-export interface ControlVariantRun {
+interface ControlVariantRun {
   star: StarNo;
   passed: boolean;
   totals: ControlTotals;

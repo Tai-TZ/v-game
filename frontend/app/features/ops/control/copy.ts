@@ -295,7 +295,7 @@ export const CONTROL_GRADE_VI = {
       : "Em canh đủ ba tín hiệu: độ trễ, tỉ lệ từ chối và số chuỗi metric."),
   quiet:
     "Đêm mẫu không có chỗ nào cô phải nhắc. Đêm ẩn khác đêm mẫu, nên em thử đổi một luật rồi chấm lại.",
-} as const satisfies SimGradeCopy & Record<string, unknown>;
+} as const satisfies SimGradeCopy & Record<"win" | "quiet", unknown>;
 
 /** One star's evidence, from totals only (§5: "chỉ hiện tổng"). */
 export function evidence(totals: ControlTotals, star: StarNo): string {

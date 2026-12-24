@@ -7,7 +7,7 @@ export function Flip({
   words,
   children,
   ...button
-}: ComponentPropsWithoutRef<"button"> & {
+}: Omit<ComponentPropsWithoutRef<"button">, "type" | "onClick" | "className"> & {
   words: { open: string; close: string };
 }): ReactElement {
   const id = useId();

@@ -22,6 +22,7 @@ export function Choice({
   ...input
 }: Native & {
   type: "radio" | "checkbox";
+  checked: boolean;
   label: string;
   note?: string;
   onChange: (checked: boolean) => void;
@@ -61,6 +62,9 @@ export function Slider({
   label: string;
   /** What the value means, shown beside the label and spoken as `aria-valuetext`. */
   text: string;
+  min: number;
+  max: number;
+  value: number;
   onChange: (value: number) => void;
 }): ReactElement {
   const id = useId();

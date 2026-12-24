@@ -98,7 +98,6 @@ export const CARDS_VI = {
   p50: "P50 thời gian chờ",
   p95: "P95 thời gian chờ",
   p99: "P99 thời gian chờ",
-  tailNote: "câu được trả lời",
   calls: "Lời gọi provider",
   cap: (pct: string) => `${pct} % trần ngày 500 lời gọi`,
   before: (value: string) => `trước: ${value}`,
@@ -172,7 +171,7 @@ export const GRADE_VI = {
       : "Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Giữ số lần thử lại dưới mức bão là việc khó của người trực ca.",
   quiet:
     "Đêm mẫu không có dấu hiệu nào nổi lên. Đêm ẩn khác đêm mẫu, nên thử đổi một núm rồi chấm lại.",
-} as const satisfies SimGradeCopy & Record<string, unknown>;
+} as const satisfies SimGradeCopy & Record<"lumpedPass" | "win" | "quiet", unknown>;
 
 /** One star's evidence, from totals only (§7: "chỉ hiện tổng"). */
 export function evidence(totals: Totals, star: StarNo): string {

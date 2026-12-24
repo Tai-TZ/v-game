@@ -46,6 +46,14 @@ describe("the rule builder", () => {
     expect(card(container, 0).querySelector("[data-sim-value]")?.textContent).toBe("4.000 ms");
   });
 
+  it("is a list of the rules, with the next rule's place at its end", () => {
+    const { container } = render(<Harness start={STARTER} />);
+    const items = within(screen.getByRole("list")).getAllByRole("listitem");
+    expect(items.map((item) => item.querySelectorAll("[data-cr-rule]").length)).toEqual([1, 1, 0]);
+    expect(items[2]?.querySelector("[data-cr-add]")).not.toBeNull();
+    expect(cards(container)).toHaveLength(2);
+  });
+
   it("adds a card with focus on its first menu, and stops at 4 with the reason shown", () => {
     const { container } = render(<Harness start={STARTER} />);
     const add = screen.getByRole<HTMLButtonElement>("button", { name: "Thêm luật" });

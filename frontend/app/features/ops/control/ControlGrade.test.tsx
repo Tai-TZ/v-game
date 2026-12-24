@@ -7,6 +7,7 @@ import { renderLesson } from "~/features/micro/test-render";
 import { PROGRESS_KEY, levelStars, readProgress } from "~/features/progress/progress";
 import type { SimulationLevel } from "~/features/workbench/api";
 
+import { opsKey, readOps } from "../storage";
 import {
   HIDDEN_SEEDS,
   NAIVE,
@@ -19,7 +20,6 @@ import {
 import ControlRoomPage, { words } from "./ControlRoomPage";
 import { gradeNights, nightOf, ruleSetKey } from "./controlNights";
 import { bucketLabel, duration, ruleText } from "./copy";
-import { CONTROL_KEY, readControl } from "./storage";
 import { telemetry } from "./telemetry";
 
 const LEVEL: SimulationLevel = {
@@ -29,6 +29,9 @@ const LEVEL: SimulationLevel = {
   brief: "14 ngày số liệu.",
   concepts: [],
 };
+
+const CONTROL_KEY = opsKey(LEVEL.id);
+const readControl = () => readOps(LEVEL.id);
 
 const show = (entry = "/") => renderLesson(createElement(ControlRoomPage, { level: LEVEL }), entry);
 

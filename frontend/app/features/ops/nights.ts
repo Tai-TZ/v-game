@@ -91,7 +91,7 @@ export function gradeNights(config: OpsConfig, sample: SimResult): NightsGrade {
   };
 }
 
-export interface VariantRun {
+interface VariantRun {
   star: StarNo;
   passed: boolean;
   totals: Totals;

@@ -87,8 +87,9 @@ export const BOXES_VI = {
     ]
       .filter((part) => part !== null)
       .join(" "),
+  /** "Đủ" as `OUTCOME_VI` means it: a box that also holds the old version is "Lẫn bản cũ". */
   strip: (right: number, total: number, read: number) =>
-    `${right}/${total} thùng đủ mục · ${integer(read)} token mỗi câu`,
+    `${right}/${total} thùng đủ · ${integer(read)} token mỗi câu`,
   keys: {
     fixed: "Hướng dẫn và câu hỏi",
     can: "Mục cần",
@@ -136,7 +137,7 @@ export const GRADE_VI: SimGradeCopy & { win: string } = {
     `${stars} đạt trên kệ mẫu nhưng chưa đạt trên các kệ ẩn: ở đó câu hỏi và thứ hạng của tờ cần tìm khác đi.`,
   stale: "Kết quả của lần chỉnh trước. Chấm lại để xem lần chỉnh mới.",
   regrade: "Cách chỉnh này đã chấm rồi: kết quả giống hệt, và không được đếm cho gợi ý 3.",
-  win: "Cả ba kệ đều qua: tờ cũ và bản sao bị chặn ngoài cửa, mỗi tờ chỉ góp phần cần đọc, và vẫn còn chỗ để viết hết câu trả lời.",
+  win: "Cả ba kệ đều qua. Tờ cũ và bản sao bị chặn ngoài cửa, mỗi tờ chỉ góp phần cần đọc, và vẫn còn chỗ để viết hết câu trả lời.",
   speaker: PAGE_VI.npc,
   diagnosisHeading: "Cô chủ quầy xem lại",
 };

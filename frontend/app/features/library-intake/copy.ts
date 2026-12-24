@@ -318,6 +318,7 @@ export const GRADE_VI = {
     "Sau hai lần chạy, kho có mỗi bản ghi hợp lệ đúng một lần, và lần chạy thứ hai không thêm bản nào.",
     "Cả hai câu bẫy đạt, và kho không còn dữ liệu cá nhân chưa che.",
   ],
+  sampleOnly: null,
   stale: "Kết quả của dây chuyền trước khi bạn sửa. Chấm lại để xem dây chuyền mới.",
   regrade:
     "Dây chuyền này đã chấm rồi: cùng dây chuyền thì cùng kết quả, và lần chấm lại không được đếm cho gợi ý 3.",
@@ -353,7 +354,7 @@ export const GRADE_VI = {
     lineage
       ? "Cô chưa thấy lỗi nào trong mấy chỗ cô hay soi. Em mở dòng dõi, lần từng câu trượt về tờ gây ra nó."
       : "Cô chưa thấy lỗi nào trong mấy chỗ cô hay soi. Em xem lại kho sau lần chạy 2: thiếu tờ nào, thừa tờ nào?",
-} as const satisfies SimGradeCopy & Record<string, unknown>;
+} as const satisfies SimGradeCopy & Record<"win" | "quiet", unknown>;
 
 /** One star's evidence, from totals only (scenario §6: hidden totals only). */
 export function evidence({ passed, total, byKind, store }: IntakeTotals, star: StarNo): string {

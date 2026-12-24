@@ -66,6 +66,7 @@ export const words = ({ totals, diagnosis, lineage, praise, on }: IntakeView): G
   evidence: (star) => evidence(totals, star),
   win: GRADE_VI.win(praise),
   quiet: GRADE_VI.quiet(lineage.length > 0),
+  sampleOnly: [],
   diagnosis,
   more: (
     <Flip words={LINEAGE_VI} data-intake-lineage-toggle="">

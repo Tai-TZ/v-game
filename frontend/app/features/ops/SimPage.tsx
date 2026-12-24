@@ -8,7 +8,7 @@ import { BACK_TO_LEVELS } from "~/features/workbench/copy";
 import { SIM_PAGE_VI } from "./simCopy";
 import { SimStamp } from "./SimStamp";
 
-export interface SimPageCopy {
+interface SimPageCopy {
   /** Under the brief: what this page computes, and what it does not claim. */
   stampNote: string;
   /** What happened, before the first knob is touched. */
