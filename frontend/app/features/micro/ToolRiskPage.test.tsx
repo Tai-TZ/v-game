@@ -32,11 +32,34 @@ describe("the tool-risk micro lesson", () => {
     expect(document.body.textContent).toContain("không tốn lượt gọi AI");
   });
 
-  it("holds the check until every job has a lane", () => {
+  it("takes an early check to the first job without a lane, and grades nothing", () => {
     show();
-    expect((check() as HTMLButtonElement).disabled).toBe(true);
-    pickAll();
-    expect((check() as HTMLButtonElement).disabled).toBe(false);
+    const missing = () =>
+      [...document.querySelectorAll<HTMLElement>("[data-missing]")].map(
+        (el) => el.closest<HTMLElement>("[data-card]")?.dataset.card,
+      );
+    const [second, fifth] = [CARDS[1], CARDS[4]];
+    if (!second || !fifth) throw new Error("fewer than five jobs");
+    for (const c of CARDS) if (c !== second && c !== fifth) pick(c.id, c.lane);
+    expect(document.body.textContent).toContain("Còn 2 việc chưa chọn mức.");
+    // Nothing is called missing before the player asks.
+    expect(missing()).toEqual([]);
+    fireEvent.click(check());
+    expect(document.querySelector("[data-grade]")).toBeNull();
+    expect(missing()).toEqual([second.id, fifth.id]);
+    expect(document.activeElement).toBe(within(row(second.id)).getAllByRole("radio")[0]);
+    // Said to a screen reader with the job, not only drawn under it.
+    expect(within(row(second.id)).getByRole("group").getAttribute("aria-describedby")).toBe(
+      row(second.id).querySelector("[data-missing]")?.id,
+    );
+    pick(second.id, second.lane);
+    expect(missing()).toEqual([fifth.id]);
+    pick(fifth.id, fifth.lane);
+    fireEvent.click(check());
+    expect(document.querySelector("[data-grade]")).not.toBeNull();
+    // A fresh round starts clean.
+    fireEvent.click(screen.getByRole("button", { name: "Làm lại" }));
+    expect(missing()).toEqual([]);
   });
 
   it("marks every lane right when all are, and states the rule", () => {

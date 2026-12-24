@@ -3,7 +3,14 @@ import { useId, useState } from "react";
 import { CheckIcon } from "~/components/ui/icons";
 import { TermText } from "~/features/glossary/Term";
 
-import { CheckRow, GradeBox, MicroFrame, useStartOver, VerdictLine } from "./MicroFrame";
+import {
+  CheckRow,
+  GradeBox,
+  MicroFrame,
+  MissingLine,
+  useLessonControls,
+  VerdictLine,
+} from "./MicroFrame";
 import {
   ANSWER,
   chipValue,
@@ -76,7 +83,7 @@ export function RrfPage() {
   const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set());
   const [order, setOrder] = useState<readonly string[]>([]);
   const [grade, setGrade] = useState<OrderGrade | null>(null);
-  const { controls, startOver } = useStartOver<HTMLFieldSetElement>();
+  const { controls, asked, goTo, startOver } = useLessonControls<HTMLFieldSetElement>();
 
   const allDropped = dropped.size === TOTAL_CHIPS;
   const left = !allDropped
@@ -118,6 +125,7 @@ export function RrfPage() {
           Đoạn ở hạng r của một danh sách nhận một chip nặng 1/({RRF_K} + r): hạng 1 là{" "}
           {fraction(1)}, hạng 5 là {fraction(5)}. Điểm trong bài là số minh hoạ.
         </p>
+        {asked && !allDropped && <MissingLine>{left}</MissingLine>}
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           {LISTS.map((l) => (
             <section
@@ -176,6 +184,7 @@ export function RrfPage() {
         <p className="mt-1 max-w-prose text-sm text-fg-muted">
           Phễu cộng các chip của mỗi đoạn. Bấm lần lượt từng đoạn, từ tổng nặng nhất tới nhẹ nhất.
         </p>
+        {asked && allDropped && left !== null && <MissingLine>{left}</MissingLine>}
         <ul className="mt-4 space-y-2">
           {PASSAGES.map((p) => {
             const held = chipsOf(p.id, dropped);
@@ -309,7 +318,14 @@ export function RrfPage() {
           </p>
         </GradeBox>
       ) : (
-        <CheckRow lesson={RRF} left={left} onCheck={() => setGrade(gradeOrder(order))} />
+        <CheckRow
+          lesson={RRF}
+          left={left}
+          onCheck={() => setGrade(gradeOrder(order))}
+          onEarly={() =>
+            goTo(allDropped ? "[data-fused]:not([data-place]) button" : '[aria-pressed="false"]')
+          }
+        />
       )}
     </MicroFrame>
   );

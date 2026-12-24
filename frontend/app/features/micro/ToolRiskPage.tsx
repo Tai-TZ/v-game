@@ -3,7 +3,14 @@ import { useId, useState } from "react";
 import { CHIP } from "~/components/ui/chip";
 import { TermText } from "~/features/glossary/Term";
 
-import { CheckRow, GradeBox, MicroFrame, useStartOver, VerdictLine } from "./MicroFrame";
+import {
+  CheckRow,
+  GradeBox,
+  MicroFrame,
+  MissingLine,
+  useLessonControls,
+  VerdictLine,
+} from "./MicroFrame";
 import {
   CARDS,
   gradeLadder,
@@ -41,9 +48,9 @@ export function ToolRiskPage() {
   const id = useId();
   const [picks, setPicks] = useState<Partial<Record<string, LaneId>>>({});
   const [grade, setGrade] = useState<LadderGrade | null>(null);
-  const { controls, startOver } = useStartOver<HTMLOListElement>();
+  const { controls, asked, goTo, startOver } = useLessonControls<HTMLOListElement>();
 
-  const ready = gradeLadder(picks) !== null;
+  const left = CARDS.filter((card) => picks[card.id] === undefined);
   const verdictOf = (cardId: string) => grade?.cards.find((c) => c.id === cardId)?.verdict;
 
   return (
@@ -55,9 +62,13 @@ export function ToolRiskPage() {
       <ol ref={controls} className="mt-8 space-y-4">
         {CARDS.map((card, index) => {
           const verdict = verdictOf(card.id);
+          const missing = asked && left.includes(card);
           return (
             <li key={card.id} data-card={card.id} data-verdict={verdict} className="vg-card p-4">
-              <fieldset disabled={grade !== null}>
+              <fieldset
+                disabled={grade !== null}
+                aria-describedby={missing ? `${id}-${card.id}-missing` : undefined}
+              >
                 <legend className="font-semibold">
                   <span className="text-fg-muted tabular-nums">{index + 1}.</span> {card.text}
                 </legend>
@@ -92,6 +103,11 @@ export function ToolRiskPage() {
                     </label>
                   ))}
                 </div>
+                {missing && (
+                  <MissingLine id={`${id}-${card.id}-missing`}>
+                    Chưa chọn mức cho việc này.
+                  </MissingLine>
+                )}
               </fieldset>
               {verdict && (
                 <VerdictLine right={verdict === "right"}>
@@ -140,10 +156,9 @@ export function ToolRiskPage() {
       ) : (
         <CheckRow
           lesson={TOOL_RISK}
-          left={
-            ready ? null : `Còn ${CARDS.length - Object.keys(picks).length} việc chưa chọn mức.`
-          }
+          left={left.length > 0 ? `Còn ${left.length} việc chưa chọn mức.` : null}
           onCheck={() => setGrade(gradeLadder(picks))}
+          onEarly={() => goTo(`[data-card="${left[0]?.id}"] input`)}
         />
       )}
     </MicroFrame>

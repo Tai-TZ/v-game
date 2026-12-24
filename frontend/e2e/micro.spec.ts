@@ -170,6 +170,33 @@ test.describe("library warm-ups", () => {
     expect(Math.abs((await textBox(link)).left - (check?.x ?? 0))).toBeLessThan(1);
   });
 
+  test("takes a check pressed too early to the card still missing, on a phone", async ({
+    page,
+  }) => {
+    await mockWorkbenchApi(page);
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto("/play/library/vi-mo/ba-loai-du-lieu");
+    const cards = page.locator("[data-card]");
+    await expect(cards).toHaveCount(CARDS.length);
+    for (const [index, card] of (await cards.all()).entries()) {
+      if (index !== 1) {
+        await card.getByRole("radio", { name: "Kho vector" }).check({ force: true });
+      }
+    }
+    const missing = cards.nth(1);
+    const check = page.getByRole("button", { name: "Kiểm tra" });
+    await check.scrollIntoViewIfNeeded();
+    await expect(missing).not.toBeInViewport();
+    await check.click();
+    // The whole card, its question and its reason included, not only the radio that got focus.
+    await expect(missing).toBeInViewport({ ratio: 1 });
+    await expect(missing.getByText("Chưa chọn nơi cho thẻ này.")).toBeVisible();
+    await expect(page.locator("[data-grade]")).toHaveCount(0);
+    await missing.getByRole("radio", { name: "Kho vector" }).check({ force: true });
+    await check.click();
+    await expect(page.locator("[data-grade]")).toBeFocused();
+  });
+
   test("works from the keyboard alone", async ({ page }) => {
     await mockWorkbenchApi(page);
     await page.goto("/play/library/vi-mo/ba-loai-du-lieu");

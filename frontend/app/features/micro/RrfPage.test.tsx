@@ -71,17 +71,35 @@ describe("the RRF-by-hand micro lesson", () => {
     expect(funnel(passage).dataset.chips).toBe("0");
   });
 
-  it("holds the order until every chip is in, and the check until every passage has a place", () => {
+  it("holds the order until every chip is in, and takes an early check to what is left", () => {
     show();
     const total = LISTS.reduce((n, l) => n + l.hits.length, 0);
+    const missing = () =>
+      [...document.querySelectorAll("[data-missing]")].map((el) => el.textContent);
     expect(document.body.textContent).toContain(`Còn ${total} chip chưa thả.`);
     expect((placeButton(right[0] ?? "") as HTMLButtonElement).disabled).toBe(true);
-    dropAll();
-    expect(document.body.textContent).toContain(`Còn ${PASSAGES.length} đoạn chưa xếp.`);
+    expect(missing()).toEqual([]);
+
+    // Step 1 half done: to the first chip still out, not to one already dropped.
+    fireEvent.click(chip("vom_sao", 1));
+    fireEvent.click(check());
+    expect(document.activeElement).toBe(chip("vom_sao", 2));
+    expect(missing()).toEqual([`Còn ${total - 1} chip chưa thả.`]);
+    for (const c of chips()) if (c.getAttribute("aria-pressed") === "false") fireEvent.click(c);
+
+    // Step 2: the order opens, and an early check goes to the first passage without a place.
+    expect(missing()).toEqual([`Còn ${PASSAGES.length} đoạn chưa xếp.`]);
     expect((placeButton(right[0] ?? "") as HTMLButtonElement).disabled).toBe(false);
-    expect((check() as HTMLButtonElement).disabled).toBe(true);
-    placeAll(right);
-    expect((check() as HTMLButtonElement).disabled).toBe(false);
+    const [first, second] = PASSAGES.map((p) => p.id);
+    fireEvent.click(placeButton(first ?? ""));
+    fireEvent.click(check());
+    expect(document.activeElement).toBe(placeButton(second ?? ""));
+    expect(document.querySelector("[data-grade]")).toBeNull();
+
+    placeAll(PASSAGES.map((p) => p.id).filter((id) => id !== first));
+    expect(missing()).toEqual([]);
+    fireEvent.click(check());
+    expect(document.querySelector("[data-grade]")).not.toBeNull();
   });
 
   it("numbers passages in the order they are pressed, and takes one out on a second press", () => {
