@@ -91,6 +91,7 @@ function LevelCard({ zoneId, level }: { zoneId: string; level: NotebookLevel }) 
                   <li key={term.id}>
                     <Link
                       to={glossaryHref(term.id)}
+                      prefetch="intent"
                       className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
                     >
                       {term.term}
@@ -104,6 +105,7 @@ function LevelCard({ zoneId, level }: { zoneId: string; level: NotebookLevel }) 
       </dl>
       <Link
         to={`/play/${zoneId}/${level.id}`}
+        prefetch="intent"
         aria-label={`Vào màn ${level.title}`}
         className={buttonClass("secondary", "mt-4 w-full sm:w-auto")}
       >
@@ -165,7 +167,7 @@ function Notebook({ zones }: { zones: readonly Zone[] }) {
       <section data-notebook-empty="" className="mt-8 vg-card bg-subtle p-5">
         <h2 className="text-lg font-semibold">{NOTEBOOK_COPY.emptyTitle}</h2>
         <p className="mt-1 max-w-prose text-fg-muted">{NOTEBOOK_COPY.emptyBody}</p>
-        <Link to="/play" className={buttonClass("primary", "mt-5")}>
+        <Link to="/play" prefetch="intent" className={buttonClass("primary", "mt-5")}>
           {NOTEBOOK_COPY.enter}
         </Link>
       </section>

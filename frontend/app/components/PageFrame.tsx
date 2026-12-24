@@ -69,7 +69,7 @@ export function PageFrame({
         <div
           className={`${box} flex h-full items-center justify-between gap-4 chieu:min-h-16 chieu:flex-wrap chieu:gap-y-2 chieu:py-2`}
         >
-          <ProjectorLink to={back} className={buttonClass("inline")}>
+          <ProjectorLink to={back} prefetch="intent" className={buttonClass("inline")}>
             <ChevronLeftIcon />
             {backLabel}
           </ProjectorLink>

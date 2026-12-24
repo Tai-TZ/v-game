@@ -73,6 +73,7 @@ function Entry({ term, current }: { term: GlossaryTerm; current: boolean }) {
       {lesson && (
         <ProjectorLink
           to={microHref(lesson)}
+          prefetch="intent"
           className="mt-1 inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
         >
           Làm bài khởi động: {lesson.title}

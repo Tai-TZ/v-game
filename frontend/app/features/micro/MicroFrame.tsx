@@ -108,7 +108,7 @@ export function CheckRow({
           {left}
         </span>
       )}
-      <ProjectorLink to={levelHref(lesson)} className={buttonClass("trailing")}>
+      <ProjectorLink to={levelHref(lesson)} prefetch="intent" className={buttonClass("trailing")}>
         Vào màn {lesson.levelTitle}
       </ProjectorLink>
     </div>
@@ -155,7 +155,7 @@ export function GradeBox({
     <div ref={box} tabIndex={-1} data-grade="" data-right={right} className="mt-8 vg-card p-4">
       {children}
       <div className="mt-4 flex flex-wrap gap-2">
-        <ProjectorLink to={levelHref(lesson)} className={buttonClass("primary")}>
+        <ProjectorLink to={levelHref(lesson)} prefetch="intent" className={buttonClass("primary")}>
           Vào màn {lesson.levelTitle}
         </ProjectorLink>
         <button type="button" onClick={onStartOver} className={buttonClass("secondary")}>
