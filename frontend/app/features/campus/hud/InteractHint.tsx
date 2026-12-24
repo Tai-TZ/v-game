@@ -44,9 +44,7 @@ export function InteractHint({
           {hint.text}
         </button>
       )}
-      {hint && !hint.actionable && (
-        <p className={`${box} font-medium text-fg-muted`}>{hint.text}</p>
-      )}
+      {hint && !hint.actionable && <p className={`${box} text-fg-muted`}>{hint.text}</p>}
     </div>
   );
 }

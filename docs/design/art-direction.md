@@ -645,7 +645,7 @@ Khi nói chuyện: bottom sheet thay chỗ gợi ý; insetBottom = chiều cao s
 
 **Gợi ý tương tác** (khi `nearestWithin` trả về đích):
 - Khu mở và cô Lan: là `<button>`, `fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 lg:bottom-6`, `min-h-12 max-w-xl rounded-md border border-line-strong bg-surface px-4 text-sm font-semibold text-fg inline-flex items-center gap-3`. Bên trái có `<kbd>` "E": `inline-grid size-7 place-items-center rounded-sm border border-line-strong bg-subtle text-xs font-bold`, ẩn khi `(pointer: coarse)`. Bấm/chạm = nhấn E.
-- Khu Sắp mở: cùng vị trí và hộp nhưng là `<p>`, chữ `text-fg-muted font-medium`, không có kbd, không bấm được.
+- Khu Sắp mở: cùng vị trí và hộp nhưng là `<p>`, chữ `text-fg-muted` nét thường, không có kbd, không bấm được.
 - Chữ đúng nguyên văn §4.
 
 **Hội thoại** (`role="dialog" aria-modal="true" aria-labelledby` → tên người nói):

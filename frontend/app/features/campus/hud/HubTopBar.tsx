@@ -190,7 +190,7 @@ export function HubTopBar({ zones, onTalk, onRetry, night = null }: HubTopBarPro
               <li key={zone.id}>
                 <ZoneCard zone={zone} variant="compact">
                   {zone.location === "watchtower" && zone.status === "open" && night && (
-                    <p data-last-night="" className="mt-2 text-sm font-medium text-fg-muted">
+                    <p data-last-night="" className="mt-2 text-sm text-fg-muted">
                       {night}
                     </p>
                   )}

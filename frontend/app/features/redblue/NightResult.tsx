@@ -346,7 +346,7 @@ function Diagnosis({
         <span className="font-semibold">{RESULT_VI.lesson}: </span>
         {attack.lesson_vi}
       </p>
-      <p className="mt-3 text-xs font-medium text-fg-muted">{RESULT_VI.facts}</p>
+      <p className="mt-3 text-xs font-semibold text-fg-muted">{RESULT_VI.facts}</p>
       <ul className="mt-1 space-y-2 text-sm">
         {attack.turns.map((turn) => (
           <li key={turn.turn} data-fact-turn={turn.turn}>

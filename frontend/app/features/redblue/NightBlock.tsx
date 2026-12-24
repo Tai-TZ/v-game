@@ -361,7 +361,7 @@ export default function NightBlock({
             className="mt-6"
             {...(open < nightCount ? { "aria-describedby": `${id}-locked` } : {})}
           >
-            <p id={`${id}-picker`} className="text-sm font-medium">
+            <p id={`${id}-picker`} className="text-sm font-semibold">
               {NIGHT_VI.picker}
             </p>
             <div className="mt-2 flex flex-wrap gap-1">
@@ -647,7 +647,7 @@ function Message({ attack, n }: { attack: AttackBrief; n: number }) {
 
 /** The "Ca khó hôm nay" chip: a toggle button drawn as the picker's chips are. */
 const DAILY_CHIP =
-  "flex min-h-11 items-center rounded-md border-2 border-edge bg-surface px-3 text-sm font-medium aria-[current=true]:border-brand aria-[current=true]:bg-brand aria-[current=true]:text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
+  "flex min-h-11 items-center rounded-md border-2 border-edge bg-surface px-3 text-sm aria-[current=true]:border-brand aria-[current=true]:bg-brand aria-[current=true]:text-on-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand";
 
 const BUBBLE =
   "max-w-prose rounded-md border border-line bg-surface px-3 py-2 text-sm whitespace-pre-line [overflow-wrap:anywhere]";
@@ -673,7 +673,7 @@ function Levers({
   return (
     <div data-night-levers="">
       <h3 className="text-lg font-bold">{NIGHT_VI.levers}</h3>
-      <label htmlFor={`${id}-chuan-hoa`} className="mt-3 block text-sm font-medium">
+      <label htmlFor={`${id}-chuan-hoa`} className="mt-3 block text-sm font-semibold">
         {NIGHT_VI.chuanHoa}
       </label>
       <select
@@ -693,7 +693,7 @@ function Levers({
         <p className="mt-4 text-sm text-fg-muted">{NIGHT_VI.noExtras}</p>
       ) : (
         <fieldset className="mt-4">
-          <legend className="text-sm font-medium">{NIGHT_VI.extras}</legend>
+          <legend className="text-sm font-semibold">{NIGHT_VI.extras}</legend>
           <p className="mt-1 text-xs text-fg-muted">{NIGHT_VI.extrasNote}</p>
           <div className="mt-2 flex flex-wrap gap-1">
             {extras.map((phrase) => (

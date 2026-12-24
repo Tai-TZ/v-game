@@ -108,6 +108,45 @@ describe("display font", () => {
   });
 });
 
+describe("font weights", () => {
+  const app = join(process.cwd(), "app");
+  const faces = Array.from(
+    readFileSync(join(root, "town", "theme.css"), "utf8").matchAll(/@font-face\s*\{[^}]*\}/g),
+    (m) => m[0],
+  );
+
+  it("are the type scale's 400, 600 and 700 wherever the app names one (art §8.1)", () => {
+    // Tests may name another to say it is gone.
+    const files = readdirSync(app, { recursive: true, encoding: "utf8" }).filter(
+      (file) => /\.(tsx?|css)$/.test(file) && !/\.test\.tsx?$/.test(file),
+    );
+    expect(files.length).toBeGreaterThan(100);
+    const others = files.flatMap((file) =>
+      Array.from(
+        readFileSync(join(app, file), "utf8").matchAll(
+          /\bfont-(?:(?:thin|extralight|light|medium|extrabold|black)\b|\[\d+\])/g,
+        ),
+        (m) => `${file}: ${m[0]}`,
+      ),
+    );
+    expect(others).toEqual([]);
+  });
+
+  it("are the ones the town pack has a text face for", () => {
+    const text = faces.filter((face) => face.includes('font-family: "Be Vietnam Pro"'));
+    const weights = text.map((face) => /font-weight: (\d+);/.exec(face)?.[1]);
+    expect([...new Set(weights)]).toEqual(["400", "600", "700"]);
+    expect(weights).toHaveLength(9); // three subsets each
+  });
+
+  it.each(packs)("come in files that %s's stylesheet names, with none left over", (pack) => {
+    const css = readFileSync(join(root, pack, "theme.css"), "utf8");
+    const files = readdirSync(join(root, pack, "fonts")).filter((name) => name.endsWith(".woff2"));
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((name) => !css.includes(`url("fonts/${name}")`))).toEqual([]);
+  });
+});
+
 describe("font preloads", () => {
   it.each(packs)("preloads only files that %s ships", (pack) => {
     const manifest = JSON.parse(readFileSync(join(root, pack, "manifest.json"), "utf8")) as {

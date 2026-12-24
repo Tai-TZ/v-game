@@ -516,7 +516,7 @@ function Slot(props: BenchProps & { type: BlockType; open: boolean; onPick: () =
     <SlotHead titleId={titleId} toy={toy} type={type} env={env}>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {locked && (
-          <span className="inline-flex items-center gap-1 text-xs font-medium text-fg-muted">
+          <span className="inline-flex items-center gap-1 text-xs text-fg-muted">
             <LockIcon className="size-3.5 shrink-0" />
             Khóa ở màn này
           </span>
@@ -838,7 +838,7 @@ function PhraseTray({
   const tray = env.level.phrase_tray;
   return (
     <div data-phrase-tray="" data-param="phrases">
-      <p id={id} className="text-sm font-medium">
+      <p id={id} className="text-sm font-semibold">
         {DESK_VI.tray(bench.phrases.length, tray.length)}
       </p>
       <ul aria-labelledby={id} className="mt-2 flex flex-wrap gap-1">
@@ -903,7 +903,7 @@ function BladeStops({
   return (
     <div data-param={param}>
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium">
+        <label htmlFor={id} className="text-sm">
           {label}
         </label>
         {/* Not an <output>: that is a live region, and aria-valuetext already speaks it. */}
@@ -1006,7 +1006,7 @@ function Control({
       }
       return (
         <fieldset data-param={param}>
-          <legend className="text-sm font-medium">{label}</legend>
+          <legend className="text-sm font-semibold">{label}</legend>
           <div className="mt-2 flex flex-wrap gap-1">
             {d.options.map((option) => (
               <label key={JSON.stringify(option)} className="cursor-pointer">
@@ -1028,7 +1028,7 @@ function Control({
       return (
         <div data-param={param}>
           <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor={id} className="text-sm font-medium">
+            <label htmlFor={id} className="text-sm">
               {label}
             </label>
             {/* Not an <output>: that is a live region, and aria-valuetext already speaks it. */}
@@ -1185,16 +1185,16 @@ function FactView({ fact, step, gold }: { fact: Fact; step: StepView; gold: Slot
         <table className="w-full text-left text-xs">
           <thead className="text-fg-muted">
             <tr>
-              <th scope="col" className="py-1 pr-3 font-medium">
+              <th scope="col" className="py-1 pr-3 font-semibold">
                 Hạng
               </th>
-              <th scope="col" className="py-1 pr-3 font-medium">
+              <th scope="col" className="py-1 pr-3 font-semibold">
                 Điều/khoản
               </th>
-              <th scope="col" className="py-1 pr-3 font-medium">
+              <th scope="col" className="py-1 pr-3 font-semibold">
                 Điểm
               </th>
-              <th scope="col" className="py-1 font-medium">
+              <th scope="col" className="py-1 font-semibold">
                 Văn bản
               </th>
             </tr>

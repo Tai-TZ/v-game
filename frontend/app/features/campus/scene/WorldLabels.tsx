@@ -83,7 +83,7 @@ export function WorldLabels({ sites, night }: { sites: SiteInfoMap; night: strin
           <button type="button" {...walk(siteFor(id).door)} className={LABEL}>
             {sites[id].name} · <ZoneStatusText status={sites[id].status} />
             {id === "watchtower" && sites[id].status === "open" && night && (
-              <span data-last-night="" className="block font-medium text-fg-muted">
+              <span data-last-night="" className="block font-normal text-fg-muted">
                 {night}
               </span>
             )}
