@@ -1,3 +1,5 @@
+import { Link } from "react-router";
+
 import type { Level, Zone } from "~/features/zones/schema";
 import { IncidentBadge, ZoneStatusText } from "~/features/zones/ui";
 
@@ -34,14 +36,24 @@ export function ZonesSection({ zones }: { zones: readonly Zone[] }) {
                 </div>
                 <p className="text-fg-muted">{zone.summary}</p>
               </div>
-              <ol className="space-y-3">
+              <ol>
                 {zone.levels.map((level) => (
-                  <li key={level.id} className="flex gap-3">
+                  <li key={level.id} className="flex min-h-11 items-center gap-3">
                     <span className="w-5 shrink-0 text-right font-semibold text-fg-muted tabular-nums">
                       {level.order}
                     </span>
                     <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-semibold">{level.title}</span>
+                      {playable(zone, level) ? (
+                        <Link
+                          to={`/play/${zone.id}/${level.id}`}
+                          prefetch="intent"
+                          className="inline-flex min-h-11 items-center font-semibold text-brand underline-offset-4 hover:underline"
+                        >
+                          {level.title}
+                        </Link>
+                      ) : (
+                        <span className="font-semibold">{level.title}</span>
+                      )}
                       {level.kind === "incident" && <IncidentBadge />}
                       {!playable(zone, level) && (
                         <ZoneStatusText status="coming_soon" className="text-sm" />

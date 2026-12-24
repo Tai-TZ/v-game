@@ -66,8 +66,12 @@ it("fetches the page behind every link into the game as soon as a visitor means 
   const links = screen
     .getAllByRole("link")
     .filter((link) => link.getAttribute("href")?.startsWith("/play"));
-  // Hero 2, the notebook, the projector, the closing call 2.
-  expect(links.map((link) => link.textContent)).toHaveLength(6);
+  // Hero 2, the notebook, the projector, the closing call 2, and each level open now.
+  const open = zones
+    .filter((zone) => zone.status === "open")
+    .flatMap((zone) => zone.levels.filter((level) => level.status === "open"));
+  expect(open.length).toBeGreaterThan(0);
+  expect(links.map((link) => link.textContent)).toHaveLength(6 + open.length);
 
   const cold: (string | null)[] = [];
   for (const link of links) {

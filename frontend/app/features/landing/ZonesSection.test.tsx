@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Level, Zone } from "~/features/zones/schema";
@@ -40,6 +41,13 @@ const ZONES: readonly Zone[] = [
   zone("Gamma", [level("Sau")], { status: "coming_soon" }),
 ];
 
+const show = (zones: readonly Zone[]) =>
+  render(
+    <RouterProvider
+      router={createMemoryRouter([{ path: "*", element: <ZonesSection zones={zones} /> }])}
+    />,
+  );
+
 const row = (title: string) => {
   const item = screen.getByText(title).closest("li");
   if (!item) throw new Error(`no row for ${title}`);
@@ -54,21 +62,32 @@ afterEach(cleanup);
 
 describe("ZonesSection", () => {
   it("counts the zones and the levels open now from the content", () => {
-    render(<ZonesSection zones={ZONES} />);
+    show(ZONES);
     expect(heading()).toBe("3 khu học, 4 màn đang mở");
     expect(screen.getByText(/2 màn ghi “Sắp mở” thì chưa chơi được\./)).toBeTruthy();
   });
 
   it("says “Sắp mở” in words beside every level that cannot be played, and only there", () => {
-    render(<ZonesSection zones={ZONES} />);
+    show(ZONES);
     const marked = ["Mot", "Hai", "Ba", "Bon", "Nam", "Sau"].filter((title) =>
       within(row(title)).queryByText("Sắp mở"),
     );
     expect(marked).toEqual(["Hai", "Sau"]);
   });
 
+  it("opens a level from its name, and leaves one that cannot be played as text", () => {
+    show(ZONES);
+    const links = screen.getAllByRole("link");
+    expect(links.map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Mot", "/play/alpha/mot"],
+      ["Ba", "/play/alpha/ba"],
+      ["Bon", "/play/beta/bon"],
+      ["Nam", "/play/beta/nam"],
+    ]);
+  });
+
   it("does not speak of levels to come once every one is open", () => {
-    render(<ZonesSection zones={[zone("Beta", [level("Bon"), level("Nam")])]} />);
+    show([zone("Beta", [level("Bon"), level("Nam")])]);
     expect(heading()).toBe("1 khu học, 2 màn đang mở");
     expect(screen.queryByText(/Sắp mở/)).toBeNull();
   });
