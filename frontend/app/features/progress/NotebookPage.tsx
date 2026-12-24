@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
+import { RestoreScroll } from "~/components/RestoreScroll";
 import { buttonClass } from "~/components/ui/button";
 import { glossaryHref, termById } from "~/features/glossary/terms";
 import { useProjector } from "~/features/projector/projector";
@@ -229,7 +230,10 @@ export function NotebookPage({ data, onRetry }: { data: NotebookData; onRetry: (
           {!hydrated ? (
             <RecordOpening />
           ) : data.ok ? (
-            <Notebook zones={data.zones} />
+            <>
+              <Notebook zones={data.zones} />
+              <RestoreScroll />
+            </>
           ) : (
             <div role="alert" className="mt-8 vg-card bg-warning-tint p-5">
               <h2 className="text-base font-semibold text-fg">{NOTEBOOK_COPY.loadFailed}</h2>

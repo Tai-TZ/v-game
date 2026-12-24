@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useRevalidator } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
+import { RestoreScroll } from "~/components/RestoreScroll";
 import { TermText, termChip } from "~/features/glossary/Term";
 import { loadZonePage, type ZonePageData } from "~/features/zones/page";
 import { ZoneSchema, type Zone } from "~/features/zones/schema";
@@ -76,5 +77,10 @@ export default function PlayZone({ loaderData }: Route.ComponentProps) {
     void wakeApi();
   }, []);
   if (!hydrated && "zone" in loaderData) return <ZoneOpening zone={loaderData.zone} />;
-  return <ZonePage data={loaderData} onRetry={() => void revalidator.revalidate()} />;
+  return (
+    <>
+      <ZonePage data={loaderData} onRetry={() => void revalidator.revalidate()} />
+      <RestoreScroll />
+    </>
+  );
 }

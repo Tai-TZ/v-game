@@ -122,6 +122,22 @@ export async function mockApi(
 export const serveSiteContent = (page: Page) =>
   page.route("**/content/**", (route) => route.continue());
 
+/**
+ * Goes to `to` as a link in the app does, so the page asks for its content and the mocks above
+ * decide what it sees. A page the build wrote (react-router.config.ts) has its content in its HTML:
+ * opened by its address it asks for nothing, whatever a test mocks.
+ */
+export async function goInApp(page: Page, to: string) {
+  await page.goto("/play/so-on");
+  await expect(page.getByText("Đang tải sổ ôn")).toHaveCount(0); // React has the page
+  await page.evaluate((path) => {
+    const { __reactRouterDataRouter: router } = window as unknown as {
+      __reactRouterDataRouter: { navigate: (to: string) => Promise<void> };
+    };
+    void router.navigate(path);
+  }, to);
+}
+
 /** The browser fetches the weather from Open-Meteo itself (useSkyClock). */
 export const OPEN_METEO = "**/api.open-meteo.com/**";
 /** Open-Meteo allows any origin; a mocked cross-origin reply needs the same header to be read. */

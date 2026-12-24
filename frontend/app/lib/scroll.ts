@@ -17,3 +17,26 @@ export const OPENED_KEY =
   typeof window === "undefined"
     ? "default"
     : ((window.history.state as { key?: string } | null)?.key ?? "default");
+
+/** Where React Router keeps how far down each entry was left (`ScrollRestoration`). */
+const POSITIONS = "react-router-scroll-positions";
+
+/** How far down the last document at `location` was left; null if this browser kept nothing. */
+export function keptPosition(location: Pick<Location, "key" | "pathname" | "hash">): number | null {
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(POSITIONS) ?? "{}") as Record<string, unknown>;
+    const y = kept[scrollKey(location)];
+    return typeof y === "number" ? y : null;
+  } catch {
+    return null; // no storage here, or something React Router did not write
+  }
+}
+
+/** The id a `#hash` asks for; "" for none, and for a hash that is not valid percent-encoding. */
+export function hashId(hash: string): string {
+  try {
+    return decodeURIComponent(hash.slice(1));
+  } catch {
+    return "";
+  }
+}

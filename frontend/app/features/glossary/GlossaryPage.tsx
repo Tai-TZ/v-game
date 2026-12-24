@@ -5,6 +5,7 @@ import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
 import { findMicro, microHref } from "~/features/micro/registry";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
+import { hashId } from "~/lib/scroll";
 import { useHydrated } from "~/lib/useHydrated";
 
 import { namesOf } from "./match";
@@ -16,15 +17,6 @@ import { TERMS, type GlossaryTerm } from "./terms";
  */
 const fold = (text: string) =>
   text.normalize("NFD").toLowerCase().replace(/\p{M}/gu, "").replace(/đ/g, "d");
-
-/** The id a `#hash` asks for; "" for none, and for a hash that is not valid percent-encoding. */
-function hashId(hash: string): string {
-  try {
-    return decodeURIComponent(hash.slice(1));
-  } catch {
-    return "";
-  }
-}
 
 /** ă, â, đ, ê, ô, ơ and ư are letters of their own; a tone is not. */
 const ALPHABET = "aăâbcdđeêfghijklmnoôơpqrstuưvwxyz";

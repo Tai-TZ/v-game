@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
 import AxeBuilder from "@axe-core/playwright";
@@ -60,7 +60,18 @@ const marks = (page: Page) =>
 
 test.describe("scene loader", () => {
   test("pre-rendered pages carry no inline styles (CSP style-src 'self')", () => {
-    for (const file of ["index.html", "play/index.html", "__spa-fallback.html"]) {
+    const pages = readdirSync(CLIENT_DIR, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".html"))
+      .map((file) => file.replaceAll(path.sep, "/"));
+    expect(pages).toEqual(
+      expect.arrayContaining([
+        "index.html",
+        "play/index.html",
+        "play/library/grounded-citation/index.html",
+        "__spa-fallback.html",
+      ]),
+    );
+    for (const file of pages) {
       const html = readFileSync(path.join(CLIENT_DIR, file), "utf8");
       expect(html, file).not.toMatch(/\sstyle=/);
       expect(html, file).not.toMatch(/<style[\s>]/);

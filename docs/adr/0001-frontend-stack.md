@@ -2,6 +2,7 @@
 
 - **Trạng thái:** Đã chấp nhận (chủ dự án duyệt trong Phần 2)
 - **Ngày ghi:** 2026-10-07
+- **Cập nhật 2026-12-25:** mọi trang có địa chỉ biết trước lúc build đều được prerender, không riêng landing page; vẫn `ssr: false`. Cách làm: [frontend-architecture.md §1.1](../design/frontend-architecture.md).
 - **Liên quan:** [Đặc tả tổng hợp](../specs/2026-10-07-v-game-design.md), [ADR 0002](0002-theme-packs.md), [ADR 0003](0003-backend-stack.md)
 
 ## Bối cảnh

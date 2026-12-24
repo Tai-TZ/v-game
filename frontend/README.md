@@ -1,7 +1,8 @@
 # V-Game frontend
 
-React Router 8 (framework mode, `ssr: false`, `/` pre-rendered), Vite 8, React 19, TypeScript
-strict, Tailwind 4 (semantic tokens only), three.js + react-three-fiber for the campus hub.
+React Router 8 (framework mode, `ssr: false`; every page whose address the build knows is
+pre-rendered, `app/prerender.ts`), Vite 8, React 19, TypeScript strict, Tailwind 4 (semantic tokens
+only), three.js + react-three-fiber for the campus hub.
 Architecture and budgets: [`docs/design/frontend-architecture.md`](../docs/design/frontend-architecture.md).
 
 ## Routes

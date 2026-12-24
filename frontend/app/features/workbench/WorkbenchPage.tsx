@@ -12,6 +12,7 @@ import {
 import * as v from "valibot";
 
 import { PageFrame } from "~/components/PageFrame";
+import { RestoreScroll } from "~/components/RestoreScroll";
 import { buttonClass } from "~/components/ui/button";
 import { LoadError } from "~/components/ui/LoadError";
 import { useProjector } from "~/features/projector/projector";
@@ -86,12 +87,15 @@ export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () 
       return (
         <PageFrame back={back} backLabel={BACK_TO_LEVELS} width="6xl">
           {hydrated ? (
-            <WorkbenchPage
-              key={data.env.level.id}
-              env={data.env}
-              starter={data.starter}
-              back={back}
-            />
+            <>
+              <WorkbenchPage
+                key={data.env.level.id}
+                env={data.env}
+                starter={data.starter}
+                back={back}
+              />
+              <RestoreScroll />
+            </>
           ) : (
             <BenchOpening level={data.env.level} />
           )}

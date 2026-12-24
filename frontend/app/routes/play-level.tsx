@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { useRevalidator } from "react-router";
 
+import { RestoreScroll } from "~/components/RestoreScroll";
 import { OpsBoundary, OpsLevelPlaceholder } from "~/features/ops/OpsLevelPlaceholder";
 import { isSimRoute, loadSimLevel } from "~/features/ops/sim-routes";
 import { useRecordVisit } from "~/features/progress/useRecordVisit";
@@ -88,7 +89,14 @@ export default function PlayLevel({ loaderData }: Route.ComponentProps) {
     return (
       <OpsBoundary level={loaderData.level}>
         <Suspense fallback={opening}>
-          {hydrated ? <SimPage level={loaderData.level} /> : opening}
+          {hydrated ? (
+            <>
+              <SimPage level={loaderData.level} />
+              <RestoreScroll />
+            </>
+          ) : (
+            opening
+          )}
         </Suspense>
       </OpsBoundary>
     );
