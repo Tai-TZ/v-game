@@ -726,7 +726,7 @@ Trang thường, không có canvas. Mẫu trang: **detail** (một khu + danh s�
 
 ### 9.2 Đầu trang khu
 
-- Thanh màu `h-[5px] w-12` theo ánh xạ khu (mục 8.4), cùng ngôn ngữ với `.section-heading` của trang chủ.
+- Thanh màu `h-[5px] w-12` theo ánh xạ khu (mục 8.4), cùng ngôn ngữ với `.section-heading` của trang chủ (dưới 640 px thanh nằm trên tiêu đề, từ 640 px nằm bên trái).
 - `h1` `mt-4 text-3xl font-bold tracking-tight sm:text-4xl`: `zone.name`.
 - Trạng thái cùng hàng chữ cạnh h1 ở `sm` trở lên, xuống dòng trên mobile (`text-sm`, màu như thẻ khu).
 - `p` `mt-3 max-w-prose text-lg text-fg-muted`: `zone.summary`.

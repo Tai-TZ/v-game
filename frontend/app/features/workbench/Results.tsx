@@ -430,7 +430,7 @@ export function Results({
             Xem gợi ý
           </a>
         )}
-        <ProjectorLink to={backTo} className={buttonClass("quiet")}>
+        <ProjectorLink to={backTo} className={buttonClass("trailing")}>
           {BACK_TO_LEVELS}
         </ProjectorLink>
       </div>

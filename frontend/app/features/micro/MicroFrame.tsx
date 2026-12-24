@@ -74,7 +74,7 @@ export function CheckRow({
         Kiểm tra
       </button>
       {left !== null && <span className="text-sm text-fg-muted">{left}</span>}
-      <ProjectorLink to={levelHref(lesson)} className={buttonClass("quiet")}>
+      <ProjectorLink to={levelHref(lesson)} className={buttonClass("trailing")}>
         Vào màn {lesson.levelTitle}
       </ProjectorLink>
     </div>

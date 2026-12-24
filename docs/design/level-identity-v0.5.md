@@ -77,7 +77,7 @@ Không lấy: chế độ "Turntable" (xoay liên tục, trái §1.2.6 cấm vò
 
 - Cỗ máy nằm trên cả hai cột (bàn thợ và cột Mở ca), rộng khoảng 1.070 px ở 1280×800 thay vì khoảng 700 px. Ở 100 % đã đọc được nhãn và chi tiết; nút phóng to vẫn còn.
 - Bàn thợ vẽ cỗ máy qua một portal vào vùng phía trên lưới hai cột, nên trạng thái (món đang mở, focus) vẫn nằm trong bàn thợ. Không có vùng đó thì cỗ máy vẽ tại chỗ như trước.
-- **Đánh đổi đã chấp nhận:** [workbench-v0.1](workbench-v0.1.md) §2.1 hứa nút Mở ca lên màn đầu ở 1280×800. Điều đó không còn đúng: Mở ca cách một lần cuộn, rồi cột bên phải dính lại khi cuộn nên nó luôn trong tầm mắt.
+- **Đánh đổi đã chấp nhận:** [workbench-v0.1](workbench-v0.1.md) §2.1 hứa nút Mở ca lên màn đầu ở 1280×800. Điều đó không còn đúng: Mở ca cách một lần cuộn, rồi cột bên phải dính lại khi cuộn nên nó luôn trong tầm mắt. Phiếu đoán mở sẵn (plan v0.7 Q2) dài hơn cột, nên nút dính ở đáy cột ([workbench-v0.1](workbench-v0.1.md) §19.1).
 
 ### 2.8 Cờ thế giới trên hiện trường
 

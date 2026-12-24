@@ -130,20 +130,31 @@ describe("display leading", () => {
     expect(Number(line?.split(":")[1]?.replace(";", ""))).toBeGreaterThanOrEqual(min);
   });
 
-  // Tailwind's text-4xl ships line-height 1.11 and overrides the h1 base of 1.2.
-  it.each([
-    "zones/ZonePage.tsx",
-    "ops/OpsLevelPage.tsx",
-    "ops/control/ControlRoomPage.tsx",
-    "library-intake/IntakePage.tsx",
-    "workbench/Brief.tsx",
-  ])("opens up the sm leading of every display title in %s", (file) => {
-    const source = readFileSync(join(process.cwd(), "app/features", file), "utf8");
-    const titles = Array.from(source.matchAll(/<h1 className="([^"]*)"/g), (m) =>
-      String(m[1]).split(" "),
-    ).filter((names) => names.includes("font-display") && names.includes("sm:text-4xl"));
-    expect(titles.length).toBeGreaterThan(0);
-    for (const names of titles) expect(names).toContain("sm:leading-tight");
+  // Tailwind's text-4xl ships line-height 1.11 and overrides the h1 base of 1.2. One utility styles
+  // every page title, so its leading is pinned here, and the next test keeps the pages on it.
+  it("opens up the sm leading of the page title", () => {
+    const names = /@utility vg-page-title \{\s*@apply ([^;]+);/.exec(css)?.[1]?.split(" ") ?? [];
+    expect(names).toContain("sm:text-4xl");
+    expect(names).toContain("sm:leading-tight");
+  });
+
+  it("styles every page title with that utility", () => {
+    const app = join(process.cwd(), "app");
+    const titles = readdirSync(app, { recursive: true, encoding: "utf8" })
+      .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
+      .flatMap((file) =>
+        Array.from(
+          readFileSync(join(app, file), "utf8").matchAll(/<h1 className="([^"]*)"/g),
+          (m) => ({ file, names: String(m[1]).split(" ") }),
+        ),
+      );
+    const others = titles.filter(({ names }) => !names.includes("vg-page-title"));
+    expect(titles.length).toBeGreaterThan(others.length);
+    expect(others.map(({ file }) => file).sort()).toEqual([
+      "components/ui/LoadError.tsx", // a message inside a card
+      "features/landing/Hero.tsx", // the landing page's own display scale
+      "routes/play.tsx", // read out only: the campus fills the screen
+    ]);
   });
 });
 

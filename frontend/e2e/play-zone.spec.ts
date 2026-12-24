@@ -1,4 +1,4 @@
-import { closed, expect, mockApi, seedDetail, test } from "./fixtures";
+import { closed, expect, mockApi, seedDetail, test, textBox } from "./fixtures";
 
 test.describe("zone page", () => {
   test("lists the library's four levels in order, each with a way into its workbench", async ({
@@ -106,14 +106,9 @@ test.describe("the zone page at 375 px", () => {
     const exits = page.locator("[data-zone-exits]");
     const row = (await exits.boundingBox()) ?? { x: NaN, y: NaN };
     const last = exits.getByRole("link", { name: "Mở sổ ôn" });
-    const at = await last.evaluate((el) => {
-      const text = document.createRange();
-      text.selectNodeContents(el);
-      return { left: text.getBoundingClientRect().left, top: el.getBoundingClientRect().top };
-    });
     // It did wrap: at this width the three links take two lines.
-    expect(at.top).toBeGreaterThan(row.y + 40);
-    expect(Math.abs(at.left - row.x)).toBeLessThan(1);
+    expect((await last.boundingBox())?.y ?? 0).toBeGreaterThan(row.y + 40);
+    expect(Math.abs((await textBox(last)).left - row.x)).toBeLessThan(1);
   });
 });
 

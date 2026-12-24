@@ -1,4 +1,4 @@
-import { bundleReport, expect, mockApi, mockWorkbenchApi, test } from "./fixtures";
+import { bundleReport, expect, mockApi, mockWorkbenchApi, test, textBox } from "./fixtures";
 
 test("landing page loads without any three.js or scene chunk", async ({ page, consoleErrors }) => {
   await mockApi(page);
@@ -47,6 +47,18 @@ test("an unknown address has a title of its own and a way into the campus", asyn
 
 test.describe("landing page at 375 px", () => {
   test.use({ viewport: { width: 375, height: 812 } });
+
+  test("gives a section heading the whole width of the phone", async ({ page }) => {
+    await mockApi(page);
+    await page.goto("/");
+    const headings = page.locator("[data-section-heading]");
+    await expect(headings).toHaveCount(4);
+    for (const heading of await headings.all()) {
+      const { left, lines } = await textBox(heading);
+      expect(left - ((await heading.boundingBox())?.x ?? 0)).toBeLessThan(1);
+      expect(lines).toBeLessThanOrEqual(2);
+    }
+  });
 
   test("keeps the demo's empty result small until a run fills it", async ({ page }) => {
     await mockApi(page);

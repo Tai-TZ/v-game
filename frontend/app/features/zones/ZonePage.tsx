@@ -21,8 +21,6 @@ import type { Zone } from "./schema";
 import { ConceptChips, IncidentBadge, zoneBar, ZoneStatusText } from "./ui";
 
 const BACK_LABEL = "Về khuôn viên";
-/** Quiet, except on a phone: there a link that wraps starts its text on the page's own edge. */
-const EXIT_LINK = buttonClass("inline", "sm:ml-0 sm:px-5");
 
 /** The hub URL that puts the player back at this zone's door (art §4.6). A location without a
  * building is ignored by the hub (`parseArrival`); one this build does not know is left off. */
@@ -188,11 +186,15 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
             <ProjectorLink to={hubAt(data.zone)} className={buttonClass("secondary")}>
               {BACK_LABEL}
             </ProjectorLink>
-            <ProjectorLink to={glossaryHref()} prefetch="intent" className={EXIT_LINK}>
+            <ProjectorLink
+              to={glossaryHref()}
+              prefetch="intent"
+              className={buttonClass("trailing")}
+            >
               Mở từ điển
             </ProjectorLink>
             {mine && (
-              <Link to="/play/so-on" prefetch="intent" className={EXIT_LINK}>
+              <Link to="/play/so-on" prefetch="intent" className={buttonClass("trailing")}>
                 Mở sổ ôn
               </Link>
             )}
@@ -237,7 +239,7 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
             title="Chưa tải được thông tin khu này."
             onRetry={onRetry}
             back={
-              <ProjectorLink to={hubAt(null)} className={buttonClass("quiet")}>
+              <ProjectorLink to={hubAt(null)} className={buttonClass("trailing")}>
                 {BACK_LABEL}
               </ProjectorLink>
             }

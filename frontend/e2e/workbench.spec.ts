@@ -1346,6 +1346,47 @@ test.describe("a way to Mở ca on a phone (plan v0.7 3.1)", () => {
   });
 });
 
+// The open slip is taller than the column, and the column scrolls on its own: at this size Mở ca used
+// to sit 355 px under its fold, with nothing on screen to say so (level-identity §2.7).
+test.describe("Mở ca on a laptop", () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test("stays in view beside the bench, and never covers the slip", async ({ page }) => {
+    await mockWorkbenchApi(page);
+    await page.goto(L1);
+    const open = page.getByRole("button", { name: "Mở ca", exact: true });
+    await page
+      .getByRole("heading", { name: "Bàn thợ", exact: true })
+      .evaluate((heading) => heading.scrollIntoView());
+    await expect(page.getByText("Đạt mấy/10?")).toBeInViewport();
+    await expect(open).toBeInViewport({ ratio: 1 });
+
+    // Nothing of the slip shows under the button, down to the column's edge.
+    const edges = await page.evaluate(() =>
+      ["#wb-aside", "[data-open-dock]"].map(
+        (selector) => document.querySelector(selector)?.getBoundingClientRect().bottom,
+      ),
+    );
+    expect(edges[1]).toBe(edges[0]);
+
+    // Tabbing down the slip: no chip takes focus behind the button.
+    const chips = await page.locator("#wb-aside details input").evaluateAll((inputs) =>
+      inputs.map((input) => {
+        (input as HTMLElement).focus();
+        const top = document.querySelector("[data-open-dock]")?.getBoundingClientRect().top ?? 0;
+        return (input.closest("label")?.getBoundingClientRect().bottom ?? Infinity) <= top;
+      }),
+    );
+    expect(chips.length).toBeGreaterThan(20);
+    expect(chips.filter((clear) => !clear)).toEqual([]);
+    await expect(open).toBeInViewport({ ratio: 1 });
+
+    const sent = page.waitForRequest((request) => request.method() === "POST");
+    await open.click();
+    expect(new URL((await sent).url()).pathname).toBe("/api/runs");
+  });
+});
+
 // Plan v0.7 3.3: on a phone the machine scrolls rather than shrink past reading, so the frame
 // opens on its empty sockets (the lesson), says it scrolls, and draws every level at one scale.
 test.describe("the machine on a 375 px screen", () => {

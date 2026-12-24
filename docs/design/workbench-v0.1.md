@@ -743,6 +743,8 @@ Roadmap-v0.4 §5 hàng **B1** (N1 phiếu đoán, N19 cược tự tin, N6 trạ
 
 ### 19.1 Chỗ đặt
 
+**Cập nhật 2026-12-25:** từ plan v0.7 Q2 phiếu **mở sẵn**. Phiếu mở dài hơn cột phải (cột này tự cuộn), nên từ `lg` dòng quỹ và nút **Mở ca** dính ở đáy cột (`data-open-dock` trong `RunPanel`), và cột có `scroll-padding` để phím Tab không dừng ở một ô nằm sau nút. Đoạn dưới là quyết định ban đầu.
+
 Phiếu nằm trong `<details>` **đóng sẵn** ngay trên nút **Mở ca**, nhãn "Đoán trước khi mở ca". Đóng sẵn vì aside có `lg:max-h-[calc(100dvh-3rem)]`: mở sẵn thì phiếu cao thêm khoảng 600 px và nút **Mở ca** rơi khỏi màn đầu ở 1280×800, tức mất đúng điều §2.1 cam kết. Cùng khuôn với "Xem cấu hình JSON" mà aside đã dùng. `<summary>` là tiêu đề của phiếu, nên bên trong phiếu không lặp lại tiêu đề đó.
 
 Phiếu bị khoá (`<fieldset disabled>`) trong lúc đồ thị đang gửi: phiếu đi cùng lượt chạy đó.

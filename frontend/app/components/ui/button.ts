@@ -1,4 +1,4 @@
-export type ButtonVariant = "primary" | "secondary" | "on-ink" | "quiet" | "inline";
+export type ButtonVariant = "primary" | "secondary" | "on-ink" | "quiet" | "inline" | "trailing";
 
 // Not transition-colors: it animates outline-color too, so the focus ring faded in from the
 // text colour.
@@ -18,6 +18,8 @@ const variants: Record<ButtonVariant, string> = {
   quiet: "px-5 text-brand hover:bg-brand-tint",
   /** Quiet, with its text on the column edge (the hover tint bleeds into the gutter). */
   inline: "-ml-3 px-3 text-brand hover:bg-brand-tint",
+  /** Quiet, after a button: on a phone it can wrap onto a line of its own, and then starts it. */
+  trailing: "-ml-3 px-3 text-brand hover:bg-brand-tint sm:ml-0 sm:px-5",
 };
 
 /** Class names for buttons and button-styled links, so both share one visual language. */
