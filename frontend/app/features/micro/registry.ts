@@ -13,6 +13,15 @@ export interface MicroLesson {
   levelTitle: string;
 }
 
+/** A lesson's opening lines. They live with its content (toolRisk.ts, dataKinds.ts, rrf.ts). */
+export interface MicroIntro {
+  lead: string;
+  /** Glossary words marked in `lead`, by id. */
+  terms: readonly string[];
+  /** What to do, after "costs nothing": one sentence, verb first. */
+  how: string;
+}
+
 /** "Thang rủi ro tool": its content lives in toolRisk.ts, loaded only on its own page. */
 export const TOOL_RISK_LESSON = {
   id: "thang-rui-ro-tool",

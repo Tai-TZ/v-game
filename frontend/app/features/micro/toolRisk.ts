@@ -1,4 +1,4 @@
-import { TOOL_RISK_LESSON } from "./registry";
+import { TOOL_RISK_LESSON, type MicroIntro, type MicroLesson } from "./registry";
 
 /**
  * Bài vi mô "Thang rủi ro tool" (research/lesson-visualization: Tháp, trước W1; course Day 4,
@@ -158,4 +158,6 @@ export function gradeLadder(picks: Readonly<Partial<Record<string, LaneId>>>): L
 export const TOOL_RISK = {
   ...TOOL_RISK_LESSON,
   lead: "Quầy hỗ trợ có thể giao tám việc cho trợ lý. Mỗi việc cần duyệt tới mức nào?",
-} as const;
+  terms: ["agent"],
+  how: "Chọn một mức cho mỗi việc, rồi kiểm tra.",
+} as const satisfies MicroLesson & MicroIntro;

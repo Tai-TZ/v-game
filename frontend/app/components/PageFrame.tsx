@@ -6,6 +6,7 @@ import { ChevronLeftIcon } from "~/components/ui/icons";
 import { useProjector, useProjectorClass } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { ThemeToggle } from "~/features/theme/ThemeToggle";
+import { OPENED_KEY } from "~/lib/scroll";
 import { AUTHOR } from "~/lib/site";
 
 const WIDTH = { "3xl": "max-w-3xl", "6xl": "max-w-6xl" } as const;
@@ -33,13 +34,13 @@ export function PageFrame({
   const box = `mx-auto ${WIDTH[width]} px-4 sm:px-6`;
   // A client-side route change leaves focus on <body> and announces nothing: move it to the new
   // page's h1. Keyed on the pathname, not the history entry: a hash link ("Xem câu #2") and
-  // Back to it stay on the page, where the player's place matters. Not on the first page of a
-  // visit (key "default"), where reading starts at the top.
+  // Back to it stay on the page, where the player's place matters. Not on the page this document
+  // opened on, where reading starts at the top.
   const { key, pathname } = useLocation();
-  const [firstPage] = useState(key === "default");
+  const [opened] = useState(key === OPENED_KEY ? pathname : null);
   useEffect(() => {
-    if (!firstPage) focusHeading();
-  }, [pathname, firstPage]);
+    if (pathname !== opened) focusHeading();
+  }, [pathname, opened]);
 
   // "Thử lại" on a failed load swaps the page under the focused button, which drops focus to
   // <body>; the location does not change, so the effect above does not run.

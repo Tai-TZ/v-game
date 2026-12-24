@@ -9,7 +9,6 @@ import {
   useState,
   type Dispatch,
 } from "react";
-import { useParams } from "react-router";
 import * as v from "valibot";
 
 import { PageFrame } from "~/components/PageFrame";
@@ -20,6 +19,7 @@ import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { levelStars, readProgress, recordStars, type Stars } from "~/features/progress/progress";
 import { NightBoundary } from "~/features/redblue/NightBoundary";
 import { hasNights } from "~/features/redblue/nights";
+import { useHydrated } from "~/lib/useHydrated";
 
 import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type BenchPageData } from "./api";
 import { benchFromGraph, graphFromBench, sameJson, type Bench, type Env } from "./bench";
@@ -80,16 +80,21 @@ const NightBlock = lazy(() => import("~/features/redblue/NightBlock"));
 /** `/play/:zoneId/:levelId`: the workbench, or the not-found / error state (§8.7). */
 export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () => void }) {
   const back = levelsUrl(data.zoneId);
+  const hydrated = useHydrated();
   switch (data.kind) {
     case "ready":
       return (
         <PageFrame back={back} backLabel={BACK_TO_LEVELS} width="6xl">
-          <WorkbenchPage
-            key={data.env.level.id}
-            env={data.env}
-            starter={data.starter}
-            back={back}
-          />
+          {hydrated ? (
+            <WorkbenchPage
+              key={data.env.level.id}
+              env={data.env}
+              starter={data.starter}
+              back={back}
+            />
+          ) : (
+            <BenchOpening level={data.env.level} />
+          )}
         </PageFrame>
       );
     case "coming-soon":
@@ -121,30 +126,28 @@ export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () 
   }
 }
 
-/** Static loading frame (no shimmer), shaped like the workbench (art §9.4). */
-export function LevelPageSkeleton() {
-  const block = "rounded-sm bg-subtle";
-  const { zoneId } = useParams();
+/**
+ * What the build writes into a level's HTML: the whole head, and still blocks (no shimmer, art
+ * §9.4) where the bench goes. The bench itself starts from what this browser keeps, which the
+ * build cannot know.
+ */
+function BenchOpening({ level }: { level: PublicLevel }) {
+  const block = "rounded-md bg-subtle";
   return (
-    <PageFrame back={levelsUrl(zoneId ?? null)} backLabel={BACK_TO_LEVELS} width="6xl">
-      <div aria-hidden="true">
-        <div className={`h-[5px] w-12 ${block}`} />
-        <div className={`mt-4 h-9 w-64 ${block}`} />
-        <div className={`mt-4 h-4 w-full max-w-prose ${block}`} />
-        <div className={`mt-2 h-4 w-2/3 max-w-prose ${block}`} />
-        <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="space-y-4">
-            {[0, 1, 2, 3].map((row) => (
-              <div key={row} className="h-28 rounded-md bg-subtle" />
-            ))}
-          </div>
-          <div className="h-64 rounded-md bg-subtle" />
+    <>
+      <Brief level={level} />
+      <div aria-hidden="true" className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-4">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className={`h-28 ${block}`} />
+          ))}
         </div>
+        <div className={`h-64 ${block}`} />
       </div>
       <p role="status" className="sr-only">
         Đang tải màn
       </p>
-    </PageFrame>
+    </>
   );
 }
 

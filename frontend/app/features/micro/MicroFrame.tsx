@@ -3,34 +3,18 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
 import { CheckIcon, CrossIcon } from "~/components/ui/icons";
+import { TermText } from "~/features/glossary/Term";
 import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { ZONE_BAR } from "~/features/zones/ui";
 
 import { readMicro, saveMicro } from "./lastResult";
-import { levelHref, type MicroLesson } from "./registry";
+import { levelHref, type MicroIntro, type MicroLesson } from "./registry";
 
-/**
- * What every micro lesson page shares (roadmap X18: an optional card, never in the way of the
- * level): the frame, whose way back is the level; a head that says it costs no AI call and no
- * star; the check; and the graded box with the way on. Each lesson's own cards go in between.
- */
-export function MicroFrame({
-  lesson,
-  lead,
-  how,
-  children,
-}: {
-  lesson: MicroLesson;
-  lead: ReactNode;
-  /** What to do, after "costs nothing": one sentence, verb first. */
-  how: string;
-  children: ReactNode;
-}) {
-  // Read once, as the page opens: what the last visit left, not the grade of this one.
-  const [stored] = useState(() => readMicro(lesson.id));
-  // Not on the projector: what this browser kept is the teacher's own, and the wall is the room's.
-  const last = useProjector().on ? null : stored;
+type Opening = MicroLesson & MicroIntro;
+
+/** The frame, whose way back is the level, and a head that says it costs no AI call and no star. */
+function OpeningFrame({ lesson, children }: { lesson: Opening; children: ReactNode }) {
   return (
     <PageFrame back={levelHref(lesson)} backLabel={`Về màn ${lesson.levelTitle}`}>
       <div aria-hidden="true" className={`h-[5px] w-12 ${ZONE_BAR[lesson.zone]}`} />
@@ -38,17 +22,56 @@ export function MicroFrame({
         Khởi động 2 phút · {lesson.zoneName}
       </p>
       <h1 className="mt-1 vg-page-title">{lesson.title}</h1>
-      <p className="mt-3 max-w-prose text-lg text-fg-muted">{lead}</p>
-      <p className="mt-2 max-w-prose text-sm text-fg-muted">
-        Bài này không tốn lượt gọi AI và không tính sao. {how}
+      <p className="mt-3 max-w-prose text-lg text-fg-muted">
+        <TermText text={lesson.lead} ids={lesson.terms} />
       </p>
+      <p className="mt-2 max-w-prose text-sm text-fg-muted">
+        Bài này không tốn lượt gọi AI và không tính sao. {lesson.how}
+      </p>
+      {children}
+    </PageFrame>
+  );
+}
+
+/**
+ * What every micro lesson page shares (roadmap X18: an optional card, never in the way of the
+ * level): the frame and head above; the check; and the graded box with the way on. Each lesson's
+ * own cards go in between.
+ */
+export function MicroFrame({ lesson, children }: { lesson: Opening; children: ReactNode }) {
+  // Read once, as the page opens: what the last visit left, not the grade of this one.
+  const [stored] = useState(() => readMicro(lesson.id));
+  // Not on the projector: what this browser kept is the teacher's own, and the wall is the room's.
+  const last = useProjector().on ? null : stored;
+  return (
+    <OpeningFrame lesson={lesson}>
       {last && (
         <p data-last-result="" className="mt-2 text-sm font-semibold tabular-nums">
           Lần trước: {last.score}/{last.total}
         </p>
       )}
       {children}
-    </PageFrame>
+    </OpeningFrame>
+  );
+}
+
+/**
+ * What the build writes into a lesson's HTML: its head, and still blocks (no shimmer, art §9.4)
+ * until the lesson's own chunk is here. A screen tall at least, so the footer is not seen moving
+ * when the lesson arrives.
+ */
+export function MicroOpening({ lesson }: { lesson: Opening }) {
+  return (
+    <OpeningFrame lesson={lesson}>
+      <div aria-hidden="true" className="mt-8 min-h-dvh space-y-4">
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="h-28 rounded-md bg-subtle" />
+        ))}
+      </div>
+      <p role="status" className="sr-only">
+        Đang tải bài
+      </p>
+    </OpeningFrame>
   );
 }
 

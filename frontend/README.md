@@ -45,5 +45,5 @@ Run the backend for `npm run dev`:
   `<head>`; never rewrite the React-rendered theme link (hydration fails).
 - Keep `@font-face` subsets ordered latin-ext, vietnamese, latin (the last declared wins), so
   the latin-ext file is never downloaded for Vietnamese text.
-- Missing `/assets/*` and `/themes/*` files answer 404, not the SPA HTML (`_redirects`,
-  `scripts/serve-build.mjs`).
+- Missing `/assets/*` and `/themes/*` files answer 404, not the SPA HTML
+  (`scripts/vercel-routes.mjs`, `scripts/serve-build.mjs`).

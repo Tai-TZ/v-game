@@ -1,4 +1,4 @@
-import { RRF_LESSON } from "./registry";
+import { RRF_LESSON, type MicroIntro, type MicroLesson } from "./registry";
 
 /**
  * Bài vi mô "Tự tay trộn RRF" (research/lesson-visualization: Thư viện, L3; course Day 8, slide
@@ -167,5 +167,7 @@ export function gradeOrder(order: readonly string[]): OrderGrade | null {
 /** The lesson's place, and its question. */
 export const RRF = {
   ...RRF_LESSON,
-  question: "Theo Điều 47, muốn xem lại điểm giữa kỳ thì em nộp đơn cho ai?",
-} as const;
+  lead: "Một sinh viên hỏi: «Theo Điều 47, muốn xem lại điểm giữa kỳ thì em nộp đơn cho ai?» Vòm Sao và Tủ ngăn kéo mỗi bên trả về năm đoạn, chấm theo hai thang khác nhau. Trộn hai danh sách bằng tay, như Phễu sẽ làm.",
+  terms: ["vom-sao", "tu-ngan-keo", "phau"],
+  how: "Thả chip vào phễu, xếp các đoạn từ nặng tới nhẹ, rồi kiểm tra.",
+} as const satisfies MicroLesson & MicroIntro;

@@ -13,7 +13,7 @@ import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
 const read = (...parts: string[]): unknown =>
   JSON.parse(readFileSync(path.resolve(process.cwd(), ...parts), "utf8"));
 const themes = parseThemeIndex(read("public", "themes", "index.json"));
-const catalog = {
+export const catalog = {
   themes,
   defaultId: themes[0]?.id ?? "",
   manifests: Object.fromEntries(

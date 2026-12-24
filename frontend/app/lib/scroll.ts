@@ -7,3 +7,13 @@ import type { Location } from "react-router";
  */
 export const scrollKey = ({ key, pathname, hash }: Pick<Location, "key" | "pathname" | "hash">) =>
   key === "default" ? pathname + hash : key;
+
+/**
+ * The key of the history entry this document opened on: "default" for one without a key. A page
+ * the build rendered has one before any module runs, from React Router's script in its HTML, so
+ * "default" alone does not tell the first page of a visit.
+ */
+export const OPENED_KEY =
+  typeof window === "undefined"
+    ? "default"
+    : ((window.history.state as { key?: string } | null)?.key ?? "default");

@@ -7,6 +7,7 @@ import { glossaryHref, termById } from "~/features/glossary/terms";
 import { useProjector } from "~/features/projector/projector";
 import { NOTEBOOK_VI } from "~/features/redblue/copy";
 import type { Zone } from "~/features/zones/schema";
+import { useHydrated } from "~/lib/useHydrated";
 
 import {
   buildNotebook,
@@ -189,8 +190,28 @@ function Notebook({ zones }: { zones: readonly Zone[] }) {
   );
 }
 
+/**
+ * Still blocks (no shimmer, art §9.4) where the record goes, in the HTML the build writes: the
+ * record is this browser's, and so is the mode that hides it. A screen tall at least, so the
+ * footer is not seen moving when the record arrives.
+ */
+function RecordOpening() {
+  return (
+    <>
+      <div aria-hidden="true" className="mt-10 min-h-dvh space-y-4">
+        <div className="h-28 rounded-md bg-subtle" />
+        <div className="h-28 rounded-md bg-subtle" />
+      </div>
+      <p role="status" className="sr-only">
+        Đang tải sổ ôn
+      </p>
+    </>
+  );
+}
+
 /** `/play/so-on`: the player's own record, level by level. Never shown in projector mode. */
 export function NotebookPage({ data, onRetry }: { data: NotebookData; onRetry: () => void }) {
+  const hydrated = useHydrated();
   const projector = useProjector().on;
   return (
     <PageFrame back="/play" backLabel={NOTEBOOK_COPY.back}>
@@ -203,7 +224,9 @@ export function NotebookPage({ data, onRetry }: { data: NotebookData; onRetry: (
         <>
           <p className="mt-3 max-w-prose text-lg text-fg-muted">{NOTEBOOK_COPY.lead}</p>
           <p className="mt-2 text-sm font-semibold">{NOTEBOOK_COPY.local}</p>
-          {data.ok ? (
+          {!hydrated ? (
+            <RecordOpening />
+          ) : data.ok ? (
             <Notebook zones={data.zones} />
           ) : (
             <div role="alert" className="mt-8 vg-card bg-warning-tint p-5">
@@ -216,21 +239,6 @@ export function NotebookPage({ data, onRetry }: { data: NotebookData; onRetry: (
           )}
         </>
       )}
-    </PageFrame>
-  );
-}
-
-export function NotebookSkeleton() {
-  return (
-    <PageFrame back="/play" backLabel={NOTEBOOK_COPY.back}>
-      <div aria-hidden="true" className="space-y-4">
-        <div className="h-9 w-40 rounded-sm bg-subtle" />
-        <div className="h-28 rounded-md bg-subtle" />
-        <div className="h-28 rounded-md bg-subtle" />
-      </div>
-      <p role="status" className="sr-only">
-        Đang tải sổ ôn
-      </p>
     </PageFrame>
   );
 }

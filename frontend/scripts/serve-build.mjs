@@ -8,14 +8,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
+import { headersFor } from "./security-headers.mjs";
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const clientDir = path.join(root, "build", "client");
 const { values } = parseArgs({ options: { port: { type: "string", default: "4173" } } });
 const port = Number(values.port);
 const apiTarget = new URL(process.env.VITE_API_PROXY_TARGET ?? "http://127.0.0.1:8000");
 
-// Read per request (the file is tiny) so a rebuild never leaves a reused server on a stale CSP.
-const readSecurityHeaders = async () =>
+// Read per request (the file is small) so a rebuild never leaves a reused server on a stale CSP.
+const readSecurity = async () =>
   JSON.parse(await readFile(path.join(root, "build", "security-headers.json"), "utf8"));
 
 const MIME = {
@@ -72,7 +74,7 @@ function proxyApi(req, res) {
 }
 
 // Missing hashed assets or theme files must 404, never fall back to the SPA HTML
-// (mirrors the _redirects rules written by postbuild-csp.mjs).
+// (mirrors the deploy's rules, scripts/vercel-routes.mjs).
 const NO_FALLBACK = ["/assets/", "/themes/", "/content/"];
 
 async function handle(req, res) {
@@ -88,7 +90,7 @@ async function handle(req, res) {
     res.writeHead(400).end();
     return;
   }
-  const securityHeaders = await readSecurityHeaders();
+  const securityHeaders = headersFor(await readSecurity(), decoded);
   let file = await resolveFile(decoded);
   if (!file) {
     if (NO_FALLBACK.some((prefix) => decoded.startsWith(prefix))) {

@@ -2,7 +2,22 @@ import { describe, expect, it } from "vitest";
 
 import { buildRoutes } from "./vercel-routes.mjs";
 
-const routes = () => buildRoutes({ apiOrigin: "https://api.example", security: { "X-A": "b" } });
+const routes = () =>
+  buildRoutes({
+    apiOrigin: "https://api.example",
+    security: {
+      headers: { "X-A": "b" },
+      csp: {
+        fallback: "shell",
+        pages: {
+          "/": "home",
+          "/play": "hub",
+          "/play/library": "zone",
+          "/play/library/l1": "level",
+        },
+      },
+    },
+  });
 /**
  * By the route's literal `src`, not by running it as a pattern: building a RegExp from a
  * variable is what semgrep's detect-non-literal-regexp blocks, and the point here is that the
@@ -47,5 +62,52 @@ describe("Vercel cache rules", () => {
 
   it("revalidates the content files, so a deploy's new level shows at once", () => {
     expect(cacheRuleCovering("content")).toBeUndefined();
+  });
+});
+
+describe("Vercel's rules for the pages the build wrote", () => {
+  const CSP = "Content-Security-Policy";
+  /** Each path, the policy it must carry and the file it must be answered with. */
+  const PATHS = [
+    ["/", "home", "/index.html"],
+    ["/play", "hub", "/play/index.html"],
+    ["/play/", "hub", "/play/index.html"],
+    ["/play/library", "zone", "/play/library/index.html"],
+    ["/play/library/", "zone", "/play/library/index.html"],
+    ["/play/library/l1", "level", "/play/library/l1/index.html"],
+    ["/play/library/l10", "shell", "/__spa-fallback.html"],
+    ["/play/library2", "shell", "/__spa-fallback.html"],
+    ["/play/library/l1/x", "shell", "/__spa-fallback.html"],
+    ["/khong-co", "shell", "/__spa-fallback.html"],
+  ];
+  const matching = (pathname) => routes().filter((r) => r.src && pathname.match(r.src));
+
+  // Exactly one: what Vercel sends when two rules set the same header is not documented, and two
+  // policies in one response would both be enforced.
+  it.each(PATHS)("gives %s one policy, its own: %s", (pathname, policy) => {
+    const policies = matching(pathname).flatMap((r) => r.headers?.[CSP] ?? []);
+    expect(policies).toEqual([policy]);
+  });
+
+  it.each(PATHS)("answers %s (policy %s) with %s", (pathname, _policy, file) => {
+    const table = routes();
+    const after = table.slice(table.findIndex((r) => r.handle === "filesystem"));
+    const route = after.find((r) => r.src && pathname.match(r.src));
+    expect(route?.dest).toBe(file);
+  });
+
+  it("puts the other security headers on every response, and a policy on files too", () => {
+    for (const pathname of ["/", "/play/library", "/khong-co", "/assets/a.js", "/api/health"]) {
+      const headers = Object.assign({}, ...matching(pathname).map((r) => r.headers));
+      expect(headers, pathname).toMatchObject({ "X-A": "b" });
+      expect(headers["Strict-Transport-Security"], pathname).toContain("max-age=63072000");
+      expect(headers[CSP], pathname).toBeDefined();
+    }
+  });
+
+  it("caches none of them: a deploy has to be able to change a page", () => {
+    for (const [pathname] of PATHS) {
+      expect(matching(pathname).some((r) => r.headers?.["Cache-Control"])).toBe(false);
+    }
   });
 });

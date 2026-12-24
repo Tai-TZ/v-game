@@ -1,12 +1,16 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
+
+import { PageFrame } from "~/components/PageFrame";
+import { hydratePage, removePages } from "~/test-hydrate";
 
 import { PROJECTOR_CLASS, useProjector, useProjectorClass, withProjector } from "./projector";
 
 afterEach(() => {
   cleanup();
+  removePages();
   document.documentElement.classList.remove(PROJECTOR_CLASS);
 });
 
@@ -33,6 +37,28 @@ describe("useProjector", () => {
     act(() => result.current.exit());
     expect(result.current.on).toBe(false);
     expect(route.search()).toBe("?x=2");
+  });
+});
+
+describe("projector mode on a page the build wrote", () => {
+  // The HTML cannot know the query, and React leaves an attribute that differs as it was: links
+  // drawn with the mode while hydrating would keep the address without it, and drop the mode.
+  it("comes on once React has the page: the way out, the class and every link", async () => {
+    const { html, container, complaints } = await hydratePage(
+      <PageFrame back="/play/library" backLabel="Về danh sách màn">
+        <h1>Thôi bịa điều luật</h1>
+      </PageFrame>,
+      "/play/library/grounded-citation?chieu=1",
+    );
+    expect(html).toContain('href="/play/library"');
+    expect(html).not.toContain("Thoát chế độ chiếu");
+    expect(complaints).toEqual([]);
+    const page = within(container);
+    expect(page.getByRole("link", { name: "Về danh sách màn" }).getAttribute("href")).toBe(
+      "/play/library?chieu=1",
+    );
+    expect(page.getByRole("button", { name: "Thoát chế độ chiếu" })).toBeDefined();
+    expect(document.documentElement.classList.contains(PROJECTOR_CLASS)).toBe(true);
   });
 });
 
