@@ -147,6 +147,31 @@ describe("font weights", () => {
   });
 });
 
+// A page's text is on screen before its font (font-display: swap), in a font the reader's machine
+// has: as wide as the real one, or the lines break elsewhere and the page jumps when it arrives.
+// How wide it really is, only a browser can say: e2e/type.spec.ts.
+describe("the text font's stand-in", () => {
+  it.each(packs)("follows it in %s, for each weight of the type scale", (pack) => {
+    const css = readFileSync(join(root, pack, "theme.css"), "utf8");
+    const [, standIn = "none"] = (tokens(pack).get("--vg-font") ?? "").split(", ");
+    const faces = (css.match(/@font-face\s*\{[^}]*\}/g) ?? []).filter((face) =>
+      face.includes(`font-family: ${standIn};`),
+    );
+    expect(faces.map((face) => /font-weight: (\d+);/.exec(face)?.[1])).toEqual([
+      "400",
+      "600",
+      "700",
+    ]);
+    for (const face of faces) {
+      expect(face).toMatch(/src:\s*local\(/);
+      expect(face).not.toContain("url(");
+      expect(face).toMatch(/size-adjust: 1\d\d(\.\d+)?%;/);
+      expect(face).toMatch(/ascent-override: [\d.]+%;\s*descent-override: [\d.]+%;/);
+      expect(face).toContain("line-gap-override: 0%;");
+    }
+  });
+});
+
 describe("font preloads", () => {
   it.each(packs)("preloads only files that %s ships", (pack) => {
     const manifest = JSON.parse(readFileSync(join(root, pack, "manifest.json"), "utf8")) as {
