@@ -98,6 +98,23 @@ test.describe("the zone page at 375 px", () => {
         });
     expect(Math.abs((await textLeft("a")) - (await textLeft("p")))).toBeLessThan(1);
   });
+
+  test("starts a closing link that wraps on the page's own edge", async ({ page }) => {
+    await mockApi(page);
+    await page.setViewportSize({ width: 320, height: 812 });
+    await page.goto("/play/library");
+    const exits = page.locator("[data-zone-exits]");
+    const row = (await exits.boundingBox()) ?? { x: NaN, y: NaN };
+    const last = exits.getByRole("link", { name: "Mở sổ ôn" });
+    const at = await last.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      return { left: text.getBoundingClientRect().left, top: el.getBoundingClientRect().top };
+    });
+    // It did wrap: at this width the three links take two lines.
+    expect(at.top).toBeGreaterThan(row.y + 40);
+    expect(Math.abs(at.left - row.x)).toBeLessThan(1);
+  });
 });
 
 test("downloads this browser's session data as a CSV named by its code", async ({ page }) => {

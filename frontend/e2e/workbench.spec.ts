@@ -1102,6 +1102,31 @@ test.describe("the cheap try (B5)", () => {
     expect(kept.history).toBeNull();
   });
 
+  test("reads a made-up code's warning in two lines on a phone, not one word a line", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await mockWorkbenchApi(page, {
+      post: () => ({ status: 503, body: { detail: "Máy chủ đang ngủ." } }),
+    });
+    await page.goto(L1);
+    await page.getByRole("button", { name: "Xem lượt đã ghi" }).click();
+    // The recorded assistant makes up both codes it cites in case #3.
+    await page
+      .getByRole("button", { name: /#3( |$)/ })
+      .first()
+      .click();
+    await page.locator('#slot-llm button[aria-label^="Mở "]').click();
+    const ghosts = page.locator('[data-row="cite"] td[data-state="ghost"]');
+    await expect(ghosts).toHaveCount(2);
+    const lines = await ghosts.first().evaluate((cell) => {
+      const words = document.createRange();
+      words.selectNodeContents(cell.querySelector("[data-ghost]") ?? cell);
+      return new Set([...words.getClientRects()].map((rect) => Math.round(rect.top))).size;
+    });
+    expect(lines).toBeLessThanOrEqual(2);
+  });
+
   // Production gives a learner 4 AI calls a day: most only ever see this run, so it has to be
   // honest about whose it is, grade their slip, and read as prose.
   test("tells the learner the recorded run is not theirs, and grades their slip against it", async ({
