@@ -1,5 +1,5 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
-import { createElement, type ReactNode } from "react";
+import { createElement, useEffect, useState, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -110,6 +110,7 @@ describe("a page that is reloaded is back where it was left, once it is whole", 
       "data-sim-page",
       () => level("market", "context-packing"),
     ],
+    ["a warm-up", "/play/watchtower/vi-mo/thang-rui-ro-tool", "Kiểm tra</button>", warmup],
     ["the notebook", "/play/so-on", "data-notebook-empty", notebook],
   ];
 
@@ -125,6 +126,20 @@ describe("a page that is reloaded is back where it was left, once it is whole", 
     const args = { params: { zoneId, levelId } } as unknown as Parameters<typeof loader>[0];
     const loaderData = await loader(args);
     return createElement(Page, { loaderData } as unknown as Parameters<typeof Page>[0]);
+  }
+  /** Opens on what the build wrote, then on the lesson: React Router runs clientLoader here too. */
+  async function warmup() {
+    const { default: Page, loader, clientLoader } = await import("~/routes/play-micro");
+    const params = { zoneId: "watchtower", lessonId: "thang-rui-ro-tool" };
+    const args = { params } as unknown as Parameters<typeof loader>[0] &
+      Parameters<typeof clientLoader>[0];
+    type Props = Parameters<typeof Page>[0];
+    function Warmup() {
+      const [loaderData, setLoaderData] = useState<Props["loaderData"]>(() => loader(args));
+      useEffect(() => void clientLoader(args).then(setLoaderData), []);
+      return createElement(Page, { loaderData } as unknown as Props);
+    }
+    return <Warmup />;
   }
   async function notebook() {
     const { default: Page, loader } = await import("~/routes/play-notebook");
@@ -142,6 +157,21 @@ describe("a page that is reloaded is back where it was left, once it is whole", 
     await waitFor(() => expect(document.body.innerHTML).toContain(whole));
     expect(places()).toEqual([1840]);
     expect(sent[0]?.page).toContain(whole);
+    removePages();
+  });
+
+  it("on a bench, whose machine is by then where it stays: above the bench, not in it", async () => {
+    siteWithSleepingApi();
+    const at = "/play/library/grounded-citation";
+    keep({ [at]: 1840 });
+    const { hydratePage, removePages } = await import("~/test-hydrate");
+    await hydratePage(await level("library", "grounded-citation"), at);
+    const then = document.createElement("div");
+    then.innerHTML = sent[0]?.page ?? "";
+    expect(then.querySelectorAll("[data-machine-figure]")).toHaveLength(1);
+    expect(
+      then.querySelector("section[aria-labelledby='wb-bench-title'] [data-machine-figure]"),
+    ).toBeNull();
     removePages();
   });
 });

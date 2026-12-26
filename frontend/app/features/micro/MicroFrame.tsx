@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { PageFrame } from "~/components/PageFrame";
+import { RestoreScroll } from "~/components/RestoreScroll";
 import { buttonClass } from "~/components/ui/button";
 import { CheckIcon, CrossIcon } from "~/components/ui/icons";
 import { TermText } from "~/features/glossary/Term";
@@ -51,6 +52,7 @@ export function MicroFrame({ lesson, children }: { lesson: Opening; children: Re
         </p>
       )}
       {children}
+      <RestoreScroll />
     </OpeningFrame>
   );
 }

@@ -24,7 +24,7 @@ const ZONES = zoneList().zones.map(({ id }) => {
       lead: level.brief,
     })),
   ];
-  return { name: zone.name, pages };
+  return { id, name: zone.name, levels: zone.levels.map((level) => level.id), pages };
 });
 const OTHERS: Opened[] = [
   { at: "/play/tu-dien", title: "Từ điển", lead: "" },
@@ -35,6 +35,12 @@ const OTHERS: Opened[] = [
     lead: "Bài này không tốn lượt gọi AI",
   })),
 ];
+/** What a browser keeps with a star on every level, for a notebook with something in it. */
+const STARS = JSON.stringify(
+  Object.fromEntries(
+    ZONES.map(({ id, levels }) => [id, Object.fromEntries(levels.map((level) => [level, 1]))]),
+  ),
+);
 const GROUPS = [...ZONES, { name: "the word list, the notebook and the warm-ups", pages: OTHERS }];
 
 test.describe("before any of the app's code", () => {
@@ -86,14 +92,38 @@ test.describe("opened by its address", () => {
               setTimeout(() => resolve(0), 500); // no entry, no call
             }),
         );
-        expect(moved, `${at} moves on screen as the app takes it over`).toBeLessThan(0.05);
+        // The one page that may be shorter than its blocks is a notebook with nothing in it yet:
+        // its footer comes up into view. 0.1 is where Web Vitals stops calling a page still.
+        const still = at === "/play/so-on" ? 0.1 : 0.05;
+        expect(moved, `${at} moves on screen as the app takes it over`).toBeLessThan(still);
       }
       expect(asked).toEqual([]);
     });
   }
 });
 
-test.describe("reloaded further down", () => {
+test("a story opened before the app is up is still open once the bench is here", async ({
+  page,
+}) => {
+  await mockWorkbenchApi(page);
+  let arrive: () => void = () => undefined;
+  const code = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  await page.route("**/assets/*.js", async (route) => {
+    await code;
+    await route.continue();
+  });
+  await page.goto("/play/library/grounded-citation", { waitUntil: "commit" });
+  const story = page.locator("[data-scene] details");
+  await story.locator("summary").click();
+  await expect(story.getByRole("figure")).toBeVisible();
+  arrive();
+  await expect(page.getByRole("heading", { name: "Bàn thợ" })).toBeVisible();
+  await expect(story.getByRole("figure")).toBeVisible();
+});
+
+test.describe("further down the page", () => {
   // Lower than any of these pages is tall, so that each has somewhere to be.
   test.use({
     viewport: ({ viewport }, provide) => provide({ width: viewport?.width ?? 1280, height: 480 }),
@@ -107,8 +137,11 @@ test.describe("reloaded further down", () => {
     "/play/so-on",
     "/play/tu-dien",
   ]) {
-    test(`${at} comes back where it was`, async ({ page }) => {
+    test(`${at} is where it was left, after a reload and after a visit elsewhere`, async ({
+      page,
+    }) => {
       await mockWorkbenchApi(page);
+      await page.addInitScript((kept) => localStorage.setItem("vg-progress-v1", kept), STARS);
       const whole = () =>
         expect(page.getByRole("status").filter({ hasText: /^Đang (tải|mở)/ })).toHaveCount(0);
       await page.goto(at);
@@ -120,6 +153,10 @@ test.describe("reloaded further down", () => {
       });
       expect(y).toBeGreaterThan(100);
       await page.reload();
+      await whole();
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+      await page.goto("about:blank");
+      await page.goBack();
       await whole();
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
     });

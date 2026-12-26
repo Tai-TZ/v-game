@@ -83,6 +83,27 @@ describe("a level's page in the HTML the build writes", () => {
     expect(live.querySelector("main")?.className).toBe(container.querySelector("main")?.className);
   });
 
+  it("leaves a story opened before the app was up open, and the focus where it was", async () => {
+    const { element, at } = await page("library", "grounded-citation");
+    const { container } = await hydratePage(element, at, {
+      before: (html) => {
+        html.querySelector("[data-scene] details")?.setAttribute("open", "");
+        html.querySelector<HTMLElement>("a[data-warmup]")?.focus();
+      },
+    });
+    expect(container.querySelector("#wb-bench-title")).not.toBeNull();
+    expect(container.querySelector("[data-scene] details")?.hasAttribute("open")).toBe(true);
+    expect(document.activeElement).toBe(container.querySelector("a[data-warmup]"));
+  });
+
+  it("stamps the scene of a level this browser holds a star for", async () => {
+    recordStars("library", "grounded-citation", 1);
+    const { element, at } = await page("library", "grounded-citation");
+    const { html, container } = await hydratePage(element, at);
+    expect(html).not.toContain("data-scene-won");
+    expect(container.querySelector("[data-scene-won]")).not.toBeNull();
+  });
+
   it("becomes the simulation once its chunk is here, and asks the API nothing", async () => {
     const { element, at } = await page("market", "context-packing");
     const { html, container } = await hydratePage(element, at);

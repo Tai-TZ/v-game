@@ -4,9 +4,12 @@ import type { Location } from "react-router";
  * ScrollRestoration key. The first page of a visit (direct link, new tab) and a native hash
  * entry under it ("Xem câu #2") both have the key "default", so Back would restore the hash's
  * position over the page's: key those by pathname and hash instead.
+ *
+ * Not in the HTML the build writes: the script React Router puts there would look up that one
+ * place on every visit, where with "default" it looks up the entry the browser is on.
  */
 export const scrollKey = ({ key, pathname, hash }: Pick<Location, "key" | "pathname" | "hash">) =>
-  key === "default" ? pathname + hash : key;
+  key === "default" && typeof window !== "undefined" ? pathname + hash : key;
 
 /**
  * The key of the history entry this document opened on: "default" for one without a key. A page
