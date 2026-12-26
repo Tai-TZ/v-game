@@ -580,9 +580,12 @@ describe("the night block", () => {
     await waitFor(() => expect(handed.props?.result.ok).toBe(true));
     // The playback recorded a held night 1 (as NightPlayback does when the result arrives).
     window.localStorage.setItem(KEY, JSON.stringify(held));
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     act(() => handed.props?.onNext(2));
     const title = await screen.findByRole("heading", { level: 3, name: "Đêm 2 · Đêm thứ 2" });
     await waitFor(() => expect(document.activeElement).toBe(title));
+    expect(scrolled.mock.contexts).toEqual([title]);
+    expect(scrolled.mock.lastCall).toEqual([{ block: "start" }]);
     expect(nightRadio(2).checked).toBe(true);
     expect(nightRadio(2).disabled).toBe(false);
     expect(document.querySelector("[data-playback]")).toBeNull();
@@ -690,15 +693,20 @@ describe("the night block", () => {
     mount();
     await loaded();
     const open = screen.getByRole("button", { name: NIGHT_VI.open });
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     open.focus();
     fireEvent.click(open);
     expect(document.activeElement).toBe(open);
+    expect(scrolled).not.toHaveBeenCalled();
     await act(async () => {
       answer(jsonResponse(200, RESULT_JSON));
       await Promise.resolve();
     });
     const landed = await waitFor(() => $("[data-playback='ok']"));
     expect(document.activeElement).toBe(landed);
+    // The night plays below the button: from the top of the screen, all of it can be seen.
+    expect(scrolled.mock.contexts).toEqual([landed]);
+    expect(scrolled.mock.lastCall).toEqual([{ block: "start" }]);
   });
 
   it("hands the focus on from a retry the new play took off the page", async () => {
@@ -734,12 +742,14 @@ describe("the night block", () => {
     // Off to the levers (the bench, say) while it waits.
     const select = screen.getByLabelText<HTMLSelectElement>(NIGHT_VI.chuanHoa);
     select.focus();
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     await act(async () => {
       answer(jsonResponse(200, RESULT_JSON));
       await Promise.resolve();
     });
     await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
     expect(document.activeElement).toBe(select);
+    expect(scrolled).not.toHaveBeenCalled();
   });
 
   it("answers axe's structural rules", async () => {

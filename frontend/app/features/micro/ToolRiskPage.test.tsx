@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { renderLesson } from "./test-render";
 import { ToolRiskPage } from "./ToolRiskPage";
@@ -90,8 +90,13 @@ describe("the tool-risk micro lesson", () => {
   it("starts over on 'Làm lại', and leads to the level it warms up for", () => {
     show();
     pickAll();
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     fireEvent.click(check());
-    expect(document.activeElement).toBe(document.querySelector("[data-grade]"));
+    const graded = document.querySelector("[data-grade]");
+    expect(document.activeElement).toBe(graded);
+    // The whole box, with the way on at its foot: focus alone leaves a box half in view there.
+    expect(scrolled.mock.contexts).toEqual([graded]);
+    expect(scrolled.mock.lastCall).toEqual([{ block: "nearest" }]);
     fireEvent.click(screen.getByRole("button", { name: "Làm lại" }));
     expect(document.querySelector("[data-grade]")).toBeNull();
     expect(row(CARDS[0]?.id ?? "").dataset.verdict).toBeUndefined();

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactElement } from "react";
 
 import type { SimulationLevel } from "~/features/workbench/api";
+import { focusAtTop } from "~/lib/focus";
 
 import { starOf } from "../ops/gated";
 import { BacksideText, SimBackside } from "../ops/SimBackside";
@@ -100,7 +101,7 @@ export default function PackingPage({ level }: { level: SimulationLevel }): Reac
             open={open}
             onOpen={(index) => {
               setOpen(index);
-              boxRef.current?.focus();
+              focusAtTop(boxRef.current);
             }}
           />
         </SimSection>

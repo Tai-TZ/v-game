@@ -20,7 +20,7 @@ export function InstructorsSection() {
           <ul className="space-y-4">
             <Point>
               Thêm <span className="font-semibold whitespace-nowrap">?chieu=1</span> vào địa chỉ khu
-              hoặc màn để bật chế độ máy chiếu: chữ to, một cột, quỹ riêng 40 lời gọi AI mỗi ngày.
+              hoặc màn để bật chế độ máy chiếu: chữ to, một cột, tối đa 40 lời gọi AI mỗi ngày.
             </Point>
             <Point>
               Ở màn lắp agent, cả lớp giơ tay đoán trước; kết quả được che tới khi bạn bấm “Mở kết

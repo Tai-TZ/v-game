@@ -6,6 +6,7 @@ import { LockIcon } from "~/components/ui/icons";
 import { useProjector } from "~/features/projector/projector";
 import type { Bench, Env } from "~/features/workbench/bench";
 import type { Graph } from "~/features/workbench/schema";
+import { focusAtTop } from "~/lib/focus";
 
 import { WAKING_AFTER_MS, fetchNight, playNight, type BriefResult, type PlayResult } from "./api";
 import { appliedLine, applyEdit, hintEdit, keptAfter, type HintApply } from "./applyHint";
@@ -303,13 +304,13 @@ export default function NightBlock({
       active === openButton.current ||
       landing.current?.contains(active) === true;
     if (!ours) return;
-    landing.current?.querySelector<HTMLElement>("[data-night-landing]")?.focus();
+    focusAtTop(landing.current?.querySelector<HTMLElement>("[data-night-landing]"));
   }, [landed]);
 
   useEffect(() => {
     if (brief?.n !== focusNight.current) return;
     focusNight.current = null;
-    nightTitle.current?.focus();
+    focusAtTop(nightTitle.current);
   }, [brief]);
   const onNext = (n: number) => {
     focusNight.current = n;

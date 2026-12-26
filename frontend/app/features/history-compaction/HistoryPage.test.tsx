@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { createElement } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderLesson } from "~/features/micro/test-render";
 import { levelStars, readProgress } from "~/features/progress/progress";
@@ -64,10 +64,14 @@ describe("the history page", () => {
     expect(has("[data-hc-trigger]")).toBe(false);
   });
 
-  it("opens the box of the turn a question names", () => {
+  it("opens the box of the turn a question names, and takes the reader to it", () => {
     show();
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     fireEvent.click(within(get('[data-hc-answer="5"], [data-hc-answer="6"]')).getByRole("button"));
     expect(get("[data-hc-box]").dataset.hcBox).toBe("6");
+    expect(document.activeElement?.textContent).toBe("Mở thùng của một lượt");
+    expect(scrolled.mock.contexts).toEqual([document.activeElement]);
+    expect(scrolled.mock.lastCall).toEqual([{ block: "start" }]);
     slide("[data-hc-turn]", 1);
     expect(get("[data-hc-kept]").textContent).toContain("Không có lượt cũ nào");
   });

@@ -5,6 +5,7 @@ import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
 import { findMicro, microHref } from "~/features/micro/registry";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
+import { focusAtTop } from "~/lib/focus";
 import { hashId } from "~/lib/scroll";
 import { useHydrated } from "~/lib/useHydrated";
 
@@ -92,10 +93,7 @@ export function GlossaryPage() {
   const { hash } = useLocation();
   const wanted = useHydrated() ? hashId(hash) : "";
   useEffect(() => {
-    if (wanted === "") return;
-    const entry = document.getElementById(wanted);
-    entry?.scrollIntoView({ block: "start" });
-    entry?.focus({ preventScroll: true });
+    if (wanted !== "") focusAtTop(document.getElementById(wanted));
   }, [wanted]);
 
   return (

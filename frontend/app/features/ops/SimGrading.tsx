@@ -118,7 +118,7 @@ function Result({
       : diagnosis;
   return (
     <div data-sim-grade="" className="mt-6">
-      <h3 ref={headingRef} tabIndex={-1} className="scroll-mt-4 text-xl font-bold tracking-tight">
+      <h3 ref={headingRef} tabIndex={-1} className="text-xl font-bold tracking-tight">
         {copy.resultHeading}
       </h3>
       {stale && (

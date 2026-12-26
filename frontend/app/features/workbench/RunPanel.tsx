@@ -584,11 +584,7 @@ function Running({
   const graded = run.cases.filter((c) => c.state === "graded").length;
   return (
     <section aria-labelledby="wb-running" className="space-y-4">
-      <h2
-        id="wb-running"
-        tabIndex={-1}
-        className="scroll-mt-4 font-display text-2xl font-bold tracking-tight"
-      >
+      <h2 id="wb-running" tabIndex={-1} className="font-display text-2xl font-bold tracking-tight">
         Đang chạy ca
       </h2>
       {run.scope === "mau" && (
@@ -721,7 +717,7 @@ function CaseTable({
 }) {
   return (
     <section aria-labelledby="wb-cases-title">
-      <h3 id="wb-cases-title" tabIndex={-1} className="scroll-mt-4 text-base font-bold">
+      <h3 id="wb-cases-title" tabIndex={-1} className="text-base font-bold">
         Bảng câu
       </h3>
       <ul className="mt-2 space-y-1">

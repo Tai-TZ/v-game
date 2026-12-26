@@ -23,7 +23,8 @@ afterEach(cleanup);
 describe("InstructorsSection", () => {
   it("tells how to turn projector mode on, and opens the first level in it", () => {
     expect(text).toContain(`?${PROJECTOR_PARAM}=1`);
-    expect(text).toContain(`${PROJECTOR_SHARE} lời gọi AI mỗi ngày`);
+    // A ceiling, not a fund kept aside: the calls come out of the server's one daily cap.
+    expect(text).toContain(`tối đa ${PROJECTOR_SHARE} lời gọi AI mỗi ngày`);
     expect(
       screen.getByRole("link", { name: "Mở màn đầu tiên trên máy chiếu" }).getAttribute("href"),
     ).toBe(`${FIRST_LEVEL}?${PROJECTOR_PARAM}=1`);

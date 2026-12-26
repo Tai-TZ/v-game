@@ -226,11 +226,7 @@ export function Results({
 
   return (
     <section aria-labelledby="wb-results" className="mt-12 border-t border-line pt-8">
-      <h2
-        id="wb-results"
-        tabIndex={-1}
-        className="scroll-mt-4 font-display text-2xl font-bold tracking-tight"
-      >
+      <h2 id="wb-results" tabIndex={-1} className="font-display text-2xl font-bold tracking-tight">
         Kết quả ca tối nay
       </h2>
       {changed && (

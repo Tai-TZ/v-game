@@ -46,7 +46,10 @@ for (const viewport of [
       await page.getByLabel("Lấy mấy tờ, điểm khớp cao trước").fill("4");
       await page.getByLabel("Chừa chỗ cho câu trả lời").fill("500");
       await page.locator('[data-cp-box="9"]').getByRole("button").click();
-      await expect(page.locator("[data-cp-open]")).toHaveAttribute("data-cp-open", "9");
+      const opened = page.getByRole("heading", { name: "Mở thùng của câu 9" });
+      await expect(opened).toBeFocused();
+      // The box is as tall as the screen: its heading goes to the top, just clear of the edge.
+      await expect.poll(async () => Math.round((await opened.boundingBox())?.y ?? -1)).toBe(16);
       await page.getByRole("button", { name: "Chấm trên 3 kệ ẩn" }).click();
       await expect(page.locator("[data-ops-stars]")).toHaveAttribute("data-ops-stars", "3");
       await page.getByRole("button", { name: "Lật mặt sau" }).click();
