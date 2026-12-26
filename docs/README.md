@@ -1,6 +1,6 @@
 # Tài liệu V-Game
 
-V-Game là game web giáo dục cho chương trình AI 20K. Người chơi lắp agent AI từ khối, rồi chạy agent thật trên test set của NPC. Bắt đầu đọc từ đặc tả tổng hợp, rồi lộ trình v0.4 (quyết định mới nhất, 2026-10-08).
+V-Game là game web giáo dục cho chương trình AI 20K. Người chơi lắp agent AI từ khối, rồi chạy agent thật trên test set của NPC. **Bắt đầu từ [Hiện trạng](hien-trang.md)**: cái gì đang chạy, giới hạn nào đang có, việc nào chờ ai. Đặc tả tổng hợp và lộ trình v0.4 ghi lý do của các quyết định nền.
 
 ## Thiết kế và quyết định
 
@@ -10,7 +10,7 @@ V-Game là game web giáo dục cho chương trình AI 20K. Người chơi lắp
 | [design/roadmap-v0.4.md](design/roadmap-v0.4.md) | Lộ trình v0.4: quyết định 2026-10-08, 28 xung đột đã gỡ, trạng thái N1–N25 (và T, D), kế hoạch đợt B cho bàn thợ | Đã duyệt 2026-10-08; thứ tự xây ở X24 và X26–X28 chốt tạm (Q9) |
 | [design/part-3-block-system.md](design/part-3-block-system.md) | Phần 3: hệ khối, validation, biên dịch LangGraph, sandbox, instrumentation; kèm vấn đề của agent phản biện | Thiết kế; engine v0.2 đã hiện thực phần Thư viện |
 | [design/interactive-levels-v0.6.md](design/interactive-levels-v0.6.md) | Đề xuất màn mới lấp chỗ trống khoá học (Ngày 1, 4), chế độ Hai bàn song song, đồ họa mang thông tin thật; ICAP đặt lên V-Game | Đề xuất 2026-11-02, chưa duyệt |
-| [design/upgrade-plan-v0.7.md](design/upgrade-plan-v0.7.md) | Kế hoạch nâng cấp tổng hợp 6 hướng nghiên cứu: bằng chứng mới, đợt sửa nhanh, sẵn sàng pilot, bước "đoán và giải thích", giao diện theo ảnh chụp, đường tới W2; 5 quyết định | Đề xuất 2026-11-02, chưa duyệt |
+| [design/upgrade-plan-v0.7.md](design/upgrade-plan-v0.7.md) | Kế hoạch nâng cấp tổng hợp 6 hướng nghiên cứu: bằng chứng mới, đợt sửa nhanh, sẵn sàng pilot, bước "đoán và giải thích", giao diện theo ảnh chụp, đường tới W2; 5 quyết định | Chủ dự án đồng ý làm theo đề xuất 2026-11-02 (§6); Q1 và Q3 còn mở |
 | [design/gameplay-direction.md](design/gameplay-direction.md) | Hướng gameplay "Xưởng Đồ Chơi Trực Ca" | Đề xuất, chờ chủ dự án duyệt; build brief dùng phần trình bày |
 | [design/build-brief-v0.1.md](design/build-brief-v0.1.md) | Brief lát cắt dọc Thư viện: quyết định D1–D7, neo nội dung, ngân sách, nghiệm thu | Đang dùng |
 | [design/engine-v0.2.md](design/engine-v0.2.md) | Engine khu Thư viện: model Gemini và chuỗi dự phòng, chỉ mục, chấm, SSE, `DailyCap`, replay cache | Đã xây |
@@ -30,7 +30,7 @@ V-Game là game web giáo dục cho chương trình AI 20K. Người chơi lắp
 | [content/scenarios/history-compaction.md](content/scenarios/history-compaction.md) | Chợ model, màn Lịch sử phình to: nén lịch sử hội thoại, ghi chú phải giữ, cache theo phần đầu (mô phỏng, 0 lời gọi) | Đã xây 2026-12-24 |
 | [content/scenarios/context-packing.md](content/scenarios/context-packing.md) | Chợ model, màn Đóng thùng context: lọc tờ đã có bản thay, cỡ mảnh, chừa chỗ cho câu trả lời (mô phỏng, 0 lời gọi) | Đã xây 2026-12-24 |
 | [content/scenarios/model-routing.md](content/scenarios/model-routing.md) | Chợ model, màn Ghi ray: chia việc cho đúng cỡ model, gắn dụng cụ tra cứu ở nơi cần, độ chắc của model ghi (mô phỏng, 0 lời gọi) | Đã xây 2026-12-24 |
-| [content/scenarios/watchtower.md](content/scenarios/watchtower.md) | Đặc tả khu Tháp canh (W1–W3): guardrail, injection, PII, tấn công thử; việc phải làm cho engine, nội dung, frontend | v0.1, đã duyệt 2026-11-02 |
+| [content/scenarios/watchtower.md](content/scenarios/watchtower.md) | Đặc tả khu Tháp canh (W1–W3): guardrail, injection, PII, tấn công thử; việc phải làm cho engine, nội dung, frontend | v0.1, đã duyệt 2026-11-02; W1 đã xây, W2 và W3 chưa |
 | [content/scenarios/micro-lessons.md](content/scenarios/micro-lessons.md) | Bài vi mô 1–3 phút, 0 lời gọi AI: khung chung và bài "Thang rủi ro tool" trước W1 | v0.1 2026-11-02, bài đầu đã xây |
 | [content/course-coverage.md](content/course-coverage.md) | Bản đồ phủ 15 ngày học; cập nhật 2026 cho slide đã cũ (không sửa slide) | v0.1 |
 | [content/lesson-plan-library.md](content/lesson-plan-library.md) | Giáo án 45 phút cho Thư viện L1; yêu cầu chế độ máy chiếu | v0.1, cần giảng viên đọc thử |

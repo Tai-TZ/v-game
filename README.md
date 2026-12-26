@@ -188,7 +188,7 @@ sequenceDiagram
 | Tầng              | Công nghệ                                                                                                    |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
 | Giao diện         | React 19, React Router 8 (SPA, các trang pre-render), Vite 8, TypeScript 6 strict, Tailwind CSS 4, Zustand 5 |
-| Cảnh 3D           | three.js 0.186 qua react-three-fiber 9; model CC0 nướng sẵn, ánh sáng nướng vào vertex color                 |
+| Cảnh 3D           | three.js 0.187 qua react-three-fiber 9; model CC0 nướng sẵn, ánh sáng nướng vào vertex color                 |
 | API và engine     | Python 3.12, FastAPI, LangGraph 1.2, Gemini qua `google-genai`, BM25, KNN cosine bằng numpy                  |
 | Kiểm thử          | Vitest, Playwright và axe-core, pytest, ruff, mypy strict                                                    |
 | Deploy và bảo mật | Vercel, Render Blueprint, GitHub Actions, gitleaks, semgrep, osv-scanner                                     |
@@ -201,8 +201,8 @@ Mục tiêu 60 FPS trên laptop GPU tích hợp; build hoặc test thất bại 
 | ------------------------ | ------------- | -------- |
 | Draw call trong cảnh hub | ≤ 40          | 18       |
 | Tam giác trong cảnh hub  | ≤ 60.000      | ~32.000  |
-| Chunk route `/play`      | ≤ 300 kB gzip | ~294 kB  |
-| Bàn thợ                  | ≤ 120 kB gzip | ~56 kB   |
+| Chunk route `/play`      | ≤ 300 kB gzip | ~265 kB  |
+| Bàn thợ                  | ≤ 120 kB gzip | ~120 kB  |
 | three.js trên trang chủ  | 0 chunk       | 0        |
 | Khung hình khi đứng yên  | 0             | 0        |
 
@@ -232,23 +232,30 @@ npm run dev             # http://localhost:5173/play, /api proxy sang :8000
 
 ## Trạng thái và lộ trình
 
+Đang chạy gì, giới hạn nào đang có và việc nào chờ ai: [hiện trạng](docs/hien-trang.md).
+
 - [x] Khu Thư viện: ba level L1–L3 chơi trọn trên bàn thợ, có sao và chẩn đoán; màn thứ tư Cổng nạp liệu (data pipeline, 0 lời gọi AI)
 - [x] Hub v0.4: xoay 360°, NPC, props CC0, thời tiết và giờ thật, màn chờ "Sa bàn đang dựng"
 - [x] Engine không nạp model chạy trên Render free, production ở <https://vgame.ai20k.cloud>
 - [x] Bàn thợ đợt B: phiếu đoán và cược tự tin, bằng chứng từ trace, lịch sử 5 lượt, thử 3 câu mẫu, lượt đã ghi, dải đoạn tĩnh
 - [x] Quỹ lượt chạy theo ngày và chế độ máy chiếu cho giảng viên
 - [x] Thang gợi ý ba nấc, lời giải mẫu qua cổng, câu biến thể tự sửa; dòng hướng dẫn ở lần chạm đầu mỗi đồ chơi
-- [ ] Bài vi mô, rà chữ hiển thị, ánh sáng nướng và hậu quả trên campus khi đạt sao
+- [x] Tháp canh: màn Cổng thành (prompt injection trực tiếp) và Đêm Đỏ–Xanh, năm đêm đỡ đòn, 0 lời gọi AI
+- [x] Trạm vận hành: Giờ cao điểm và Phòng điều khiển (mô phỏng, 0 lời gọi AI)
+- [x] Ba bài vi mô, sổ ôn và từ điển một chạm
+- [x] Mã lớp tuỳ chọn trước các lượt gọi AI
+- [x] Cửa sổ của khu sáng lên trong khuôn viên khi một màn ở đó có sao
 - [ ] Pilot với một lớp, đo trước/sau
 - [x] Chợ model mở với màn Lịch sử phình to (nén lịch sử hội thoại, 0 lời gọi AI)
 - [x] Chợ model: màn Đóng thùng context (chọn tờ nào vào thùng, 0 lời gọi AI)
 - [x] Chợ model: màn Ghi ray (chọn cỡ model và dụng cụ cho từng loại việc, 0 lời gọi AI)
-- [ ] Các màn còn lại của Tháp canh (guardrails)
+- [ ] Hai màn còn lại của Tháp canh: Tài liệu độc và Đổi phe
 
 ## Tài liệu
 
 | Tài liệu                                                   | Nội dung                                          |
 | ---------------------------------------------------------- | ------------------------------------------------- |
+| [Hiện trạng](docs/hien-trang.md)                           | Đang chạy gì, giới hạn, việc tiếp theo            |
 | [docs/README.md](docs/README.md)                           | Mục lục toàn bộ tài liệu                          |
 | [Đặc tả tổng hợp](docs/specs/2026-10-07-v-game-design.md)  | Mục tiêu, vòng chơi, kiến trúc, phạm vi           |
 | [Lộ trình v0.4](docs/design/roadmap-v0.4.md)               | Quyết định mới nhất, kế hoạch đợt B               |
