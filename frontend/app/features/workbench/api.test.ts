@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { describePostError, loadLevelPage, newKey, postRun, previewRetrieval } from "./api";
+import {
+  claimRefund,
+  describePostError,
+  loadLevelPage,
+  newKey,
+  postRun,
+  previewRetrieval,
+} from "./api";
 import { blocksJson, publicLevelJson, readText } from "./test-fixtures";
 
 const headers = (entries: Record<string, string> = {}) => new Headers(entries);
@@ -210,6 +217,112 @@ describe("previewRetrieval", () => {
   });
 });
 
+describe("what is made of every answer to a POST", () => {
+  const RUN_ID = "0".repeat(32);
+  const graph = '{"schema":1,"nodes":[],"edges":[]}';
+  let calls: { url: string; init: RequestInit }[];
+
+  /** `text` null: the network fails instead. */
+  function answer(status: number, text: string | null) {
+    calls = [];
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      calls.push({ url, init });
+      return text === null
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : Promise.resolve(new Response(text, { status }));
+    });
+  }
+  const sentHeaders = () => new Headers(calls[0]?.init.headers);
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends JSON as JSON, the graph as it was given", async () => {
+    const aborted = new AbortController();
+    const key = newKey();
+    answer(500, "");
+    await postRun("grounded-citation", graph, key);
+    expect(calls[0]?.init).toMatchObject({ method: "POST", body: graph });
+    expect(sentHeaders().get("Idempotency-Key")).toBe(key);
+    expect(sentHeaders().get("Content-Type")).toBe("application/json");
+    answer(500, "");
+    await previewRetrieval("grounded-citation", "lib-l1-v01", graph, aborted.signal);
+    expect(calls[0]?.init).toMatchObject({ method: "POST", body: graph, signal: aborted.signal });
+    expect(sentHeaders().get("Content-Type")).toBe("application/json");
+    answer(500, "");
+    await claimRefund(RUN_ID);
+    expect(calls[0]?.url).toContain("/api/quota/refund");
+    expect(calls[0]?.init).toMatchObject({ method: "POST", body: `{"run_id":"${RUN_ID}"}` });
+    expect(sentHeaders().get("Content-Type")).toBe("application/json");
+  });
+
+  it("a run: started, or an error box for no network, a gateway page and a broken body", async () => {
+    const post = () => postRun("grounded-citation", graph, newKey());
+    const issue = { code: "loop", severity: "warning", message_vi: "Vòng lặp." };
+    answer(200, JSON.stringify({ run_id: RUN_ID, created: false, issues: [] }));
+    expect(await post()).toEqual({ ok: true, runId: RUN_ID, created: false, issues: [] });
+    answer(0, null);
+    expect(await post()).toMatchObject({
+      ok: false,
+      error: { title: "Không gửi được cấu hình", retry: true },
+    });
+    answer(502, "<html>Bad Gateway</html>");
+    expect(await post()).toMatchObject({ error: { title: "Chưa mở ca được", retry: true } });
+    answer(202, JSON.stringify({ run_id: RUN_ID, issues: [issue] }));
+    expect(await post()).toMatchObject({ error: { title: "Chưa mở ca được", retry: true } });
+    answer(429, "");
+    expect(await post()).toMatchObject({ error: { title: "Máy chủ đang thức dậy", retry: true } });
+  });
+
+  it("a preview: nothing at all unless it worked", async () => {
+    for (const [status, text] of [
+      [0, null],
+      [200, "<html>"],
+      [200, "{}"],
+      [503, '{"case":"lib-l1-v01","nodes":{}}'],
+    ] as const) {
+      answer(status, text);
+      expect(await previewRetrieval("grounded-citation", "lib-l1-v01", graph)).toEqual({
+        ok: false,
+      });
+    }
+  });
+
+  it("a refund: granted, refused in the server's words, or silence", async () => {
+    answer(200, `{"run_id":"${RUN_ID}","refunded":3,"reserve_left":14}`);
+    expect(await claimRefund(RUN_ID)).toEqual({ ok: true, refunded: 3 });
+    answer(409, '{"detail":"Lượt này đã hoàn rồi.","code":"already_refunded"}');
+    expect(await claimRefund(RUN_ID)).toEqual({
+      ok: false,
+      code: "already_refunded",
+      message: "Lượt này đã hoàn rồi.",
+    });
+    for (const [status, text] of [
+      [0, null],
+      [200, '{"refunded":-1}'],
+      [200, "<html>"],
+      [409, '{"detail":"Conflict"}'],
+      [404, '{"detail":"Không có lượt này.","code":"not_found"}'],
+    ] as const) {
+      answer(status, text);
+      expect(await claimRefund(RUN_ID)).toEqual({ ok: false, code: null, message: null });
+    }
+  });
+});
+
+describe("a refused class code (daily-shift §3.4)", () => {
+  it.each(["class_code_missing", "class_code_wrong"])("403 %s goes to the field", (code) => {
+    const error = describePostError(403, { detail: "Lời của máy chủ.", code }, headers());
+    expect(error).toMatchObject({ title: "Lời của máy chủ.", lines: [], classCode: true });
+  });
+
+  it("any other 403 is a gateway's, not a question about the code", () => {
+    for (const body of [null, { detail: "Forbidden" }, { code: "class_code_wrong" }]) {
+      const error = describePostError(403, body, headers());
+      expect(error).toMatchObject({ title: "Chưa mở ca được", classCode: false, retry: true });
+    }
+  });
+});
+
 describe("postRun carries the run's scope (N2)", () => {
   const body = '{"schema":1,"nodes":[],"edges":[]}';
   const ok = { run_id: "0".repeat(32), created: true, issues: [] };
@@ -241,6 +354,18 @@ describe("postRun carries the run's scope (N2)", () => {
     const urls = stubPost();
     await postRun("grounded-citation", body, newKey(), { variant: "lib-l1-r04" });
     expect(urls[0]).toContain("scope=bien_the&case=lib-l1-r04");
+  });
+
+  it("sends the class code in a header, never in the url, and no header without one", async () => {
+    const sent: { url: string; code: string | null }[] = [];
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      sent.push({ url, code: new Headers(init.headers).get("Class-Code") });
+      return Promise.resolve(new Response(JSON.stringify(ok), { status: 202 }));
+    });
+    await postRun("grounded-citation", body, newKey(), "mau", "k7pm4xqt");
+    await postRun("grounded-citation", body, newKey(), "mau");
+    expect(sent.map((s) => s.code)).toEqual(["k7pm4xqt", null]);
+    expect(sent[0]?.url).not.toContain("k7pm4xqt");
   });
 });
 

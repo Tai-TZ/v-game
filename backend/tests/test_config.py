@@ -2,7 +2,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from vgame.config import Settings
 from vgame.main import create_app
@@ -104,3 +104,43 @@ def test_accepts_the_deployed_and_default_quota_shapes() -> None:
         _env_file=None, daily_llm_call_cap=200, quota_learner_calls=4, quota_reserve_calls=17
     )
     assert render.quota_learner_calls == 4  # cap 200: 4 + 17 <= 180
+
+
+@pytest.mark.parametrize("value", ["", "   "])
+def test_a_blank_class_code_is_no_class_code(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    # What a dashboard leaves behind when the owner clears the field to open the game to everyone.
+    monkeypatch.setenv("CLASS_CODE", value)
+    assert Settings(_env_file=None).class_code is None
+
+
+def test_the_class_code_is_kept_as_it_is_compared(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("CLASS_CODE", raising=False)
+    assert Settings(_env_file=None).class_code is None
+    monkeypatch.setenv("CLASS_CODE", " K7PM-4XQT ")
+    code = Settings(_env_file=None).class_code
+    assert code is not None
+    assert code.get_secret_value() == "k7pm4xqt"
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["k7pm-4xq", "lớp-ai-2026", "k7pm_4xqt!", "x" * 33, "--------"],
+    ids=["seven-characters", "accents", "symbols", "too-long", "hyphens-only"],
+)
+def test_a_class_code_nobody_could_use_stops_the_start(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    """Loud, not off: a code refused quietly would leave the class's calls open to everyone. And
+    the reason goes to the host's log, so the code itself must not."""
+    monkeypatch.setenv("CLASS_CODE", value)
+    with pytest.raises(ValidationError, match="CLASS_CODE") as failure:
+        Settings(_env_file=None)
+    assert value not in str(failure.value)
+
+
+def test_a_bad_setting_never_quotes_what_it_was_given() -> None:
+    """Pydantic quotes the input it refused, and for a check of the whole model that is every
+    setting: the first characters of the Gemini key went into the host's log."""
+    with pytest.raises(ValidationError, match="DAILY_LLM_CALL_CAP") as failure:
+        Settings(_env_file=None, gemini_api_key=SecretStr("made-up"), daily_llm_call_cap=20)
+    assert "input_value" not in str(failure.value)

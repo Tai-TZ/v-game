@@ -353,7 +353,14 @@ export interface WorkbenchReply extends Reply {
 
 export interface WorkbenchMock {
   /** Every POST /api/runs, in order. */
-  posts: { key: string | null; contentType: string | null; body: string; scope: string | null }[];
+  posts: {
+    key: string | null;
+    contentType: string | null;
+    body: string;
+    scope: string | null;
+    /** The `Class-Code` header; null when none was sent. */
+    classCode: string | null;
+  }[];
   /** Run ids of every POST /api/runs/{id}/cancel. */
   cancels: string[];
   /** GET /api/runs/{id}/events requests so far. */
@@ -365,6 +372,19 @@ export interface WorkbenchMock {
   /** Every POST /api/preview/red-blue: the night and the graph posted. */
   nightPlays: { night: number; body: string }[];
 }
+
+/** `GET /api/quota` on a server with no class code. The share is far above any spec's runs, so a
+ * spec that opens several shifts never finds Mở ca turned into "Thử 3 câu mẫu" (§5.1). */
+export const QUOTA_JSON = {
+  cap: 500,
+  used: 0,
+  remaining: 500,
+  resets_at: "2026-11-02T00:00:00+00:00",
+  estimate: true,
+  reserve_left: 17,
+  learner_daily: 999,
+  class_code_required: false,
+};
 
 /**
  * Mocks the zones API plus the engine API the workbench uses: levels and blocks from e2e/data,
@@ -391,9 +411,8 @@ export async function mockWorkbenchApi(
     night?: (n: number) => WorkbenchReply | undefined;
     /** Reply to the n-th POST /api/preview/red-blue; the default is the fixture's result. */
     nightPlay?: (n: number) => WorkbenchReply | undefined;
-    /** `GET /api/quota` body. The default share is far above any spec's runs, so a spec that
-     * opens several shifts never finds Mở ca turned into "Thử 3 câu mẫu" (§5.1). */
-    quota?: Record<string, unknown>;
+    /** What `GET /api/quota` says otherwise than `QUOTA_JSON`. */
+    quota?: Partial<typeof QUOTA_JSON>;
   } = {},
 ): Promise<WorkbenchMock> {
   await mockApi(page);
@@ -411,15 +430,7 @@ export async function mockWorkbenchApi(
     (url) => url.pathname === "/api/quota",
     (route) =>
       route.fulfill({
-        json: options.quota ?? {
-          cap: 500,
-          used: 0,
-          remaining: 500,
-          resets_at: "2026-11-02T00:00:00+00:00",
-          estimate: true,
-          reserve_left: 17,
-          learner_daily: 999,
-        },
+        json: { ...QUOTA_JSON, ...options.quota },
       }),
   );
   await page.route(
@@ -486,6 +497,7 @@ export async function mockWorkbenchApi(
         contentType: request.headers()["content-type"] ?? null,
         body: request.postData() ?? "",
         scope: new URL(request.url()).searchParams.get("scope"),
+        classCode: request.headers()["class-code"] ?? null,
       });
       const n = mock.posts.length;
       const reply = (await options.post?.(n, request)) ?? {

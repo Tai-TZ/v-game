@@ -19,7 +19,7 @@ import { hasNights } from "~/features/redblue/nights";
 import { focusAtTop } from "~/lib/focus";
 import { useHydrated } from "~/lib/useHydrated";
 
-import { cancelRun, newKey, postRun } from "./api";
+import { cancelRun, newKey, postRun, type PostScope } from "./api";
 import { benchFromGraph, graphFromBench, sameJson, type Bench, type Env } from "./bench";
 import { BenchSection } from "./BenchView";
 import { Brief } from "./Brief";
@@ -49,6 +49,7 @@ import {
   saveSlip,
   type RunMark,
 } from "./storage";
+import { useClassCode } from "./useClassCode";
 import { usePreview, useStaticViz } from "./usePreview";
 import { useQuota } from "./useQuota";
 import { useRecordedRun } from "./useRecordedRun";
@@ -244,6 +245,8 @@ function Workbench({
     slipOf,
     projector,
   });
+  // The recorded run is free, so the button that only offers it asks for no code.
+  const classCode = useClassCode(quota.codeRequired && quota.mode !== "recorded");
   // A variant run is the self-fix after hint 3: the ladder stays on the attempt it came from.
   const [variantId, setVariantId] = useState<string | null>(null);
   const lastAttempt = useLastAttempt(ours, variantId);
@@ -368,18 +371,13 @@ function Workbench({
   }
 
   /** `before`: the cancel of a lost run, so the server's single run slot is free first. */
-  async function send(
-    sendBody: string,
-    key: string,
-    before?: Promise<unknown>,
-    scope?: "mau" | { variant: string },
-  ) {
+  async function send(sendBody: string, key: string, before?: Promise<unknown>, scope?: PostScope) {
     // A function, not `left.current`: TS would narrow it to false across the awaits.
     const gone = () => left.current;
     setRequest({ state: "sending", key, body: sendBody });
     await before;
     if (gone()) return;
-    const result = await postRun(level.id, sendBody, key, scope);
+    const result = await postRun(level.id, sendBody, key, scope, classCode.code);
     if (gone()) {
       // The player left while the request was out: nobody will watch this run (§2.2).
       if (result.ok) void cancelRun(result.runId, { keepalive: true });
@@ -391,12 +389,17 @@ function Workbench({
         setSummary({ kind: "server", title: result.error.title });
         setRequest({ state: "idle" });
         focusLater("#wb-issues");
+      } else if (result.error.classCode) {
+        classCode.refuse(result.error.title);
+        setRequest({ state: "idle" });
+        focusLater("#wb-class-code");
       } else {
-        setRequest({ state: "failed", error: result.error, key, body: sendBody });
+        setRequest({ state: "failed", error: result.error, key, body: sendBody, scope });
         focusLater("#wb-request-error");
       }
       return;
     }
+    classCode.accepted();
     setNotes(result.issues.filter((issue) => issue.severity === "info"));
     // The slip goes with this run; the next run starts from a blank one. Not on the projector
     // (R3, R8): the room guessed by hand, and a draft left on this machine -- a pair's own, when
@@ -413,11 +416,15 @@ function Workbench({
     focusLater("#wb-running");
   }
 
-  /** Whether this bench can be sent; if not, what is wrong with it is said and focused. */
+  /** Whether a run can be sent; if not, what is missing is said and focused. */
   function canOpen(): boolean {
-    if (errorsOf(issues).length === 0) return true;
-    if (!serverIssues) setSummary({ kind: "client" });
-    focusLater("#wb-issues");
+    if (errorsOf(issues).length > 0) {
+      if (!serverIssues) setSummary({ kind: "client" });
+      focusLater("#wb-issues");
+      return false;
+    }
+    if (classCode.ready()) return true;
+    focusLater("#wb-class-code");
     return false;
   }
 
@@ -545,9 +552,9 @@ function Workbench({
           aria-label="Mở ca và lượt chạy"
           // p-1 inside the scroll box keeps focus outlines (2 px + 2 px offset) unclipped; -m-1
           // keeps the content on the column edges.
-          // The scroll padding is RunPanel's open dock at its tallest (four quota lines) and one
-          // chip, so no chip takes focus behind it.
-          className="self-start lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100dvh-3rem)] lg:scroll-pb-56 lg:overflow-y-auto lg:p-1 chieu:lg:static chieu:lg:m-0 chieu:lg:max-h-none chieu:lg:overflow-visible chieu:lg:p-0"
+          // The scroll padding is RunPanel's open dock at its tallest (four quota lines, and the
+          // class code's field) and one chip, so no chip takes focus behind it.
+          className={`self-start lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100dvh-3rem)] ${classCode.field ? "lg:scroll-pb-88" : "lg:scroll-pb-56"} lg:overflow-y-auto lg:p-1 chieu:lg:static chieu:lg:m-0 chieu:lg:max-h-none chieu:lg:overflow-visible chieu:lg:p-0`}
         >
           <RunPanel
             env={env}
@@ -568,12 +575,14 @@ function Workbench({
             onRecorded={showRecorded}
             recordedFailed={recorded.failed}
             quota={quota}
+            classCode={classCode.field}
             samplesOnly={samplesOnly}
             projector={projector}
             masked={masked}
             answered={answered}
             onRetry={() => {
-              if (request.state === "failed") void send(request.body, request.key);
+              if (request.state === "failed")
+                void send(request.body, request.key, undefined, request.scope);
             }}
             onRestore={() => edit(starter)}
             // Not on the projector: the way back reads the history, which is the pairs' (R3),

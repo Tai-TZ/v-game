@@ -105,6 +105,7 @@ def test_quota_reports_the_daily_cap_reserve_and_learner_share(
         "estimate": True,
         "reserve_left": 17,
         "learner_daily": 13,
+        "class_code_required": False,
     }
     # DailyCap and R reset at 00:00 UTC (07:00 in Vietnam).
     now = datetime.now(UTC)

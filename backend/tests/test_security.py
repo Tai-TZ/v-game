@@ -56,6 +56,23 @@ def test_cors_preflight_allows_only_get_and_post(
     assert response.status_code == expected_status
 
 
+def test_cors_preflight_allows_the_headers_a_run_is_sent_with(
+    client: TestClient, allowed_origin: str
+) -> None:
+    # A frontend on another origin than the API (VITE_API_BASE_URL): one header missing here and
+    # the browser never sends the run.
+    response = client.options(
+        "/api/runs",
+        headers={
+            "Origin": allowed_origin,
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "class-code,content-type,idempotency-key",
+        },
+    )
+
+    assert response.status_code == 200, response.text
+
+
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
 def test_docs_disabled_in_production(settings: Settings, path: str) -> None:
     with TestClient(create_app(settings.model_copy(update={"env": "production"}))) as client:

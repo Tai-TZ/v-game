@@ -127,7 +127,12 @@ export interface PostError {
   backLink: boolean;
   /** 422 with the validator's issues: shown on the slots. */
   issues: Issue[] | null;
+  /** 403 for the class code: `title` is said on its field. */
+  classCode: boolean;
 }
+
+/** "mau": the samples (N2). A case id: that review case as the variant after hint 3 (N16). */
+export type PostScope = "mau" | { variant: string };
 
 export type PostResult =
   { ok: true; runId: string; created: boolean; issues: Issue[] } | { ok: false; error: PostError };
@@ -160,6 +165,7 @@ export function describePostError(
     retry: false,
     backLink: false,
     issues: null,
+    classCode: false,
     ...extra,
   });
   switch (status) {
@@ -206,6 +212,11 @@ export function describePostError(
     }
     case 409:
       return box("Chưa mở ca được", [detail ?? GENERIC]);
+    case 403:
+      // The API's own, by its code; a gateway's 403 says nothing about the class code.
+      return detail !== null && String(body.code).startsWith("class_code_")
+        ? box(detail, [], { classCode: true })
+        : box("Chưa mở ca được", [GENERIC], { retry: true });
     case 404:
       return box("Chưa mở ca được", [detail ?? GENERIC], { backLink: true });
     case 415:
@@ -214,6 +225,26 @@ export function describePostError(
       // 5xx, a gateway page (the API sleeps behind a proxy) or a broken body: the server may
       // have started the run, and the same key returns that run instead of a second one.
       return box("Chưa mở ca được", [GENERIC], { retry: true });
+  }
+}
+
+/** POSTs JSON; never rejects. Null: no answer came. `json` is null when the answer was not JSON. */
+async function post(
+  path: string,
+  body: string,
+  headers: Record<string, string> = {},
+  signal: AbortSignal | null = null,
+): Promise<{ response: Response; json: unknown } | null> {
+  try {
+    const response = await fetch(`${API_BASE}/api${path}`, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json", ...headers },
+      body,
+      signal,
+    });
+    return { response, json: await response.json().catch(() => null) };
+  } catch {
+    return null;
   }
 }
 
@@ -227,8 +258,9 @@ export async function postRun(
   levelId: string,
   body: string,
   key: string,
-  /** "mau": the samples (N2). A case id: that review case as the variant after hint 3 (N16). */
-  scope?: "mau" | { variant: string },
+  scope?: PostScope,
+  /** The class code (useClassCode.ts); "" for none. In a header: a url ends up in logs. */
+  classCode = "",
 ): Promise<PostResult> {
   const tail =
     scope === undefined
@@ -236,22 +268,12 @@ export async function postRun(
       : scope === "mau"
         ? "&scope=mau"
         : `&scope=bien_the&case=${encodeURIComponent(scope.variant)}`;
-  const query = `level=${encodeURIComponent(levelId)}${tail}`;
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}/api/runs?${query}`, {
-      method: "POST",
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-        "Idempotency-Key": key,
-      },
-      body,
-    });
-  } catch {
-    return { ok: false, error: describePostError(0, null, null) };
-  }
-  const json: unknown = await response.json().catch(() => null);
+  const sent = await post(`/runs?level=${encodeURIComponent(levelId)}${tail}`, body, {
+    "Idempotency-Key": key,
+    ...(classCode && { "Class-Code": classCode }),
+  });
+  if (!sent) return { ok: false, error: describePostError(0, null, null) };
+  const { response, json } = sent;
   if (response.status === 202 || response.status === 200) {
     const parsed = v.safeParse(PostRunResponseSchema, json);
     if (parsed.success) {
@@ -291,21 +313,10 @@ export async function previewRetrieval(
    *  preview runs on has 0,1 CPU to spend on work nobody is waiting for. */
   signal: AbortSignal | null = null,
 ): Promise<PreviewResult> {
-  const url = `${API_BASE}/api/preview/retrieval?level=${encodeURIComponent(levelId)}&case=${encodeURIComponent(caseId)}`;
-  let response: Response;
-  try {
-    response = await fetch(url, {
-      method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
-      body,
-      signal,
-    });
-  } catch {
-    return { ok: false }; // including the abort above: a dropped preview is simply no preview
-  }
-  if (!response.ok) return { ok: false };
-  const json: unknown = await response.json().catch(() => null);
-  const parsed = v.safeParse(PreviewSchema, json);
+  const query = `level=${encodeURIComponent(levelId)}&case=${encodeURIComponent(caseId)}`;
+  // Null after the abort above too: a dropped preview is simply no preview.
+  const sent = await post(`/preview/retrieval?${query}`, body, {}, signal);
+  const parsed = v.safeParse(PreviewSchema, sent?.response.ok ? sent.json : null);
   if (!parsed.success) return { ok: false };
   const nodes: Record<string, FactOf<"retrieved">> = {};
   for (const [node, fact] of Object.entries(parsed.output.nodes)) {
@@ -358,26 +369,15 @@ export type RefundResult =
 
 /** `POST /api/quota/refund {run_id}`. Never rejects. */
 export async function claimRefund(runId: string): Promise<RefundResult> {
-  const unknown = { ok: false, code: null, message: null } as const;
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}/api/quota/refund`, {
-      method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
-      body: JSON.stringify({ run_id: runId }),
-    });
-  } catch {
-    return unknown;
+  const sent = await post("/quota/refund", JSON.stringify({ run_id: runId }));
+  if (sent?.response.ok) {
+    const parsed = v.safeParse(RefundOkSchema, sent.json);
+    if (parsed.success) return { ok: true, refunded: parsed.output.refunded };
   }
-  const json: unknown = await response.json().catch(() => null);
-  if (response.ok) {
-    const parsed = v.safeParse(RefundOkSchema, json);
-    return parsed.success ? { ok: true, refunded: parsed.output.refunded } : unknown;
-  }
-  if (response.status === 409) {
-    const parsed = v.safeParse(RefundRefusedSchema, json);
+  if (sent?.response.status === 409) {
+    const parsed = v.safeParse(RefundRefusedSchema, sent.json);
     if (parsed.success)
       return { ok: false, code: parsed.output.code, message: parsed.output.detail };
   }
-  return unknown;
+  return { ok: false, code: null, message: null };
 }

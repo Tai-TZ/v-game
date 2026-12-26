@@ -5,15 +5,7 @@ import { expect, mockWorkbenchApi, sse, test } from "./fixtures";
 // roadmap-v0.4 §5.1: the day's pool of fresh AI calls beside Mở ca.
 
 const L1 = "/play/library/grounded-citation";
-const quota = (learnerDaily: number) => ({
-  cap: 500,
-  used: 0,
-  remaining: 500,
-  resets_at: "2026-11-02T00:00:00+00:00",
-  estimate: true,
-  reserve_left: 17,
-  learner_daily: learnerDaily,
-});
+const quota = (learnerDaily: number) => ({ learner_daily: learnerDaily });
 
 for (const viewport of [
   { width: 375, height: 812 },

@@ -46,6 +46,11 @@ services:
         value: gemini-3.5-flash-lite
       - key: GEMINI_API_KEY
         sync: false
+      # One code the class shares; with it set, only someone who has it can start a run, so a
+      # stranger cannot spend the day's calls. Set it in the Environment tab, never here
+      # (docs/deploy.md, "Đặt mã lớp"). Left out or blank: anyone can run.
+      - key: CLASS_CODE
+        sync: false
       # One run at a time on 0.1 CPU; a second visitor gets a Vietnamese "busy, retry in a minute".
       - key: MAX_CONCURRENT_RUNS
         value: "1"

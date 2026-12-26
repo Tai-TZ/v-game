@@ -6,6 +6,8 @@ from typing import Annotated, Literal
 from pydantic import Field, PositiveInt, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
+from vgame import class_code
+
 Environment = Literal["development", "test", "production"]
 
 # src/vgame/config.py -> parents[2] is backend/, parents[3] is the repo root.
@@ -17,9 +19,14 @@ SHIPPED_INDEX_DIR = Path(__file__).resolve().parent / "engine" / "data" / "index
 
 class Settings(BaseSettings):
     # Absolute: backend/.env resolves from any cwd. Tests pass _env_file=None so they never
-    # read it (it may hold the owner's real key).
+    # read it (it may hold the owner's real key). hide_input_in_errors: a refused setting stops the
+    # start with a message in the host's log, and pydantic would quote what it was given there:
+    # the class code, or the first characters of the key.
     model_config = SettingsConfigDict(
-        env_file=_BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore"
+        env_file=_BACKEND_DIR / ".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+        hide_input_in_errors=True,
     )
 
     env: Environment = "development"
@@ -61,6 +68,9 @@ class Settings(BaseSettings):
     # hard-coding it. Both count per UTC day in RAM, like the cap.
     quota_reserve_calls: int = Field(default=17, ge=0)
     quota_learner_calls: int = Field(default=13, ge=0)
+    # One code the whole class shares: with it set, POST /api/runs answers 403 without it
+    # (vgame/class_code.py). Unset or blank: anyone can run. Kept as `class_code.normal` leaves it.
+    class_code: SecretStr | None = None
 
     @field_validator("cors_origins", "gemini_fallback_models", mode="before")
     @classmethod
@@ -81,6 +91,24 @@ class Settings(BaseSettings):
                 raise ValueError("GEMINI_RPM entries look like model=requests_per_minute")
             rpm[model] = limit
         return rpm
+
+    @field_validator("class_code", mode="before")
+    @classmethod
+    def _usable_class_code(cls, value: object) -> object:
+        """Refuses to start on a code nobody could type or anyone could guess, rather than run
+        without one: the owner would believe the class's calls are closed to strangers."""
+        typed = value.get_secret_value() if isinstance(value, SecretStr) else value
+        if not isinstance(typed, str):
+            return value
+        if not typed.strip():
+            return None  # a field cleared in the host's dashboard
+        code = class_code.normal(typed)
+        if class_code.USABLE.fullmatch(code) is None:
+            raise ValueError(
+                "CLASS_CODE needs 8 to 32 letters (no accents) and digits; spaces and hyphens "
+                "between them are ignored"
+            )
+        return code
 
     @field_validator("cors_origins")
     @classmethod
