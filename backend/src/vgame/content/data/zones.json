@@ -111,10 +111,9 @@
           "id": "model-routing",
           "order": 3,
           "title": "Ghi ray",
-          "brief": "Mỗi loại đơn cần một model khác nhau. Bẻ ghi để đơn đơn giản đi model nhỏ, đơn khó đi model mạnh.",
-          "concepts": ["Định tuyến model", "Chi phí và độ trễ", "Phân loại yêu cầu"],
-          "kind": "standard",
-          "status": "coming_soon"
+          "brief": "Cả quầy đã đổi sang model đắt nhất mà trợ lý vẫn báo sai tiền hoàn cho khách. Ghi từng việc vào đúng ray, chọn cỡ model cho mỗi ray, và chỉ gắn dụng cụ tra cứu ở nơi cần.",
+          "concepts": ["Định tuyến model", "Chọn cỡ model", "Dụng cụ tra cứu (tool)", "Chi phí và độ trễ"],
+          "kind": "simulation"
         }
       ]
     },

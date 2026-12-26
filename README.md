@@ -242,7 +242,8 @@ npm run dev             # http://localhost:5173/play, /api proxy sang :8000
 - [ ] Pilot với một lớp, đo trước/sau
 - [x] Chợ model mở với màn Lịch sử phình to (nén lịch sử hội thoại, 0 lời gọi AI)
 - [x] Chợ model: màn Đóng thùng context (chọn tờ nào vào thùng, 0 lời gọi AI)
-- [ ] Các màn còn lại của Tháp canh (guardrails) và Chợ model (chọn model)
+- [x] Chợ model: màn Ghi ray (chọn cỡ model và dụng cụ cho từng loại việc, 0 lời gọi AI)
+- [ ] Các màn còn lại của Tháp canh (guardrails)
 
 ## Tài liệu
 

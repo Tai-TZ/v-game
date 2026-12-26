@@ -6,7 +6,7 @@
 
 ## 1. Từng ngày học và chỗ của nó trong V-Game
 
-"V-Game đang có" gồm cả level ở dạng kế hoạch hay kịch bản; tới 2026-10-08 chỉ Thư viện L1–L3 đã xây; từ 2026-12-03 có thêm Cổng nạp liệu (Thư viện, màn 4). Từ 2026-12-24 có thêm Lịch sử phình to (Chợ, màn 1) và [Đóng thùng context](scenarios/context-packing.md) (Chợ, màn 2, là M1 của phác thảo).
+"V-Game đang có" gồm cả level ở dạng kế hoạch hay kịch bản; tới 2026-10-08 chỉ Thư viện L1–L3 đã xây; từ 2026-12-03 có thêm Cổng nạp liệu (Thư viện, màn 4). Từ 2026-12-24 có thêm Lịch sử phình to (Chợ, màn 1), [Đóng thùng context](scenarios/context-packing.md) (Chợ, màn 2, là M1 của phác thảo) và [Ghi ray](scenarios/model-routing.md) (Chợ, màn 3, là M2).
 
 | Ngày | Nội dung chính | V-Game đang có | Độ phủ | Lấp bằng |
 |---|---|---|---|---|

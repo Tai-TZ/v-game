@@ -10,6 +10,7 @@ export const SIM_ROUTES: Readonly<Record<string, { zoneId: string; title: string
   "library-intake": { zoneId: "library", title: "Cổng nạp liệu" },
   "history-compaction": { zoneId: "market", title: "Lịch sử phình to" },
   "context-packing": { zoneId: "market", title: "Đóng thùng context" },
+  "model-routing": { zoneId: "market", title: "Ghi ray" },
   "ops-rush-hour": { zoneId: "operations", title: "Giờ cao điểm" },
   "ops-control-room": { zoneId: "operations", title: "Phòng điều khiển" },
 };

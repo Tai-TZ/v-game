@@ -26,6 +26,7 @@ describe("the level route for a simulation level", () => {
     "library-intake": "[data-intake-station]",
     "history-compaction": "[data-hc-summary]",
     "context-packing": "[data-cp-summary]",
+    "model-routing": "[data-mr-rails]",
     "ops-rush-hour": "[data-ops-board]",
     "ops-control-room": "[data-cr-rules]",
   };

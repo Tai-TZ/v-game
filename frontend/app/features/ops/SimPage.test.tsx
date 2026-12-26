@@ -8,6 +8,7 @@ import type { SimulationLevel } from "~/features/workbench/api";
 import PackingPage from "../context-packing/PackingPage";
 import HistoryPage from "../history-compaction/HistoryPage";
 import IntakePage from "../library-intake/IntakePage";
+import RoutingPage from "../model-routing/RoutingPage";
 import ControlRoomPage from "./control/ControlRoomPage";
 import OpsLevelPage from "./OpsLevelPage";
 import { SimSection } from "./SimPage";
@@ -20,6 +21,7 @@ const PAGES: readonly [id: string, Page, knob?: string, result?: string][] = [
   ["ops-control-room", ControlRoomPage, '[data-cr-remove="0"]', "[data-cr-count]"],
   ["history-compaction", HistoryPage, '[data-hc-strategy="giu_cuoi"]', "[data-hc-summary]"],
   ["context-packing", PackingPage, '[data-cp-choice="con_hieu_luc"]', "[data-cp-summary]"],
+  ["model-routing", RoutingPage, '[data-mr-choice="model"]', "[data-mr-summary]"],
   // Its result comes from a button beside the conveyor, not from the knobs: no strip.
   ["library-intake", IntakePage],
 ];

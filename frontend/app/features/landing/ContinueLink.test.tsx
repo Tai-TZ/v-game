@@ -63,7 +63,6 @@ describe("ContinueLink", () => {
     // Gone from the content, still coming, or in a zone not open yet: no button to nowhere.
     expect(visitedLevel(zones, { zone: "library", level: "old-level", at: 1 })).toBeNull();
     expect(visitedLevel(zones, { zone: "watchtower", level: "turncoat-agent", at: 1 })).toBeNull();
-    expect(visitedLevel(zones, { zone: "market", level: "model-routing", at: 1 })).toBeNull();
     expect(visitedLevel(zones, null)).toBeNull();
   });
 });

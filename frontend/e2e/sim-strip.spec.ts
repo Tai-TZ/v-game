@@ -10,6 +10,7 @@ const LEVELS = [
   "/play/operations/ops-control-room",
   "/play/market/history-compaction",
   "/play/market/context-packing",
+  "/play/market/model-routing",
 ];
 
 for (const level of LEVELS) {

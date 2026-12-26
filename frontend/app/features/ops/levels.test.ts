@@ -51,6 +51,7 @@ describe("the static simulation levels", () => {
       "library-intake",
       "history-compaction",
       "context-packing",
+      "model-routing",
       "ops-rush-hour",
       "ops-control-room",
     ]);
@@ -67,6 +68,6 @@ describe("the static simulation levels", () => {
     expect(isSimRoute("operations", "constructor")).toBe(false);
     expect(isSimRoute(undefined, "ops-rush-hour")).toBe(false);
     expect(await loadSimLevel("operations", "library-intake")).toBeNull();
-    expect(await loadSimLevel("market", "model-routing")).toBeNull();
+    expect(await loadSimLevel("market", "grounded-citation")).toBeNull();
   });
 });
