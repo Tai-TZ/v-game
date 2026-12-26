@@ -34,6 +34,7 @@ function Panel({
   recordedFailed = false,
   quota = FULL,
   classCode = null,
+  refusedVariant = null,
   projector = false,
   masked = false,
   answered = null,
@@ -47,6 +48,7 @@ function Panel({
   recordedFailed?: boolean;
   quota?: QuotaView;
   classCode?: ClassCodeView | null;
+  refusedVariant?: (() => void) | null;
   projector?: boolean;
   masked?: boolean;
   answered?: RunView | null;
@@ -86,6 +88,7 @@ function Panel({
         recordedFailed={recordedFailed}
         quota={quota}
         classCode={classCode}
+        refusedVariant={refusedVariant}
         samplesOnly={false}
         projector={projector}
         masked={masked}
@@ -126,8 +129,6 @@ describe("Enter in the class code's field (daily-shift §3.4)", () => {
     onLeave: nothing,
   };
 
-  // With the pool spent the button opens the recorded run; the field is still there when the
-  // variant after hint 3 was refused for want of the code.
   it.each([
     ["shift", 1, 0],
     ["sample", 1, 0],
@@ -141,6 +142,26 @@ describe("Enter in the class code's field (daily-shift §3.4)", () => {
     fireEvent.submit(screen.getByLabelText("Mã lớp"));
     expect(onOpen).toHaveBeenCalledTimes(opened);
     expect(onRecorded).toHaveBeenCalledTimes(played);
+  });
+
+  it("sends the variant that was refused for want of it, whatever the button offers", () => {
+    const [onOpen, onRecorded, onVariant] = [vi.fn(), vi.fn(), vi.fn()];
+    for (const mode of ["shift", "recorded"] as const) {
+      const quota = { ...FULL, mode };
+      render(
+        <Panel
+          request={{ state: "idle" }}
+          classCode={typed}
+          refusedVariant={onVariant}
+          {...{ quota, onOpen, onRecorded }}
+        />,
+      );
+      fireEvent.submit(screen.getByLabelText("Mã lớp"));
+      cleanup();
+    }
+    expect(onVariant).toHaveBeenCalledTimes(2);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onRecorded).not.toHaveBeenCalled();
   });
 });
 

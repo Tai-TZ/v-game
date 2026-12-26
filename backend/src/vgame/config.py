@@ -95,8 +95,9 @@ class Settings(BaseSettings):
     @field_validator("class_code", mode="before")
     @classmethod
     def _usable_class_code(cls, value: object) -> object:
-        """Refuses to start on a code nobody could type or anyone could guess, rather than run
-        without one: the owner would believe the class's calls are closed to strangers."""
+        """Refuses to start on a code nobody could type, or one short enough to try out, rather
+        than run without one: the owner would believe the class's calls are closed to strangers.
+        Whether a long one is easy to guess is the owner's to judge (docs/deploy.md)."""
         typed = value.get_secret_value() if isinstance(value, SecretStr) else value
         if not isinstance(typed, str):
             return value

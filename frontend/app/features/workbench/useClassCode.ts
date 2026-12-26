@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { CLASS_VI } from "./copy";
 import { readJson, writeJson } from "./store";
 
 /**
  * The class code (daily-shift §3.4): where the server has one set, every run is sent with it.
- * Typed once; this browser then keeps it until the server refuses it. The whole class shares it,
- * so it is nobody's password and plain storage is enough. A blocked store keeps it for this page.
+ * Typed once; this browser then keeps it, for all its tabs, until the server refuses it. The whole
+ * class shares it, so it is nobody's password and plain storage is enough. A blocked store keeps
+ * it for this page.
  */
 export const CLASS_KEY = "vg.class.v1";
 
@@ -36,6 +37,15 @@ export function useClassCode(needed: boolean) {
   const [refused, setRefused] = useState(false);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    // Another tab was told it, or was refused.
+    const follow = (event: StorageEvent) => {
+      if (event.key === CLASS_KEY) setKnown(loadCode());
+    };
+    window.addEventListener("storage", follow);
+    return () => window.removeEventListener("storage", follow);
+  }, []);
+
   const asked = known === null && (needed || refused);
   /** What goes with the next run; "" for nothing. */
   const code = known ?? (asked ? normalCode(draft) : "");
@@ -71,10 +81,10 @@ export function useClassCode(needed: boolean) {
       if (!code) return;
       writeJson(CLASS_KEY, code);
       setKnown(code);
-      setDraft("");
     },
     /** The server refused it: ask, in its own words or in ours for a code kept from before. */
     refuse: (words: string) => {
+      if (known !== null) setDraft("");
       setError(known === null ? words : CLASS_VI.stale);
       setRefused(true);
       setKnown(null);

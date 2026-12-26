@@ -55,6 +55,54 @@ describe("what goes with a run", () => {
     expect(result.current.ready()).toBe(true);
     expect(result.current.code).toBe("");
   });
+
+  it("is what another tab was just told: nobody types it twice, and none sends the old one", () => {
+    const { result } = renderHook(useClassCode, { initialProps: true });
+    act(() => result.current.field?.onType("half"));
+    // What a browser does in every other tab of the site when one of them writes.
+    const elsewhere = (code: string | null) => {
+      writeJson(CLASS_KEY, code);
+      act(() => {
+        window.dispatchEvent(new StorageEvent("storage", { key: CLASS_KEY }));
+      });
+    };
+    elsewhere("lastterm");
+    expect(result.current.field).toBeNull();
+    expect(result.current.code).toBe("lastterm");
+    elsewhere(CODE);
+    expect(result.current.code).toBe(CODE);
+
+    // Refused after all: an empty field, not what was half typed before the other tab had it.
+    act(() => result.current.refuse(WRONG));
+    expect(result.current.field?.draft).toBe("");
+    expect(result.current.field?.error).toContain("không còn đúng");
+  });
+
+  it("stops listening to the other tabs once its page is left", () => {
+    const [on, off] = [
+      vi.spyOn(window, "addEventListener"),
+      vi.spyOn(window, "removeEventListener"),
+    ];
+    const heard = (calls: unknown[][]) => calls.filter(([type]) => type === "storage");
+    renderHook(useClassCode, { initialProps: true }).unmount();
+    expect(heard(on.mock.calls)).toHaveLength(1);
+    expect(heard(off.mock.calls)).toEqual(heard(on.mock.calls));
+  });
+
+  it("outlives another tab's writes where this browser has no room to keep it", () => {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("full");
+    });
+    const { result } = renderHook(useClassCode, { initialProps: true });
+    act(() => result.current.field?.onType(CODE));
+    act(() => result.current.accepted());
+    expect(loadCode()).toBeNull();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: "vg.progress.v1" }));
+    });
+    expect(result.current.field).toBeNull();
+    expect(result.current.code).toBe(CODE);
+  });
 });
 
 describe("the class code beside Mở ca (daily-shift §3.4)", () => {
@@ -166,6 +214,18 @@ describe("the class code beside Mở ca (daily-shift §3.4)", () => {
   const note = () =>
     document.getElementById(need().getAttribute("aria-describedby") ?? "")?.textContent ?? "";
   const running = () => screen.findByRole("heading", { name: "Đang chạy ca" });
+  /** Holds every answer back until the returned function is called. */
+  const hold = () => {
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    const real = globalThis.fetch;
+    const asked = vi.fn(async (url: string, init?: RequestInit) => {
+      await held;
+      return real(url, init);
+    });
+    vi.stubGlobal("fetch", asked);
+    return { asked, release };
+  };
 
   it("asks for nothing when the server needs no code, and sends none", async () => {
     api = { ...api, code: null, quota: quota(500, { class_code_required: false }) };
@@ -185,9 +245,7 @@ describe("the class code beside Mở ca (daily-shift §3.4)", () => {
 
   it("asks before the run, not after it is refused: an empty press sends nothing", async () => {
     await open();
-    expect(note()).toBe(
-      "Lấy mã từ giảng viên, nhập một lần trên trình duyệt này. Không có mã vẫn xem được lượt đã ghi.",
-    );
+    expect(note()).toMatch(/^Lấy mã từ giảng viên/);
     expect(need().getAttribute("aria-invalid")).toBe("false");
     press();
     expect(note()).toBe("Nhập mã lớp để mở ca.");
@@ -335,20 +393,46 @@ describe("the class code beside Mở ca (daily-shift §3.4)", () => {
   it("holds the code still while it is on its way", async () => {
     await open();
     type(CODE);
-    let release: (() => void) | undefined;
-    const held = new Promise<void>((resolve) => (release = resolve));
-    const real = globalThis.fetch;
-    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
-      await held;
-      return real(url, init);
-    });
+    const { release } = hold();
     press();
     expect(need().readOnly).toBe(true);
     // The button is off by now; Enter in the field must not send a second run either.
     fireEvent.submit(need());
-    release?.();
+    release();
     await running();
     expect(posts).toHaveLength(1);
+  });
+
+  it("keeps a code the server took, though the learner had left the page by then", async () => {
+    const page = await open();
+    type(CODE);
+    const { asked, release } = hold();
+    press();
+    await waitFor(() => expect(asked.mock.lastCall?.[0]).toContain("/api/runs?"));
+    page.unmount();
+    expect(loadCode()).toBeNull();
+    release();
+    await waitFor(() => expect(loadCode()).toBe(CODE));
+  });
+
+  it("checks what is typed before Thử lại as before Mở ca", async () => {
+    api = { ...api, asleep: true };
+    await open();
+    type(CODE);
+    press();
+    await screen.findByText("Máy chủ đang thức dậy");
+    // No header can carry it: sent, it would read as a broken network.
+    type("lớp-ai");
+    press("Thử lại");
+    expect(note()).toMatch(/^Mã lớp chỉ có chữ không dấu và số/);
+    await focused();
+    expect(posts).toHaveLength(1);
+
+    api.asleep = false;
+    type(CODE);
+    press("Thử lại");
+    await running();
+    expect(posts.map((p) => p.code)).toEqual([CODE, CODE]);
   });
 
   it("retries the samples as the samples: Thử lại never turns 3 calls into a whole shift", async () => {

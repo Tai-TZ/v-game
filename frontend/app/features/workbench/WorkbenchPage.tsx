@@ -249,6 +249,7 @@ function Workbench({
   const classCode = useClassCode(quota.codeRequired && quota.mode !== "recorded");
   // A variant run is the self-fix after hint 3: the ladder stays on the attempt it came from.
   const [variantId, setVariantId] = useState<string | null>(null);
+  const [variantRefused, setVariantRefused] = useState(false);
   const lastAttempt = useLastAttempt(ours, variantId);
   const hints = useHints({
     levelId: level.id,
@@ -378,6 +379,7 @@ function Workbench({
     await before;
     if (gone()) return;
     const result = await postRun(level.id, sendBody, key, scope, classCode.code);
+    if (result.ok) classCode.accepted();
     if (gone()) {
       // The player left while the request was out: nobody will watch this run (§2.2).
       if (result.ok) void cancelRun(result.runId, { keepalive: true });
@@ -391,6 +393,7 @@ function Workbench({
         focusLater("#wb-issues");
       } else if (result.error.classCode) {
         classCode.refuse(result.error.title);
+        setVariantRefused(typeof scope === "object");
         setRequest({ state: "idle" });
         focusLater("#wb-class-code");
       } else {
@@ -399,7 +402,6 @@ function Workbench({
       }
       return;
     }
-    classCode.accepted();
     setNotes(result.issues.filter((issue) => issue.severity === "info"));
     // The slip goes with this run; the next run starts from a blank one. Not on the projector
     // (R3, R8): the room guessed by hand, and a draft left on this machine -- a pair's own, when
@@ -407,6 +409,8 @@ function Workbench({
     setRanSlip(projector || isEmptySlip(slip) ? null : { runId: result.runId, slip });
     if (!projector) editSlip(EMPTY_SLIP);
     setLastBody(sendBody);
+    // Met now that it runs, so the next variant of the same lesson is another case.
+    if (typeof scope === "object") markSeen(level.id, scope.variant);
     setVariantId(typeof scope === "object" ? result.runId : null);
     setFollowed(null);
     setAttempt(0);
@@ -423,6 +427,10 @@ function Workbench({
       focusLater("#wb-issues");
       return false;
     }
+    return hasCode();
+  }
+
+  function hasCode(): boolean {
     if (classCode.ready()) return true;
     focusLater("#wb-class-code");
     return false;
@@ -466,15 +474,13 @@ function Workbench({
 
   /**
    * N16: the variant after hint 3 -- the least-met review case of the lesson, run alone on the
-   * bench as it stands, paid from the class reserve R. Marked met as it goes out, so the next
-   * variant of the same lesson is another case.
+   * bench as it stands, paid from the class reserve R.
    */
   function runVariant() {
     if (!hints.target) return;
     if (!canOpen()) return;
     const caseId = pickVariant(level.id, hints.target.key, loadSeen(level.id));
     if (caseId === null) return;
-    markSeen(level.id, caseId);
     setSamplesOnly(false);
     void send(body, newKey(), undefined, { variant: caseId });
   }
@@ -576,12 +582,13 @@ function Workbench({
             recordedFailed={recorded.failed}
             quota={quota}
             classCode={classCode.field}
+            refusedVariant={variantRefused && hints.target ? runVariant : null}
             samplesOnly={samplesOnly}
             projector={projector}
             masked={masked}
             answered={answered}
             onRetry={() => {
-              if (request.state === "failed")
+              if (request.state === "failed" && hasCode())
                 void send(request.body, request.key, undefined, request.scope);
             }}
             onRestore={() => edit(starter)}

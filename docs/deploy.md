@@ -107,11 +107,14 @@ mở ca được; chưa đặt hoặc để trống thì ai cũng mở ca đư�
 2. Render → `v-game-api` → **Environment** → thêm biến `CLASS_CODE` với mã vừa tạo → **Save and deploy**.
    `render.yaml` chỉ ghi tên biến: Render hỏi giá trị `sync: false` một lần, lúc tạo service từ Blueprint, nên
    service đang chạy thì thêm tay. Không ghi mã vào repo.
-3. Khi service chạy lại, mở một màn Thư viện: ô **Mã lớp** hiện ngay trên nút chạy.
+3. Khi service chạy lại, mở một màn Thư viện: ô **Mã lớp** hiện ngay trên nút chạy. Trang nào đang mở từ
+   trước thì tải lại.
 
 Đưa mã cho lớp bằng lời hoặc viết lên bảng. Mỗi trình duyệt chỉ hỏi một lần; chữ hoa, dấu cách và gạch nối
-không tính. Tự đặt mã cũng được: 8 đến 32 chữ cái không dấu và chữ số. Mã sai dạng thì bản deploy đó không khởi
-động, log nói lý do và không in mã ra.
+không tính. Tự đặt mã cũng được, 8 đến 32 chữ cái không dấu và chữ số, nhưng tránh thứ đoán được như tên lớp,
+số điện thoại hay `12345678`: máy chủ không giới hạn số lần nhập sai
+([vì sao](content/scenarios/daily-shift.md#34-mã-lớp)). Mã sai dạng thì bản deploy đó không khởi động, log nói lý
+do và không in mã ra.
 
 **Đổi mã** (khi mã lộ, hoặc sang lớp khác): sửa giá trị ở cùng chỗ; trình duyệt còn nhớ mã cũ sẽ hỏi mã mới.
 **Bỏ mã:** xoá giá trị. Mỗi lần **Save and deploy** là một lần khởi động lại: lượt đang chạy bị mất và bộ đếm

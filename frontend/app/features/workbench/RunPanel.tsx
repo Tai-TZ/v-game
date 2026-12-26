@@ -101,6 +101,8 @@ interface RunPanelProps {
   quota: QuotaView;
   /** The class code's field, while this browser still has to be told it; null otherwise. */
   classCode: ClassCodeView | null;
+  /** The variant, when it is what was refused for want of the code: Enter in the field sends it. */
+  refusedVariant: (() => void) | null;
   /** This shift is the 3 samples alone: the pool did not cover the star run (§5.1). */
   samplesOnly: boolean;
   /** Projector mode (`?chieu=1`): the room's guess by show of hands, the projector's pool. */
@@ -236,6 +238,7 @@ function Editing({
   recordedFailed,
   quota,
   classCode,
+  refusedVariant,
   projector,
   answered,
 }: RunPanelProps) {
@@ -390,7 +393,12 @@ function Editing({
       >
         <QuotaLines quota={quota} />
         {classCode && (
-          <ClassCodeField view={classCode} covered={projector} sending={sending} onSubmit={press} />
+          <ClassCodeField
+            view={classCode}
+            covered={projector}
+            sending={sending}
+            onSubmit={refusedVariant ?? press}
+          />
         )}
 
         <button
@@ -421,7 +429,7 @@ function Editing({
             type="button"
             onClick={onRecorded}
             disabled={sending}
-            className={buttonClass("inline", "w-full")}
+            className={buttonClass("quiet", "w-full")}
           >
             {RECORDED_VI.open}
           </button>

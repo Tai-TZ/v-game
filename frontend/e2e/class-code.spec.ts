@@ -12,7 +12,7 @@ const MISSING = "Cần mã lớp để chạy AI. Nhập mã giảng viên đưa
 const WRONG = "Mã lớp chưa khớp. Xem lại từng ký tự, hoặc hỏi giảng viên mã đang dùng.";
 
 /** The API of a class whose code is `api.code`; it can change while a page is open. */
-async function classApi(page: Page, learnerDaily = 999) {
+async function classApi(page: Page, learnerDaily = 999, events?: (n: number) => string) {
   const api = { code: CODE };
   const mock: WorkbenchMock = await mockWorkbenchApi(page, {
     quota: { learner_daily: learnerDaily, class_code_required: true },
@@ -28,7 +28,7 @@ async function classApi(page: Page, learnerDaily = 999) {
       };
     },
     // Odd streams answer the samples, even ones the star run they open.
-    events: (n) => (n % 2 === 1 ? sse.sample() : sse.reference()),
+    events: events ?? ((n) => (n % 2 === 1 ? sse.sample() : sse.reference())),
   });
   return { api, mock };
 }
@@ -109,6 +109,41 @@ test("asks again when the class's code has changed, and says why", async ({ page
   expect(mock.posts.at(-1)?.classCode).toBe("newterm2");
 });
 
+test("sends a refused variant again on Enter, not a whole shift (N16)", async ({ page }) => {
+  // The worked example is open already, as after a few tries, and the samples fail, so there is
+  // something to help with.
+  await page.addInitScript(() => {
+    const opened = { opened: 3, looked: true };
+    window.localStorage.setItem(
+      "vg.hints.v1.grounded-citation",
+      JSON.stringify({ targets: { s1: opened, s1_source: opened }, log: [] }),
+    );
+  });
+  const { api, mock } = await classApi(page, 4, () => sse.sample(false));
+  await page.goto(L1);
+  await field(page).fill(CODE);
+  await field(page).press("Enter");
+  const variant = page.getByRole("button", { name: "Chạy câu biến thể" });
+  await expect(variant).toBeVisible();
+  await expect(page.locator("#wb-open-button")).toHaveText("Thử 3 câu mẫu");
+
+  const met = () =>
+    page.evaluate(() => window.localStorage.getItem("vg.variants.v1.grounded-citation"));
+  api.code = "newterm2";
+  await variant.click();
+  await expect(field(page)).toBeFocused();
+  // Refused, so the case is still to be met.
+  expect(await met()).toBeNull();
+  await field(page).fill("newterm2");
+  await field(page).press("Enter");
+  await expect.poll(met).toBe('{"lib-l1-r01":1}');
+  expect(mock.posts.map((p) => [p.scope, p.classCode])).toEqual([
+    ["mau", CODE],
+    ["bien_the", CODE],
+    ["bien_the", "newterm2"],
+  ]);
+});
+
 test("leaves everything free without a code: the recorded run, the bench, its preview", async ({
   page,
 }) => {
@@ -140,6 +175,8 @@ for (const viewport of [
     await classApi(page, 4);
     await page.goto(L1);
     await field(page).scrollIntoViewIfNeeded();
+    // Another font wraps the words elsewhere, and the button would move for that alone.
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
     const button = page.locator("#wb-open-button");
     const place = async () => {
       const [input, press] = [await field(page).boundingBox(), await button.boundingBox()];
