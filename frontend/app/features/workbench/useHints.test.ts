@@ -2,7 +2,7 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { useHints } from "./HintLadder";
-import { useLastAttempt } from "./WorkbenchPage";
+import { useLastAttempt } from "./useRun";
 import { configKey, loadHints } from "./hints";
 import type { CaseView, RunView } from "./run";
 

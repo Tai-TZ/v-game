@@ -6,7 +6,7 @@ import { OpsBoundary, OpsLevelPlaceholder } from "~/features/ops/OpsLevelPlaceho
 import { isSimRoute, loadSimLevel } from "~/features/ops/sim-routes";
 import { useRecordVisit } from "~/features/progress/useRecordVisit";
 import { loadLevelPage, type LevelPageData } from "~/features/workbench/api";
-import { LevelPage } from "~/features/workbench/WorkbenchPage";
+import { LevelPage } from "~/features/workbench/LevelPage";
 import { readContent } from "~/lib/content.server";
 import { useHydrated } from "~/lib/useHydrated";
 import { wakeApi } from "~/lib/wake";

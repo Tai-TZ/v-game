@@ -8,123 +8,64 @@ import {
   useReducer,
   useRef,
   useState,
-  type Dispatch,
 } from "react";
 import { createPortal } from "react-dom";
 import * as v from "valibot";
 
-import { PageFrame } from "~/components/PageFrame";
 import { RestoreScroll } from "~/components/RestoreScroll";
-import { buttonClass } from "~/components/ui/button";
-import { LoadError } from "~/components/ui/LoadError";
 import { useProjector } from "~/features/projector/projector";
-import { ProjectorLink } from "~/features/projector/ProjectorLink";
-import { levelStars, readProgress, recordStars, type Stars } from "~/features/progress/progress";
 import { NightBoundary } from "~/features/redblue/NightBoundary";
 import { hasNights } from "~/features/redblue/nights";
-import { focusAtTop, focusOn } from "~/lib/focus";
+import { focusAtTop } from "~/lib/focus";
 import { useHydrated } from "~/lib/useHydrated";
 
-import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type BenchPageData } from "./api";
+import { cancelRun, newKey, postRun } from "./api";
 import { benchFromGraph, graphFromBench, sameJson, type Bench, type Env } from "./bench";
 import { BenchSection, slotTargets } from "./BenchView";
-import { caseTally } from "./caseCounts";
 import { Brief } from "./Brief";
-import { ComingSoon } from "./ComingSoon";
-import { BACK_TO_LEVELS, FIRST_TOUCH_VI, liveMessage, PROJECTOR_VI, RECORDED_VI } from "./copy";
+import { caseTally } from "./caseCounts";
+import { FIRST_TOUCH_VI, liveMessage, RECORDED_VI } from "./copy";
 import { FirstStep, FirstStepPlace, type FaultState } from "./FirstStep";
-import { EMPTY_SLIP, isEmptySlip, predictionsOf, type Slip } from "./guess";
+import { EMPTY_SLIP, isEmptySlip, type Slip } from "./guess";
+import { HintLadder, useHints } from "./HintLadder";
+import { firstTouches, firstTouchTypes, type Pointer } from "./hints";
+import { JumpToOpen } from "./JumpToOpen";
 import { hasIndex, previewableCase, shouldPreview } from "./preview";
-import { parseRecorded, recordedUrl, RECORDED_RUN_ID, replayRecorded } from "./recorded";
-import { parseViz, vizUrl, type VizData } from "./vizData";
-import { lastPassing } from "./runHistory";
+import { RECORDED_RUN_ID } from "./recorded";
 import { Results } from "./Results";
-import { SampleResult } from "./SampleResult";
-import {
-  cappedRun,
-  frameAction,
-  isActive,
-  runReducer,
-  sampleVerdict,
-  type BenchRun,
-  type RunAction,
-  type RunView,
-} from "./run";
+import { revealable, RevealGate } from "./RevealGate";
+import { isActive, runReducer, sampleVerdict, type BenchRun } from "./run";
+import { lastPassing } from "./runHistory";
 import { RunPanel, type RequestState, type StopState, type Summary } from "./RunPanel";
-import type { Fact } from "./schema";
-import {
-  EVENT_TYPES,
-  GraphSchema,
-  type BlockType,
-  type Graph,
-  type Issue,
-  type PublicLevel,
-} from "./schema";
+import { SampleResult } from "./SampleResult";
+import { GraphSchema, type BlockType, type Graph, type Issue } from "./schema";
 import {
   loadHistory,
-  recordExtras,
   loadSaved,
   loadSlip,
-  recordRun,
+  recordExtras,
   save,
   saveSlip,
   type RunMark,
 } from "./storage";
-import { HintLadder, useHints } from "./HintLadder";
-import { firstTouches, firstTouchTypes, type Pointer } from "./hints";
+import { usePreview, useStaticViz } from "./usePreview";
 import { useQuota } from "./useQuota";
+import { useRecordedRun } from "./useRecordedRun";
+import {
+  useCancelOnLeave,
+  useLastAttempt,
+  useLastSample,
+  useRunStream,
+  useStarRunAfterSample,
+} from "./useRun";
+import { resultHeading, useFocusLater, useRunFocus } from "./useRunFocus";
+import { useBestStars, useRecordHistory, useRecordStars } from "./useRunRecords";
+import { errorsOf, validateGraph } from "./validate";
 import { VariantResult } from "./VariantResult";
 import { loadSeen, markSeen, pickVariant } from "./variants";
-import { errorsOf, validateGraph } from "./validate";
-
-const levelsUrl = (zoneId: string | null) => (zoneId ? `/play/${zoneId}` : "/play");
 
 /** Đêm Đỏ–Xanh: its own chunk, fetched only on a level that has nights. */
 const NightBlock = lazy(() => import("~/features/redblue/NightBlock"));
-
-/** `/play/:zoneId/:levelId`: the workbench, or the not-found / error state (§8.7). */
-export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () => void }) {
-  const back = levelsUrl(data.zoneId);
-  switch (data.kind) {
-    case "ready":
-      return (
-        <PageFrame back={back} backLabel={BACK_TO_LEVELS} width="6xl">
-          <WorkbenchPage
-            key={data.env.level.id}
-            env={data.env}
-            starter={data.starter}
-            back={back}
-          />
-        </PageFrame>
-      );
-    case "coming-soon":
-      return <ComingSoon back={back} level={data.level} />;
-    case "not-found":
-      return (
-        <PageFrame back={back} backLabel={BACK_TO_LEVELS}>
-          <h1 className="vg-page-title">Không tìm thấy màn này</h1>
-          <p className="mt-3 text-fg-muted">Đường dẫn không khớp màn nào của khu.</p>
-          <ProjectorLink to={back} className={buttonClass("primary", "mt-8")}>
-            {BACK_TO_LEVELS}
-          </ProjectorLink>
-        </PageFrame>
-      );
-    case "error":
-      return (
-        <PageFrame back={back} backLabel={BACK_TO_LEVELS}>
-          <LoadError
-            title="Chưa tải được màn này."
-            onRetry={onRetry}
-            back={
-              <ProjectorLink to={back} className={buttonClass("trailing")}>
-                {BACK_TO_LEVELS}
-              </ProjectorLink>
-            }
-          />
-        </PageFrame>
-      );
-  }
-}
 
 interface WorkbenchProps {
   env: Env;
@@ -186,420 +127,11 @@ function BenchOpening() {
   );
 }
 
-/** Opens the run's event stream; the browser reconnects with Last-Event-ID on its own (§6.2). */
-function useRunStream(runId: string | null, attempt: number, dispatch: Dispatch<RunAction>) {
-  useEffect(() => {
-    if (!runId) return;
-    const source = new EventSource(eventsUrl(runId));
-    let warned = false;
-    for (const type of EVENT_TYPES) {
-      source.addEventListener(type, (message: MessageEvent<string>) => {
-        const action = frameAction(type, message.data, Number(message.lastEventId));
-        if (action?.event.type !== type) {
-          if (!warned) console.warn(`Sự kiện ${type} không đúng định dạng.`);
-          warned = true;
-        }
-        if (!action) return;
-        dispatch(action);
-        const { type: kind } = action.event;
-        if (kind === "run.finished" || kind === "run.failed") source.close();
-      });
-    }
-    source.onopen = () => dispatch({ kind: "stream", state: "live" });
-    source.onerror = () =>
-      dispatch({
-        kind: "stream",
-        state: source.readyState === EventSource.CLOSED ? "lost" : "reconnecting",
-      });
-    return () => source.close();
-  }, [runId, attempt, dispatch]);
-}
-
-/**
- * Leaving mid-run cancels it (§2.2): the server allows one run at a time, so an abandoned run
- * would burn AI calls nobody watches and answer 429 to everyone, the player included. Returns
- * `left`, true once the page is gone, so a POST that answers after that cancels its own run.
- */
-function useCancelOnLeave(run: RunView | null) {
-  const active = useRef<string | null>(null);
-  const left = useRef(false);
-  useEffect(() => {
-    active.current = run && isActive(run) ? run.runId : null;
-  }, [run]);
-  useEffect(() => {
-    left.current = false;
-    const cancel = () => {
-      const runId = active.current;
-      if (!runId) return;
-      active.current = null;
-      void cancelRun(runId, { keepalive: true });
-    };
-    window.addEventListener("pagehide", cancel);
-    return () => {
-      left.current = true;
-      window.removeEventListener("pagehide", cancel);
-      cancel();
-    };
-  }, []);
-  return left;
-}
-
-/** The heading of the result on the page: of the whole shift, or of the samples alone. */
-const resultHeading = () =>
-  document.getElementById("wb-results") ?? document.getElementById("wb-sample");
-
-/** Moves focus once the target has rendered (headings use tabIndex -1); first match wins. */
-function useFocusLater() {
-  const [request, setRequest] = useState<{ selectors: readonly string[]; n: number } | null>(null);
-  useEffect(() => {
-    if (!request) return;
-    for (const selector of request.selectors) {
-      const target = document.querySelector<HTMLElement>(selector);
-      if (target) {
-        focusOn(target);
-        return;
-      }
-    }
-  }, [request]);
-  return (selectors: string | readonly string[]) =>
-    setRequest((last) => ({
-      selectors: typeof selectors === "string" ? [selectors] : selectors,
-      n: (last?.n ?? 0) + 1,
-    }));
-}
-
-/**
- * The best stars of the level: what this browser had saved, or more once a scored run on screen
- * earns more. Any star puts the level's world flag up (cờ thế giới, scenario §3). A recorded or
- * sample run never raises it -- the same rule as `useRecordStars`, for the same reason.
- *
- * `remembered` false (projector mode): only this visit's runs count. A star this browser kept
- * from before -- the teacher's rehearsal, or a pair's laptop put up -- would stamp the scene
- * fixed before the room has guessed anything (R4), and it is that browser's progress (R8).
- */
-export function useBestStars(level: PublicLevel, run: RunView | null, remembered = true): number {
-  // Read once: the workbench renders on the client only, and a star earned now comes in below.
-  const [saved] = useState(() => levelStars(readProgress(), level.zone, level.id));
-  const earned = run?.score && run.scope === undefined && !cappedRun(run) ? run.score.stars : 0;
-  // Kept past the run that earned them: the next one starts with none.
-  const [best, setBest] = useState(earned);
-  if (earned > best) setBest(earned);
-  return Math.max(remembered ? saved : 0, best, earned);
-}
-
-/**
- * Saves each scored run's stars for the campus (N9, campus-scene v0.3 §13.5), once per run.
- * Best effort: a blocked storage or a bad id must never cost the player the results on screen.
- */
-export function useRecordStars(level: PublicLevel, run: RunView | null) {
-  // §3.3: a run the server's daily cap cut short "không tính là một lần thử sao … không ghi đè
-  // kết quả sao". It is still graded and still on screen; it is just not a result.
-  //
-  // A scope at all means the run is not the player's attempt: a sample run earns no stars, and
-  // a replayed log (N4) carries the real `run.scored` of whoever recorded it.
-  const scoredRun = run?.score && run.scope === undefined && !cappedRun(run) ? run.runId : null;
-  const stars = run?.score?.stars;
-  useEffect(() => {
-    if (!scoredRun || stars === undefined) return;
-    try {
-      recordStars(level.zone, level.id, stars as Stars); // validates; throws on a bad entry
-    } catch (error) {
-      console.warn("Không lưu được số sao của màn.", error);
-    }
-  }, [scoredRun, stars, level.zone, level.id]);
-}
-
-/**
- * Keeps a summary of each scored run of this level (N3), once per run.
- *
- * Scored runs only. A sample run earns no stars and grades three cases instead of ten, so
- * mixing the two would put rows of different widths in one regression strip and make "the last
- * passing configuration" mean two things.
- *
- * Only the verdicts go in -- never a fact or a gold reveal. Those reach the client per case
- * role, and a copy in localStorage would outlive the gate the server and the results screen
- * both apply.
- *
- * `ranBody` is the graph that was POSTED, not the bench as it stands. Only the run id decides
- * when to write, so a caller that hands over a changing body still gets one entry per run
- * instead of one per knob turn.
- */
-/** The slip's confident calls, graded against this run, as the history keeps them. */
-function betsOf(slip: Slip | null, run: RunView): { bets?: RunMark["bets"] } {
-  const bets = (slip ? predictionsOf(slip, run) : []).flatMap((p) =>
-    p.confidence ? [{ confidence: p.confidence, right: p.right }] : [],
-  );
-  return bets.length > 0 ? { bets } : {};
-}
-
-export function useRecordHistory(
-  levelId: string,
-  run: RunView | null,
-  ranBody: string | null,
-  onWritten?: (runs: RunMark[]) => void,
-  /** The slip this run was guessed with, if any: its bets are kept for the calibration view. */
-  slip: Slip | null = null,
-) {
-  // Same rule as the stars, and for the strip there is a second reason: a truncated run has
-  // fewer rows than the others, so it would not be comparable with them.
-  const scoredRun = run?.score && run.scope === undefined && !cappedRun(run) ? run.runId : null;
-  // The run id of the entry already written. Stating the invariant this way keeps the dep list
-  // complete -- a fresh `cases` object or an edited body re-runs the effect, and the guard, not
-  // a hand-trimmed dep list, is what stops a second entry for one run.
-  const written = useRef<string | null>(null);
-  useEffect(() => {
-    if (scoredRun === null || scoredRun === written.current) return;
-    // The score check narrows the type -- a non-null `scoredRun` already means there is one.
-    // A missing body is the real condition: nobody knows which graph ran.
-    if (!run?.score || ranBody === null) return;
-    written.current = scoredRun;
-    recordRun(levelId, {
-      body: ranBody,
-      at: Date.now(),
-      stars: run.score.stars as Stars,
-      tokens: run.score.tokens,
-      budget: run.score.budget,
-      // Graded cases only. An ungraded one has no verdict, and `?? false` would write it
-      // into the strip as the player's failure -- a result the run never reached.
-      cases: run.cases.flatMap((c) =>
-        c.graded ? [{ n: c.n, role: c.role, passed: c.graded.passed }] : [],
-      ),
-      ...betsOf(slip, run),
-    });
-    // The store is write-only otherwise: the strip needs the list it just joined.
-    onWritten?.(loadHistory(levelId));
-    // `onWritten` is in the deps, which is honest: a fresh closure re-runs the effect, and the
-    // guard above -- not a trimmed dep list -- is what keeps it to one entry per run.
-  }, [scoredRun, run, ranBody, levelId, onWritten, slip]);
-}
-
-/**
- * N2: Mở ca is one two-step run. The cheap sample run goes first; clearing its gate starts the
- * star run, once, on `ranBody` -- the graph that actually cleared it, not the bench as it
- * stands. A knob turned while the samples were running must not ride into the star run, and the
- * server only prices the second step at 7 calls when the two graphs are identical (§3.1).
- *
- * `samplesOnly`: the day's pool covered the samples and not the shift (roadmap-v0.4 §5.1), so the
- * button said "Thử 3 câu mẫu" and the samples are all the player asked for.
- */
-export function useStarRunAfterSample(
-  run: RunView | null,
-  ranBody: string | null,
-  start: (body: string) => void,
-  samplesOnly = false,
-) {
-  const chained = useRef<string | null>(null);
-  useEffect(() => {
-    if (run === null || ranBody === null || samplesOnly) return;
-    if (sampleVerdict(run) !== "passed" || chained.current === run.runId) return;
-    chained.current = run.runId;
-    start(ranBody);
-  }, [run, ranBody, start, samplesOnly]);
-}
-
-/**
- * N2: the sample run that most recently finished, kept past the star run it opened.
- *
- * Its summary promises "run chấm sao đang chạy tiếp"; dropping it the moment that run starts
- * would make the sentence something nobody can read. A fresh Mở ca (run back to null) forgets
- * it, so one shift never shows the previous shift's samples.
- */
-export function useLastSample(run: RunView | null): RunView | null {
-  // Three stages, and the middle one is what a plain "remember the last sample" misses: a
-  // second Mở ca resets the run rather than clearing it, so while its samples are running the
-  // previous shift's "Cả 3 câu mẫu đạt" would still be sitting on screen.
-  const stage = run === null ? "gone" : sampleVerdict(run) !== null ? "done" : run.scope;
-  const [sample, setSample] = useState<RunView | null>(null);
-  const [at, setAt] = useState<string | null>(null);
-  // Adjusted during render, not in an effect: this is state derived from a change in the run,
-  // not a system being synchronised, and an effect would commit the stale value for a frame
-  // first. React re-runs the component before painting, so nobody sees the in-between.
-  const key = `${run?.runId ?? ""}:${stage ?? "sao"}`;
-  if (at !== key) {
-    setAt(key);
-    if (stage === "done") setSample(run);
-    else if (stage !== undefined) setSample(null); // "gone", or a sample run still going
-  }
-  return sample;
-}
-
-/**
- * N22: the level's static visualisation data (N21), loaded unprompted.
- *
- * It is the free deterministic preview, so by the time the player drags the blade the strip has
- * to be able to redraw without asking anyone. Null leaves the level playable without it.
- */
-export function useStaticViz(level: PublicLevel): VizData | null {
-  const [data, setData] = useState<VizData | null>(null);
-  useEffect(() => {
-    // An AbortController rather than an "is it still mounted" flag: leaving the level should
-    // drop the request, not just its answer.
-    const stop = new AbortController();
-    void (async () => {
-      try {
-        const response = await fetch(vizUrl(level.id), {
-          headers: { Accept: "application/json" },
-          signal: stop.signal,
-        });
-        setData(parseViz(level.id, level.version, await response.json()));
-      } catch {
-        /* gone, offline, or not JSON: the level plays without the strip */
-      }
-    })();
-    return () => {
-      stop.abort();
-    };
-  }, [level.id, level.version]);
-  return data;
-}
-
-/** The level's recorded run off the site's files; null when it is missing, stale or another's. */
-async function loadRecorded({ id, version }: PublicLevel): Promise<RunView | null> {
-  let raw: unknown;
-  try {
-    // No status check: `parseRecorded` is the one gate, and an error page is not a log --
-    // it either fails to parse as JSON here or fails the contract there.
-    raw = await (await fetch(recordedUrl(id), { headers: { Accept: "application/json" } })).json();
-  } catch {
-    return null;
-  }
-  const log = parseRecorded(id, version, raw);
-  return (log && replayRecorded(log)) ?? null;
-}
-
-/**
- * N4: the level's recorded run, fetched the first time the player asks for it.
- *
- * It comes off a static file rather than the API on purpose: it is what covers the minute a
- * sleeping Render takes to wake (X9), so it must not need the API to be awake. A log that is
- * missing, stale or some other level's leaves `run` null -- the level is still playable, it
- * just opens without the replay, and the next press asks again.
- */
-export function useRecordedRun(level: PublicLevel) {
-  const [run, setRun] = useState<RunView | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const asked = useRef(false);
-  /** The run once it is in, so a second press can say "it is here" without a second fetch. */
-  const shown = useRef<RunView | null>(null);
-  /** The recorded run, or null when it could not be had. */
-  const show = useCallback(async (): Promise<RunView | null> => {
-    if (asked.current) return shown.current;
-    asked.current = true;
-    setLoading(true);
-    setFailed(false); // so a second failure is said again, not only the first
-    const replayed = await loadRecorded(level);
-    asked.current = replayed !== null;
-    shown.current = replayed;
-    setLoading(false);
-    setFailed(replayed === null);
-    setRun(replayed);
-    return replayed;
-  }, [level]);
-  return { run, failed, loading, show };
-}
-
 /** The graph of the run on show; ours, so it parses, but checked like any other JSON. */
 function parseGraph(body: string | null): Graph | null {
   if (body === null) return null;
   const parsed = v.safeParse(GraphSchema, JSON.parse(body));
   return parsed.success ? parsed.output : null;
-}
-
-/** A range drag fires per step; one picture per settled knob is the point. */
-const PREVIEW_DEBOUNCE_MS = 250;
-
-/**
- * The retrieval preview behind the dome (vom-sao-v0.1 §4 phase 2). Debounced, because a range
- * input fires on every step of a drag and the point is one picture per settled knob, not sixty.
- * A failed preview is simply no preview: the bench never waits on it and never reports it.
- */
-export function usePreview(
-  levelId: string,
-  caseId: string | null,
-  body: string,
-  wanted: boolean,
-): Readonly<Record<string, Extract<Fact, { kind: "retrieved" }>>> | null {
-  // Stored with the bench and case it describes, so a result can never outlive them. Held as
-  // free-floating state, it went on being drawn after the knob moved: the dome kept the old
-  // pull and printed its cosines beside a slot already reading the new value -- a quarter of a
-  // second on a warm API, and the 33 s of a cold Render free instance.
-  const [got, setGot] = useState<{
-    key: string;
-    nodes: Readonly<Record<string, Extract<Fact, { kind: "retrieved" }>>>;
-  } | null>(null);
-  const key = `${caseId ?? ""} ${body}`;
-  useEffect(() => {
-    if (!wanted || !caseId) return;
-    let live = true;
-    const drop = new AbortController();
-    const timer = setTimeout(() => {
-      void previewRetrieval(levelId, caseId, body, drop.signal).then((result) => {
-        // Only a success is stored, and only under its own key. A failure needs no clearing --
-        // the key already withholds another bench's picture -- and clearing would throw away a
-        // result the player gets back the moment they undo the knob.
-        if (live && result.ok) setGot({ key, nodes: result.nodes });
-      });
-    }, PREVIEW_DEBOUNCE_MS);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-      drop.abort(); // a request already sent is work the instance can stop doing
-    };
-  }, [levelId, caseId, body, wanted, key]);
-  // Derived, not cleared in the effect: setting state synchronously there cascades renders,
-  // and a preview nobody wants -- or one for a bench that has moved on -- is not returned.
-  return wanted && got?.key === key ? got.nodes : null;
-}
-
-/**
- * R4: a covered run the teacher can open. A finished run, and a failed one with anything graded:
- * a run scored and then failed (a report error, a stop) keeps its stars (run.ts), and without a
- * way in its rows said "Đã chấm" and its results stayed hidden for good. A run that failed
- * before grading anything has nothing to open; its failure shows as it is.
- */
-export const revealable = (run: RunView) =>
-  run.phase === "finished" ||
-  (run.phase === "failed" &&
-    (run.score !== undefined || run.cases.some((c) => c.graded !== undefined)));
-
-/**
- * Lesson plan R4: the covered outcome and the one control that uncovers it. It takes focus when
- * the run ends, so the teacher's Space or Enter opens it without reaching for the mouse.
- */
-function RevealGate({ onReveal }: { onReveal: () => void }) {
-  return (
-    <section aria-labelledby="wb-reveal-title" className="mt-12 border-t border-line pt-8">
-      <h2 id="wb-reveal-title" className="sr-only">
-        {PROJECTOR_VI.reveal}
-      </h2>
-      <p className="max-w-prose text-fg-muted">{PROJECTOR_VI.revealNote}</p>
-      <button
-        id="wb-reveal"
-        type="button"
-        onClick={onReveal}
-        className={buttonClass("primary", "mt-4")}
-      >
-        {PROJECTOR_VI.reveal}
-      </button>
-    </section>
-  );
-}
-
-/**
- * The player's latest run that is not a variant run: the attempt the hint ladder follows.
- * `variantId` names the variant run as soon as its POST answers -- before `run.started` brings
- * its scope, the reset run looks like any other.
- */
-export function useLastAttempt(
-  run: RunView | null,
-  variantId: string | null = null,
-): RunView | null {
-  const [attempt, setAttempt] = useState<RunView | null>(null);
-  const isVariant = run?.scope === "bien_the" || run?.runId === variantId;
-  // Adjusted during render, as in useLastSample: derived from a change in the run.
-  if (!isVariant && attempt !== run) setAttempt(run);
-  return isVariant ? attempt : run;
 }
 
 function Workbench({
@@ -664,6 +196,7 @@ function Workbench({
   // With the bench it was opened over: the room's questions show their answers until it changes.
   const [revealed, setRevealed] = useState<{ runId: string; body: string } | null>(null);
   const masked = projector && run !== null && run.runId !== revealed?.runId;
+  const awaitingReveal = masked && revealable(run) ? run.runId : null;
   // The run whose answers the room's questions mark (R4): opened, and the bench not touched since,
   // so the room guesses the next run afresh.
   const answered = projector && run !== null && !masked && revealed?.body === body ? run : null;
@@ -768,44 +301,7 @@ function Workbench({
         }
       : null;
 
-  // Focus follows the run (§9): the stars, a failure, a lost stream. Each target replaces the
-  // panel that held focus, which would otherwise drop it to <body>.
-  const scoredRun = run?.score ? run.runId : null;
-  useEffect(() => {
-    if (scoredRun) focusAtTop(document.getElementById("wb-results"));
-  }, [scoredRun]);
-  // A sample run earns no stars, so it never reaches the line above -- and the run panel that
-  // held focus unmounts the moment it ends. Its own summary takes the focus instead (N2), but
-  // only when the shift stops there: a sample that cleared the gate hands straight over to the
-  // star run, whose own start moves focus again, and two moves in a frame is just churn.
-  const stopped = sample !== null && sampleVerdict(sample) !== "passed" ? sample.runId : null;
-  useEffect(() => {
-    if (stopped) focusAtTop(document.getElementById("wb-sample"));
-  }, [stopped]);
-  const variantDone = ours?.scope === "bien_the" && ours.phase === "finished" ? ours.runId : null;
-  useEffect(() => {
-    if (variantDone) focusAtTop(document.getElementById("wb-variant"));
-  }, [variantDone]);
-  const failedRun = run?.phase === "failed" ? run.runId : null;
-  useEffect(() => {
-    if (failedRun) focusOn(document.getElementById("wb-run-failed"));
-  }, [failedRun]);
-  const lost = run?.stream === "lost";
-  useEffect(() => {
-    if (lost) focusOn(document.getElementById("wb-lost"));
-  }, [lost]);
-  // Below lg the bench sits above the aside, and the run's steps fill it. With the bench still
-  // on screen the scroll anchor is in it, so the focused "Đang chạy ca" slides off the bottom
-  // about a second after it took focus. Once the run starts, put the heading at the top: the
-  // bench is then above the screen and scroll anchoring holds the aside still. From lg the
-  // aside is its own sticky column.
-  const startedRun = run && run.cases.length > 0 ? run.runId : null;
-  useEffect(() => {
-    const heading = document.getElementById("wb-running");
-    if (!startedRun || !heading || document.activeElement !== heading) return;
-    if (!window.matchMedia("(min-width: 64rem)").matches)
-      heading.scrollIntoView({ block: "start" });
-  }, [startedRun]);
+  useRunFocus({ run, ours, sample, awaitingReveal, revealed });
   const stop: StopState = stopping && stopping.runId === run?.runId ? stopping.state : null;
 
   function edit(next: Bench) {
@@ -1012,13 +508,6 @@ function Workbench({
     : recorded.failed && run === null
       ? RECORDED_VI.failed
       : liveMessage(run, followedCase?.id ?? null);
-  const awaitingReveal = masked && revealable(run) ? run.runId : null;
-  useEffect(() => {
-    if (awaitingReveal) focusOn(document.getElementById("wb-reveal"));
-  }, [awaitingReveal]);
-  useEffect(() => {
-    if (revealed) focusAtTop(resultHeading());
-  }, [revealed]);
 
   return (
     <>
@@ -1190,58 +679,5 @@ function Workbench({
         {live}
       </p>
     </>
-  );
-}
-
-/**
- * Plan v0.7 3.1, phones: below lg the aside comes after the whole bench, and Mở ca sat about
- * 3.000 px down. A link pinned to the foot of the screen takes the hand there and gets out of
- * the way once the aside is in view, and while the results or the night block are: pinned over
- * them it covers text (and "Mở đêm"), and the way to Mở ca is not what the reader is after. It moves focus to the button; it never
- * runs a shift itself, so the quota's own label and checks stay the only way in.
- *
- * `results`: the id of the run whose results are drawn, so the watch follows them in and out.
- */
-function JumpToOpen({ results }: { results: string | null }) {
-  const [inView, setInView] = useState(false);
-  useEffect(() => {
-    const found: (Element | null)[] = [
-      document.getElementById("wb-aside"),
-      results === null ? null : (document.getElementById("wb-results")?.closest("section") ?? null),
-      document.querySelector("[data-night-host]"),
-    ];
-    const watched = found.filter((el) => el !== null);
-    if (watched.length === 0 || typeof IntersectionObserver === "undefined") return;
-    // The entries only name what changed, so what is in view is kept between callbacks.
-    const seen = new Set<Element>();
-    const watch = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) seen.add(entry.target);
-        else seen.delete(entry.target);
-      }
-      setInView(seen.size > 0);
-    });
-    for (const el of watched) watch.observe(el);
-    return () => {
-      watch.disconnect();
-      setInView(false);
-    };
-  }, [results]);
-  if (inView) return null;
-  return (
-    <a
-      href="#wb-open-title"
-      data-jump-open=""
-      onClick={(event) => {
-        const button = document.getElementById("wb-open-button");
-        if (!button) return;
-        event.preventDefault();
-        button.scrollIntoView({ block: "center" });
-        button.focus({ preventScroll: true });
-      }}
-      className={buttonClass("primary", "fixed right-4 bottom-4 z-20 lg:hidden")}
-    >
-      Tới Mở ca
-    </a>
   );
 }
