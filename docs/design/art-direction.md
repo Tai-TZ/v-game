@@ -645,7 +645,7 @@ Khi nói chuyện: bottom sheet thay chỗ gợi ý; insetBottom = chiều cao s
 
 **Gợi ý tương tác** (khi `nearestWithin` trả về đích):
 - Khu mở và cô Lan: là `<button>`, `fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 lg:bottom-6`, `min-h-12 max-w-xl rounded-md border border-line-strong bg-surface px-4 text-sm font-semibold text-fg inline-flex items-center gap-3`. Bên trái có `<kbd>` "E": `inline-grid size-7 place-items-center rounded-sm border border-line-strong bg-subtle text-xs font-bold`, ẩn khi `(pointer: coarse)`. Bấm/chạm = nhấn E.
-- Khu Sắp mở: cùng vị trí và hộp nhưng là `<p>`, chữ `text-fg-muted font-medium`, không có kbd, không bấm được.
+- Khu Sắp mở: cùng vị trí và hộp nhưng là `<p>`, chữ `text-fg-muted` nét thường, không có kbd, không bấm được.
 - Chữ đúng nguyên văn §4.
 
 **Hội thoại** (`role="dialog" aria-modal="true" aria-labelledby` → tên người nói):
@@ -748,7 +748,7 @@ Trang thường, không có canvas. Mẫu trang: **detail** (một khu + danh s�
 
 | Trạng thái | Hình |
 |---|---|
-| Đang tải (`HydrateFallback`) | khung tĩnh `bg-subtle rounded-sm`: thanh `h-[5px] w-12`, `h-9 w-56`, hai dòng `h-4` (`w-full`, `w-2/3`), rồi 3 thẻ `h-28 rounded-md`. Không shimmer. |
+| Đang tải (HTML dựng sẵn, sửa 2026-12-25) | đầu trang thật như 9.2, rồi mỗi màn một khối đứng yên `h-28 rounded-md bg-subtle`, trong khung cao ít nhất một màn hình để chân trang không nhảy. Không shimmer. |
 | Khu Sắp mở | đầu trang như 9.2; thay danh sách bằng khối `mt-10 rounded-md border border-line bg-subtle p-5`: tiêu đề "Khu này sắp mở" `text-lg font-semibold`, rồi các tiêu đề màn dạng `ol` chữ `text-fg-muted` (không brief, không nút); rồi nút `primary` "Về khuôn viên". |
 | Không tìm thấy (id lạ hoặc 404) | `h1` "Không tìm thấy khu này", một câu `text-fg-muted`, nút `primary` "Về khuôn viên". Không thanh màu. |
 | Lỗi API | khối `rounded-md border border-line bg-warning-tint p-5` như mục 8.4, nút `secondary` "Thử lại" (revalidate) và link `quiet` "Về khuôn viên". |

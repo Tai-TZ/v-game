@@ -124,7 +124,9 @@ tháng, mỗi lần build khoảng 3–5 phút.
 3. **Environment Variables**: `VG_API_ORIGIN` = `https://<tên-service>.onrender.com` (không có `/`
    ở cuối). Không cần đặt biến theme: mặc định chỉ build theme town.
 4. Deploy. Build chạy `npm run build:vercel`: build như thường, rồi ghi `.vercel/output` với header
-   bảo mật (CSP theo hash của từng bản build), proxy `/api/*` sang Render và SPA fallback.
+   bảo mật (CSP riêng từng trang dựng sẵn, theo hash script của bản build), proxy `/api/*` sang
+   Render và SPA fallback cho mọi địa chỉ khác. Không có tệp `_headers` hay `_redirects`: chuyển sang
+   host khác thì phải viết lại phần này từ `build/security-headers.json`.
 
 ## 3. Tên miền `vgame.ai20k.cloud` (đã chạy)
 

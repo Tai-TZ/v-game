@@ -372,7 +372,7 @@ export function ProjectorRound({
           </div>
 
           <div className="mt-4">
-            <p id={`${id}-mark`} className="text-sm font-medium">
+            <p id={`${id}-mark`} className="text-sm font-semibold">
               {ROUND_VI.mark}
             </p>
             <div

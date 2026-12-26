@@ -360,7 +360,8 @@ describe("the class round", () => {
     expect(failure.textContent).not.toContain(RESULT_VI.unscored(["luoi", "chuong"]));
     expect(failure.textContent).not.toContain(RESULT_VI.playWithoutDogNote);
     expect($("[data-round-chosen]").textContent).toBe("Phòng tuyến C · Đủ ba lớp");
-    expect(document.activeElement).toBe(failure);
+    // An effect moves it, after the words are on the page.
+    await waitFor(() => expect(document.activeElement).toBe(failure));
     fireEvent.click(button(RESULT_VI.playWithoutDog));
     await waitFor(() => expect(messageHeading()).not.toBeNull());
     // The heading says what plays now, not the preset's name.

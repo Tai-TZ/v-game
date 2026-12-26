@@ -187,7 +187,7 @@ sequenceDiagram
 
 | Tầng              | Công nghệ                                                                                                    |
 | ----------------- | ------------------------------------------------------------------------------------------------------------ |
-| Giao diện         | React 19, React Router 8 (SPA, trang chủ pre-render), Vite 8, TypeScript 6 strict, Tailwind CSS 4, Zustand 5 |
+| Giao diện         | React 19, React Router 8 (SPA, các trang pre-render), Vite 8, TypeScript 6 strict, Tailwind CSS 4, Zustand 5 |
 | Cảnh 3D           | three.js 0.186 qua react-three-fiber 9; model CC0 nướng sẵn, ánh sáng nướng vào vertex color                 |
 | API và engine     | Python 3.12, FastAPI, LangGraph 1.2, Gemini qua `google-genai`, BM25, KNN cosine bằng numpy                  |
 | Kiểm thử          | Vitest, Playwright và axe-core, pytest, ruff, mypy strict                                                    |

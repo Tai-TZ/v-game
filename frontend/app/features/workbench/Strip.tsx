@@ -49,13 +49,13 @@ export function Strip({ strip, variant }: { strip: ArticleStrip; variant: string
           <caption className="sr-only">{STRIP_VI.caption(dieu, inForce)}</caption>
           <thead>
             <tr>
-              <th scope="col" className="py-1 pr-3 text-left font-medium">
+              <th scope="col" className="py-1 pr-3 text-left font-semibold">
                 {STRIP_VI.columns.piece}
               </th>
-              <th scope="col" className="py-1 pr-3 text-left font-medium">
+              <th scope="col" className="py-1 pr-3 text-left font-semibold">
                 {STRIP_VI.columns.chars}
               </th>
-              <th scope="col" className="py-1 text-left font-medium">
+              <th scope="col" className="py-1 text-left font-semibold">
                 {STRIP_VI.columns.severed}
               </th>
             </tr>

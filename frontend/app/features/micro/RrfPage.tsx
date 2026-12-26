@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 
 import { CheckIcon } from "~/components/ui/icons";
-import { TermText } from "~/features/glossary/Term";
 
 import {
   CheckRow,
@@ -105,19 +104,7 @@ export function RrfPage() {
   const placed = (passageId: string) => grade?.places.find((p) => p.passage === passageId);
 
   return (
-    <MicroFrame
-      lesson={RRF}
-      lead={
-        <>
-          Một sinh viên hỏi: «{RRF.question}»{" "}
-          <TermText
-            text="Vòm Sao và Tủ ngăn kéo mỗi bên trả về năm đoạn, chấm theo hai thang khác nhau. Trộn hai danh sách bằng tay, như Phễu sẽ làm."
-            ids={["vom-sao", "tu-ngan-keo", "phau"]}
-          />
-        </>
-      }
-      how="Thả chip vào phễu, xếp các đoạn từ nặng tới nhẹ, rồi kiểm tra."
-    >
+    <MicroFrame lesson={RRF}>
       <fieldset ref={controls} disabled={grade !== null} className="mt-8">
         <legend className="sr-only">{RRF.title}</legend>
         <h2 className="text-lg font-semibold">1. Thả chip</h2>

@@ -1,4 +1,4 @@
-import { expect, mockWorkbenchApi, test } from "./fixtures";
+import { expect, mockWorkbenchApi, test, themeIds } from "./fixtures";
 
 // Task 6 of the graphics upgrade (spec 4.2.1): captions and callouts are set in a self-hosted
 // IBM Plex Mono, core to the app and the same in every theme pack.
@@ -56,4 +56,43 @@ test.describe("type", () => {
     expect(fontUrls.length).toBeGreaterThan(0);
     for (const url of fontUrls) expect(new URL(url).origin).toBe(new URL(page.url()).origin);
   });
+
+  // A page's text is on screen before its font is here (font-display: swap): in a stand-in of
+  // another width, or a column that follows the font's digits, the lines break elsewhere and the
+  // page jumps when the font arrives.
+  for (const theme of themeIds) {
+    test(`${theme}: the text's stand-in is as wide as its font`, async ({ page }) => {
+      await page.addInitScript((id) => localStorage.setItem("vg-theme", id), theme);
+      await page.goto("/play/tu-dien");
+      await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
+      await expect(page.locator("html")).not.toHaveClass(/vg-theme-loading/);
+      const [font, standIn] = await page.evaluate(async () => {
+        const lead = document.querySelector<HTMLElement>("main p.max-w-prose");
+        const pen = document.createElement("canvas").getContext("2d");
+        if (!lead || !pen) throw new Error("no lead, or no canvas");
+        const text = document.querySelector("main")?.textContent ?? "";
+        const out: { faces: number[]; widths: number[]; column: string }[] = [];
+        for (const family of getComputedStyle(document.body).fontFamily.split(",").slice(0, 2)) {
+          const faces: number[] = [];
+          const widths: number[] = [];
+          for (const weight of [400, 600, 700]) {
+            pen.font = `${weight} 100px ${family}`;
+            faces.push((await document.fonts.load(pen.font, text)).length);
+            widths.push(pen.measureText(text).width);
+          }
+          lead.style.fontFamily = family;
+          out.push({ faces, widths, column: getComputedStyle(lead).maxWidth });
+        }
+        return out;
+      });
+      if (!font || !standIn) throw new Error("the text has no stand-in");
+      expect(Math.min(...font.faces)).toBeGreaterThan(0);
+      expect(standIn.faces, "a font of this machine for each weight").toEqual([1, 1, 1]);
+      for (const [index, width] of standIn.widths.entries()) {
+        const ratio = width / (font.widths[index] ?? 0);
+        expect(Math.abs(ratio - 1), `${ratio.toFixed(3)} as wide`).toBeLessThan(0.015);
+      }
+      expect(standIn.column).toBe(font.column);
+    });
+  }
 });

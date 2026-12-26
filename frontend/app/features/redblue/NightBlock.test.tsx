@@ -715,7 +715,7 @@ describe("the night block", () => {
     failure.focus();
     act(() => handed.props?.onRetry());
     const landed = await waitFor(() => $("[data-playback='ok']"));
-    expect(document.activeElement).toBe(landed);
+    await waitFor(() => expect(document.activeElement).toBe(landed));
   });
 
   it("leaves the focus where the learner took it while the play was out", async () => {
@@ -897,7 +897,8 @@ describe("Áp dụng a way to stop it", () => {
     );
     await loaded();
     fireEvent.click(screen.getByRole("button", { name: NIGHT_VI.open }));
-    await waitFor(() => expect(document.querySelector("[data-playback='ok']")).not.toBeNull());
+    // The play has landed once it has the focus, an effect after it is drawn.
+    await waitFor(() => expect(document.activeElement).toBe($("[data-playback='ok']")));
     const apply = handed.props?.apply;
     if (!apply) throw new Error("no Áp dụng handed over");
     return { apply, calls, view };

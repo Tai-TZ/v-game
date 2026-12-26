@@ -2,13 +2,15 @@
 //
 //   node frontend/scripts/smoke-deploy.mjs https://v-game-theta.vercel.app
 //
-// Checks pages and the SPA fallback, the security headers, that only the public theme packs
-// are served, and that the API answers. The API may be asleep on a free plan, so /api/health
-// is retried for up to six minutes. Exits 1 with a list of failures.
+// Checks pages and the SPA fallback, the security headers, that each page's CSP allows its own
+// inline scripts, that only the public theme packs are served, and that the API answers. The API
+// may be asleep on a free plan, so /api/health is retried for up to six minutes. Exits 1 with a
+// list of failures.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { inlineScriptHashes } from "./security-headers.mjs";
 import { waitForApi } from "./wait-for-api.mjs";
 
 const base = new URL(process.argv[2] ?? process.env.BASE_URL ?? "");
@@ -45,15 +47,28 @@ check(
 check(home.headers.has("strict-transport-security"), "Strict-Transport-Security is set");
 check(home.headers.get("x-content-type-options") === "nosniff", "X-Content-Type-Options: nosniff");
 
-for (const pathname of ["/play", "/play/library"]) {
+// Each page the build wrote has a CSP of its own (scripts/security-headers.mjs), which must allow
+// its inline scripts: with one refused, the page is there to read and nothing in it works.
+const PAGES = [
+  ["/play", "data-scene-loader"],
+  ["/play/library", "Thư viện</h1>"],
+  ["/play/library/grounded-citation", "Thôi bịa điều luật</h1>"],
+  ["/play/khong-co", "Đang tải V-Game"], // no such page: the SPA fallback
+];
+for (const [pathname, wanted] of PAGES) {
   const page = await get(pathname);
-  check(page.status === 200, `GET ${pathname} -> ${page.status} (SPA fallback)`);
-  if (pathname === "/play") {
-    check(
-      (await page.text()).includes("data-scene-loader"),
-      "/play is prerendered with the loader",
-    );
-  }
+  const html = await page.text();
+  check(
+    page.status === 200 && html.includes(wanted),
+    `GET ${pathname} -> ${page.status}, ${wanted}`,
+  );
+  const allowed = page.headers.get("content-security-policy") ?? "";
+  const hashes = inlineScriptHashes(html);
+  const refused = hashes.filter((hash) => !allowed.includes(hash));
+  check(
+    hashes.length > 0 && refused.length === 0,
+    `${pathname}: its CSP allows ${hashes.length - refused.length}/${hashes.length} inline scripts`,
+  );
 }
 
 // Every pack in the repo that is not public must answer 404, so a brand-licensed pack never

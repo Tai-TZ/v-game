@@ -89,7 +89,11 @@ export function HubTopBar({ zones, onTalk, onRetry, night = null }: HubTopBarPro
   return (
     <>
       <div className="on-scene absolute top-4 left-4 z-20 flex gap-2 lg:top-6 lg:left-6">
-        <Link to="/" className={buttonClass("secondary", "max-sm:w-11 max-sm:px-0")}>
+        <Link
+          to="/"
+          prefetch="intent"
+          className={buttonClass("secondary", "max-sm:w-11 max-sm:px-0")}
+        >
           <ChevronLeftIcon />
           <span className="sr-only sm:not-sr-only">Về trang chủ</span>
         </Link>
@@ -100,6 +104,7 @@ export function HubTopBar({ zones, onTalk, onRetry, night = null }: HubTopBarPro
         <div className="on-scene absolute top-[68px] left-4 z-20 lg:top-[76px] lg:left-6">
           <Link
             to={`/play/${visit.zone}/${visit.level}`}
+            prefetch="intent"
             data-hub-continue=""
             className={buttonClass("secondary")}
           >
@@ -168,6 +173,7 @@ export function HubTopBar({ zones, onTalk, onRetry, night = null }: HubTopBarPro
           <li>
             <Link
               to="/play/so-on"
+              prefetch="intent"
               className="flex min-h-12 w-full items-center px-4 text-sm font-semibold hover:bg-subtle"
             >
               Mở sổ ôn
@@ -190,12 +196,16 @@ export function HubTopBar({ zones, onTalk, onRetry, night = null }: HubTopBarPro
               <li key={zone.id}>
                 <ZoneCard zone={zone} variant="compact">
                   {zone.location === "watchtower" && zone.status === "open" && night && (
-                    <p data-last-night="" className="mt-2 text-sm font-medium text-fg-muted">
+                    <p data-last-night="" className="mt-2 text-sm text-fg-muted">
                       {night}
                     </p>
                   )}
                   {zone.status === "open" && (
-                    <Link to={`/play/${zone.id}`} className={buttonClass("primary", "mt-4 w-full")}>
+                    <Link
+                      to={`/play/${zone.id}`}
+                      prefetch="intent"
+                      className={buttonClass("primary", "mt-4 w-full")}
+                    >
                       Vào {zone.name}
                     </Link>
                   )}

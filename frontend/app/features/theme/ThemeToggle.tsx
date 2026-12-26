@@ -26,7 +26,7 @@ export function ThemeToggle({ tone = "light", compact = false }: ThemeToggleProp
     <button
       type="button"
       onClick={cycleTheme}
-      className={`inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-sm border px-3 text-sm font-medium ${TONES[tone]}`}
+      className={`inline-flex h-11 min-w-11 items-center justify-center gap-2 rounded-sm border px-3 text-sm font-semibold ${TONES[tone]}`}
     >
       <svg aria-hidden="true" viewBox="0 0 20 20" className="size-4 shrink-0" fill="none">
         <circle cx="10" cy="10" r="7" stroke="currentColor" strokeWidth="1.5" />

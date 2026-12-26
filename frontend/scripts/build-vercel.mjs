@@ -1,18 +1,17 @@
 // Vercel build: runs the normal build, then writes Vercel's Build Output API layout
-// (.vercel/output), because Vercel ignores the _headers/_redirects files that
-// postbuild-csp.mjs writes for other hosts.
+// (.vercel/output).
 //
 // - Public deploys ship only the neutral town theme unless VITE_THEME_PACKS/VITE_DEFAULT_THEME
 //   say otherwise, so a brand-licensed pack is never published by forgetting an env var.
-// - Security headers (including the per-build CSP hashes) come from build/security-headers.json.
+// - Security headers (including each page's CSP hashes) come from build/security-headers.json.
 // - /api/* is proxied to VG_API_ORIGIN, so the API stays same-origin. connect-src adds two origins:
 //   Open-Meteo (the campus weather) and VG_API_ORIGIN itself, which the browser calls only to wake
 //   a sleeping API its host will not wake through the proxy (app/lib/wake.ts).
 // - Theme packs not listed in VITE_THEME_PACKS are left out of the deployment.
-// - The route table itself lives in scripts/vercel-routes.mjs (tested separately): /play gets
-//   its pre-rendered page, /assets is immutable for a year, /themes, /models and /runs are
-//   cached for a day, unknown /assets and /themes paths answer 404, and every other path gets
-//   the SPA fallback.
+// - The route table itself lives in scripts/vercel-routes.mjs (tested separately): every
+//   pre-rendered page gets its own HTML and CSP, /assets is immutable for a year, /themes, /models
+//   and /runs are cached for a day, unknown /assets and /themes paths answer 404, and every other
+//   path gets the SPA fallback.
 import { execSync } from "node:child_process";
 import { cp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -44,14 +43,10 @@ execSync("npm run build", { cwd: root, stdio: "inherit", env });
 const packs = env.VITE_THEME_PACKS.split(",")
   .map((id) => id.trim())
   .filter(Boolean);
-const HOST_FILES = new Set(["_headers", "_redirects"]);
 
 await rm(outDir, { recursive: true, force: true });
 await mkdir(staticDir, { recursive: true });
-await cp(clientDir, staticDir, {
-  recursive: true,
-  filter: (source) => !HOST_FILES.has(path.basename(source)),
-});
+await cp(clientDir, staticDir, { recursive: true });
 
 if (packs.length > 0) {
   const themesDir = path.join(staticDir, "themes");

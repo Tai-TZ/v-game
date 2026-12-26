@@ -122,6 +122,28 @@ export async function mockApi(
 export const serveSiteContent = (page: Page) =>
   page.route("**/content/**", (route) => route.continue());
 
+/**
+ * Goes to `to` as a link in the app does, so the page asks for its content and the mocks above
+ * decide what it sees. A page the build wrote (react-router.config.ts) has its content in its HTML:
+ * opened by its address it asks for nothing, whatever a test mocks.
+ */
+export async function goInApp(page: Page, to: string) {
+  await page.goto("/play/so-on");
+  await page.evaluate((path) => {
+    const { __reactRouterDataRouter: router } = window as unknown as {
+      __reactRouterDataRouter: { navigate: (to: string) => Promise<void> };
+    };
+    void router.navigate(path);
+  }, to);
+}
+
+/** What a page says under its title while the HTML the build wrote is all there is of it. */
+const OPENING = /^Đang (tải|mở) (V-Game|khu|màn|bài|sổ ôn)/;
+
+/** Waits until the app has the page, and has drawn the whole of it. */
+export const whole = (page: Page) =>
+  expect(page.getByRole("status").filter({ hasText: OPENING })).toHaveCount(0);
+
 /** The browser fetches the weather from Open-Meteo itself (useSkyClock). */
 export const OPEN_METEO = "**/api.open-meteo.com/**";
 /** Open-Meteo allows any origin; a mocked cross-origin reply needs the same header to be read. */
@@ -175,12 +197,34 @@ export async function fulfillWeather(
  * the hub's display mode pinned to "Cố định ban ngày", so no test depends on the hour CI runs at
  * (campus v0.4 W0.5). `hubDisplay: "live"` (test.use) follows the clock instead; the
  * init script only fills an empty slot, so a choice made in the test survives a reload.
+ *
+ * `page.goto` and `page.reload` come back once the page is `whole`: in the HTML the build wrote its
+ * title is seen before the app is up, and so are buttons that do nothing yet. A test about that
+ * moment asks for it with `waitUntil`.
  */
 export const test = base.extend<{
   consoleErrors: string[];
   hubDisplay: "day" | "live";
   hubSky: undefined;
 }>({
+  page: async ({ page, javaScriptEnabled }, provide) => {
+    const goto = page.goto.bind(page);
+    const reload = page.reload.bind(page);
+    const settle = async (waitUntil?: string) => {
+      if (javaScriptEnabled && waitUntil === undefined) await whole(page);
+    };
+    page.goto = async (url, options) => {
+      const answer = await goto(url, options);
+      await settle(options?.waitUntil);
+      return answer;
+    };
+    page.reload = async (options) => {
+      const answer = await reload(options);
+      await settle(options?.waitUntil);
+      return answer;
+    };
+    await provide(page);
+  },
   hubDisplay: ["day", { option: true }],
   hubSky: [
     async ({ page, hubDisplay }, provide) => {

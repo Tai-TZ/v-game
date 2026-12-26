@@ -799,7 +799,8 @@ test.describe("workbench", () => {
   test("comes back to the diagnosis after 'Xem câu' on a level opened by its own link", async ({
     page,
   }) => {
-    // The first page of a visit: its history entry and the hash's both have the key "default".
+    // The first page of a visit: its history entry has the key the page's own HTML gave it, and
+    // the hash's has the key "default" (lib/scroll.ts).
     const diagnosis = [
       { case: "lib-l1-v01", flag: "llm.cite_missing", message_vi: "Câu #1 không trích nguồn." },
     ];

@@ -1,4 +1,4 @@
-import { DATA_KINDS_LESSON } from "./registry";
+import { DATA_KINDS_LESSON, type MicroIntro, type MicroLesson } from "./registry";
 
 /**
  * Bài vi mô "Ba loại dữ liệu" (research/lesson-visualization: Thư viện, trước L1; course Day 7,
@@ -190,4 +190,6 @@ export function gradeSort(picks: Readonly<Partial<Record<string, PlaceId>>>): So
 export const DATA_KINDS = {
   ...DATA_KINDS_LESSON,
   lead: "Trợ lý ở quầy Thư viện cần chín thứ dữ liệu. Mỗi thứ nên để ở đâu?",
-} as const;
+  terms: ["agent"],
+  how: "Chọn một nơi cho mỗi thẻ, rồi kiểm tra.",
+} as const satisfies MicroLesson & MicroIntro;

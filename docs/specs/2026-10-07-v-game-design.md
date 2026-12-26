@@ -125,7 +125,7 @@ Hình thức bàn thợ chưa chốt. Phần 3 thiết kế canvas nối khối 
 
 ### 8.1 Frontend
 
-Vite + React 19 + TypeScript, dạng SPA. React Router 8 ở framework mode với `ssr: false`, riêng landing page được prerender. Cảnh 3D dùng react-three-fiber + drei; state dùng Zustand; React Flow làm chế độ xem "blueprint" dự phòng. Xem [ADR 0001](../adr/0001-frontend-stack.md).
+Vite + React 19 + TypeScript, dạng SPA. React Router 8 ở framework mode với `ssr: false`; mọi trang có địa chỉ biết trước lúc build được dựng sẵn HTML (sửa 2026-12-25, trước đó chỉ landing page). Cảnh 3D dùng react-three-fiber + drei; state dùng Zustand; React Flow làm chế độ xem "blueprint" dự phòng. Xem [ADR 0001](../adr/0001-frontend-stack.md).
 
 ### 8.2 Backend
 

@@ -2,6 +2,8 @@ import { cleanup, render } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { hydratePage, removePages } from "~/test-hydrate";
+
 import { useRecordVisit } from "./useRecordVisit";
 import { readVisit } from "./visit";
 
@@ -19,6 +21,7 @@ function show(entry: string, zone: string | null, level: string | null) {
 
 afterEach(() => {
   cleanup();
+  removePages();
   window.localStorage.clear();
 });
 
@@ -36,5 +39,15 @@ describe("useRecordVisit", () => {
   it("writes nothing on the projector", () => {
     show("/play/library/chunk-tuning?chieu=1", "library", "chunk-tuning");
     expect(readVisit()).toBeNull();
+  });
+
+  // The mode is off while React takes the build's HTML over, and an effect of that first commit
+  // would already have written the visit.
+  it("writes nothing on the projector from a page the build wrote, and does off it", async () => {
+    const level = <Level zone="library" level="chunk-tuning" />;
+    await hydratePage(level, "/play/library/chunk-tuning?chieu=1");
+    expect(readVisit()).toBeNull();
+    await hydratePage(level, "/play/library/chunk-tuning");
+    expect(readVisit()).toMatchObject({ zone: "library", level: "chunk-tuning" });
   });
 });

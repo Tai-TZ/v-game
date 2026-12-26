@@ -82,7 +82,7 @@ export function GuessSlip({
       </p>
 
       <fieldset>
-        <legend className="text-sm font-medium">Đạt mấy/{total}?</legend>
+        <legend className="text-sm font-semibold">Đạt mấy/{total}?</legend>
         <div className="mt-2 flex flex-wrap gap-1">
           {Array.from({ length: total + 1 }, (_, n) => (
             <Chip
@@ -99,7 +99,7 @@ export function GuessSlip({
 
       {(ASKS[level.id] ?? []).map((ask) => (
         <fieldset key={ask.id} data-ask={ask.id}>
-          <legend className="text-sm font-medium">{ask.legend}</legend>
+          <legend className="text-sm font-semibold">{ask.legend}</legend>
           <div className="mt-2 flex flex-wrap gap-1">
             {ask.options.map((option, index) => (
               <Chip
@@ -120,7 +120,7 @@ export function GuessSlip({
         const own = slip.bets[sample.id];
         return (
           <fieldset key={sample.id}>
-            <legend className="text-sm font-medium">Câu #{n} · Câu mẫu</legend>
+            <legend className="text-sm font-semibold">Câu #{n} · Câu mẫu</legend>
             <p className="mt-1 line-clamp-2 text-sm text-fg-muted">{sample.question}</p>
             <div className="mt-2 flex flex-wrap gap-1">
               {[true, false].map((pass) => (
@@ -159,7 +159,7 @@ export function GuessSlip({
 
       {others.length > 0 && (
         <fieldset>
-          <legend className="text-sm font-medium">Câu nào trượt?</legend>
+          <legend className="text-sm font-semibold">Câu nào trượt?</legend>
           <p className="text-xs text-fg-muted">Câu ẩn và câu bẫy chỉ hiện số.</p>
           <div className="mt-2 flex flex-wrap gap-1">
             {others.map((n) => (

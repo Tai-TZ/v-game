@@ -54,7 +54,7 @@ describe("on the projector", () => {
   it("does not show the teacher's last result on the projected page", () => {
     saveMicro(lesson.id, 4, 5);
     const page = (
-      <MicroFrame lesson={lesson} lead="lead" how="Làm đi.">
+      <MicroFrame lesson={{ ...lesson, lead: "lead", terms: [], how: "Làm đi." }}>
         <p>body</p>
       </MicroFrame>
     );

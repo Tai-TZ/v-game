@@ -91,6 +91,13 @@
     "IBM Plex Mono", "Plex Mono Fallback", "Plex Mono Fallback Win", ui-monospace, monospace;
 
   /*
+   * The reading column (max-w-prose). Tailwind's follows the font, 65 times the width of its "0":
+   * less in the stand-in a page shows first, so its paragraphs broke their lines again as the
+   * font arrived. 44em is that width in the town pack's text font, whatever font is on screen.
+   */
+  --max-width-prose: 44em;
+
+  /*
    * Display scale (art §8.1 covers 12-18 and 30/36; these name the two steps above it so no
    * page reaches for a raw text-5xl again). Vietnamese stacks diacritics above and below the
    * x-height, so every step here carries more leading than Tailwind's default for its size:

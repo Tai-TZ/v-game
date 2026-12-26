@@ -1,9 +1,12 @@
 import { useCallback, useEffect } from "react";
 import { useSearchParams } from "react-router";
 
+import { useHydrated } from "~/lib/useHydrated";
+
 /**
  * Projector mode (roadmap-v0.4 B7, lesson-plan appendix R1-R10): `?chieu=1` on a zone page or a
  * level. Read from the URL every time and never stored, so the next visit opens normally (R1).
+ * Off until a pre-rendered page has hydrated: its HTML is one for every query.
  */
 export const PROJECTOR_PARAM = "chieu";
 
@@ -15,7 +18,7 @@ export const PROJECTOR_SHARE = 40;
 
 export function useProjector(): { on: boolean; exit: () => void } {
   const [params, setParams] = useSearchParams();
-  const on = params.get(PROJECTOR_PARAM) === "1";
+  const on = useHydrated() && params.get(PROJECTOR_PARAM) === "1";
   const exit = useCallback(() => {
     setParams(
       (current) => {

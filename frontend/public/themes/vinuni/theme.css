@@ -38,9 +38,58 @@
     U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
+/*
+ * What the text shows until its font arrives (font-display: swap), as wide as the font itself so
+ * that no line breaks elsewhere when it does. size-adjust is the font's width over the local
+ * one's, in em per letter of the game's own text: 0.4977, 0.5132 and 0.5221 at 400, 600 and 700
+ * over Arial's 0.4446 and Arial Bold's 0.4780 (Liberation Sans is made as wide as Arial). Each
+ * override is the font's ascent or descent, 0.968 and 0.251, divided by it. Android has no
+ * Arial; its Roboto is 0.4381. e2e/type.spec.ts holds the widths together.
+ */
+@font-face {
+  font-family: "Montserrat Fallback";
+  font-weight: 400;
+  src: local("Arial"), local("Liberation Sans");
+  size-adjust: 111.93%;
+  ascent-override: 86.48%;
+  descent-override: 22.42%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Montserrat Fallback";
+  font-weight: 600;
+  src: local("Arial Bold"), local("Liberation Sans Bold");
+  size-adjust: 107.35%;
+  ascent-override: 90.18%;
+  descent-override: 23.38%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Montserrat Fallback";
+  font-weight: 700;
+  src: local("Arial Bold"), local("Liberation Sans Bold");
+  size-adjust: 109.22%;
+  ascent-override: 88.63%;
+  descent-override: 22.98%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Montserrat Fallback Android";
+  font-weight: 400;
+  src: local("Roboto"), local("Roboto Regular"), local("Roboto-Regular");
+  size-adjust: 113.6%;
+  ascent-override: 85.21%;
+  descent-override: 22.1%;
+  line-gap-override: 0%;
+}
+
 :root[data-theme="vinuni"] {
-  --vg-font: "Montserrat Variable", "Segoe UI", Arial, sans-serif;
-  --vg-font-display: "Montserrat Variable", "Segoe UI", Arial, sans-serif;
+  --vg-font:
+    "Montserrat Variable", "Montserrat Fallback", "Montserrat Fallback Android", "Segoe UI", Arial,
+    sans-serif;
+  --vg-font-display:
+    "Montserrat Variable", "Montserrat Fallback", "Montserrat Fallback Android", "Segoe UI", Arial,
+    sans-serif;
 
   --vg-ink: #0b2a4d;
   --vg-ink-soft: #103e70;

@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
+import { RestoreScroll } from "~/components/RestoreScroll";
 import { buttonClass } from "~/components/ui/button";
 import { glossaryHref, termById } from "~/features/glossary/terms";
 import { useProjector } from "~/features/projector/projector";
 import { NOTEBOOK_VI } from "~/features/redblue/copy";
 import type { Zone } from "~/features/zones/schema";
+import { useHydrated } from "~/lib/useHydrated";
 
 import {
   buildNotebook,
@@ -90,6 +92,7 @@ function LevelCard({ zoneId, level }: { zoneId: string; level: NotebookLevel }) 
                   <li key={term.id}>
                     <Link
                       to={glossaryHref(term.id)}
+                      prefetch="intent"
                       className="inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
                     >
                       {term.term}
@@ -103,6 +106,7 @@ function LevelCard({ zoneId, level }: { zoneId: string; level: NotebookLevel }) 
       </dl>
       <Link
         to={`/play/${zoneId}/${level.id}`}
+        prefetch="intent"
         aria-label={`Vào màn ${level.title}`}
         className={buttonClass("secondary", "mt-4 w-full sm:w-auto")}
       >
@@ -164,7 +168,7 @@ function Notebook({ zones }: { zones: readonly Zone[] }) {
       <section data-notebook-empty="" className="mt-8 vg-card bg-subtle p-5">
         <h2 className="text-lg font-semibold">{NOTEBOOK_COPY.emptyTitle}</h2>
         <p className="mt-1 max-w-prose text-fg-muted">{NOTEBOOK_COPY.emptyBody}</p>
-        <Link to="/play" className={buttonClass("primary", "mt-5")}>
+        <Link to="/play" prefetch="intent" className={buttonClass("primary", "mt-5")}>
           {NOTEBOOK_COPY.enter}
         </Link>
       </section>
@@ -189,8 +193,28 @@ function Notebook({ zones }: { zones: readonly Zone[] }) {
   );
 }
 
+/**
+ * Still blocks (no shimmer, art §9.4) where the record goes, in the HTML the build writes: the
+ * record is this browser's, and so is the mode that hides it. A screen tall at least, so the
+ * footer is not seen moving when the record arrives.
+ */
+function RecordOpening() {
+  return (
+    <>
+      <div aria-hidden="true" className="mt-10 min-h-dvh space-y-4">
+        <div className="h-28 rounded-md bg-subtle" />
+        <div className="h-28 rounded-md bg-subtle" />
+      </div>
+      <p role="status" className="sr-only">
+        Đang tải sổ ôn
+      </p>
+    </>
+  );
+}
+
 /** `/play/so-on`: the player's own record, level by level. Never shown in projector mode. */
 export function NotebookPage({ data, onRetry }: { data: NotebookData; onRetry: () => void }) {
+  const hydrated = useHydrated();
   const projector = useProjector().on;
   return (
     <PageFrame back="/play" backLabel={NOTEBOOK_COPY.back}>
@@ -203,8 +227,13 @@ export function NotebookPage({ data, onRetry }: { data: NotebookData; onRetry: (
         <>
           <p className="mt-3 max-w-prose text-lg text-fg-muted">{NOTEBOOK_COPY.lead}</p>
           <p className="mt-2 text-sm font-semibold">{NOTEBOOK_COPY.local}</p>
-          {data.ok ? (
-            <Notebook zones={data.zones} />
+          {!hydrated ? (
+            <RecordOpening />
+          ) : data.ok ? (
+            <>
+              <Notebook zones={data.zones} />
+              <RestoreScroll />
+            </>
           ) : (
             <div role="alert" className="mt-8 vg-card bg-warning-tint p-5">
               <h2 className="text-base font-semibold text-fg">{NOTEBOOK_COPY.loadFailed}</h2>
@@ -216,21 +245,6 @@ export function NotebookPage({ data, onRetry }: { data: NotebookData; onRetry: (
           )}
         </>
       )}
-    </PageFrame>
-  );
-}
-
-export function NotebookSkeleton() {
-  return (
-    <PageFrame back="/play" backLabel={NOTEBOOK_COPY.back}>
-      <div aria-hidden="true" className="space-y-4">
-        <div className="h-9 w-40 rounded-sm bg-subtle" />
-        <div className="h-28 rounded-md bg-subtle" />
-        <div className="h-28 rounded-md bg-subtle" />
-      </div>
-      <p role="status" className="sr-only">
-        Đang tải sổ ôn
-      </p>
     </PageFrame>
   );
 }

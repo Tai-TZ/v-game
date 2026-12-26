@@ -1,7 +1,6 @@
 import { useId, useState } from "react";
 
 import { CHIP } from "~/components/ui/chip";
-import { TermText } from "~/features/glossary/Term";
 
 import {
   CheckRow,
@@ -54,11 +53,7 @@ export function ToolRiskPage() {
   const verdictOf = (cardId: string) => grade?.cards.find((c) => c.id === cardId)?.verdict;
 
   return (
-    <MicroFrame
-      lesson={TOOL_RISK}
-      lead={<TermText text={TOOL_RISK.lead} ids={["agent"]} />}
-      how="Chọn một mức cho mỗi việc, rồi kiểm tra."
-    >
+    <MicroFrame lesson={TOOL_RISK}>
       <ol ref={controls} className="mt-8 space-y-4">
         {CARDS.map((card, index) => {
           const verdict = verdictOf(card.id);

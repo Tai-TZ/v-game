@@ -2,11 +2,16 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderLesson } from "~/features/micro/test-render";
+import { buildHtml, hydratePage, removePages } from "~/test-hydrate";
 
 import { ALPHABETICAL, filterTerms, GlossaryPage } from "./GlossaryPage";
 import { TERMS } from "./terms";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  removePages();
+  vi.restoreAllMocks();
+});
 
 /** The page's own status line (the frame has an empty one for the loading bar). */
 const count = () => {
@@ -147,5 +152,60 @@ describe("the glossary page", () => {
   it("does not jump, and does not fail, for a #id it has no entry for", () => {
     renderLesson(<GlossaryPage />, "/play/tu-dien#khong-co");
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe("the glossary the build writes into its page", () => {
+  beforeEach(() => {
+    Element.prototype.scrollIntoView = scrollIntoView;
+  });
+  const at = "/play/tu-dien";
+
+  it("is the whole list, in order, with nothing the CSP would refuse", async () => {
+    const page = document.createElement("div");
+    page.innerHTML = await buildHtml(<GlossaryPage />, at);
+    expect(page.querySelector("h1")?.textContent).toBe("Từ điển một chạm");
+    expect(page.querySelector("main")?.textContent).toContain("Những từ chính của game");
+    expect([...page.querySelectorAll("[data-entry]")].map((entry) => entry.id)).toEqual(
+      ids(ALPHABETICAL),
+    );
+    expect(page.querySelector("[style]")).toBeNull();
+  });
+
+  it("is what React draws there first, whatever the address adds", async () => {
+    for (const url of [at, `${at}#top-k`, `${at}?chieu=1#top-k`]) {
+      const { container, complaints } = await hydratePage(<GlossaryPage />, url);
+      expect(complaints, url).toEqual([]);
+      const current = container.querySelector("[data-current='true']")?.id ?? null;
+      expect(current, url).toBe(url === at ? null : "top-k");
+    }
+  });
+
+  // The page can be read, and typed in, before its code is here.
+  it("filters by what was typed while the page was still loading", async () => {
+    const { container } = await hydratePage(<GlossaryPage />, at, {
+      before: (page) => {
+        const box = page.querySelector("input");
+        if (box) box.value = "rrf";
+      },
+    });
+    expect([...container.querySelectorAll("[data-entry]")].map((entry) => entry.id)).toEqual([
+      "phau",
+    ]);
+    expect(container.querySelector("input")?.value).toBe("rrf");
+  });
+
+  // A browser may know no Vietnamese rules: the list must not depend on them, or it would not be
+  // the one in the HTML.
+  it("keeps its order in a browser that sorts by other rules", async () => {
+    vi.spyOn(String.prototype, "localeCompare").mockImplementation(function (
+      this: string,
+      other: string,
+    ) {
+      return this < other ? 1 : -1;
+    });
+    vi.resetModules();
+    const elsewhere = await import("./GlossaryPage");
+    expect(ids(elsewhere.ALPHABETICAL)).toEqual(ids(ALPHABETICAL));
   });
 });

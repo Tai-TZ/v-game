@@ -194,7 +194,7 @@ export function NightRun({
         // away under it, still there to open, so the two lists do not read as one long one.
         (ended ? (
           <details className="group mt-4" data-run-log-folded="">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold [&::-webkit-details-marker]:hidden">
               <ChevronDownIcon />
               {RUN_VI.log}
             </summary>
@@ -202,7 +202,7 @@ export function NightRun({
           </details>
         ) : (
           <div className="mt-4">
-            <p className="text-sm font-medium">{RUN_VI.log}</p>
+            <p className="text-sm font-semibold">{RUN_VI.log}</p>
             {log}
           </div>
         ))}
@@ -293,7 +293,7 @@ export function TrackView({
 }) {
   return (
     <div className="mt-4">
-      <p id={label} className="text-xs font-medium text-fg-muted chieu:text-sm">
+      <p id={label} className="text-xs font-semibold text-fg-muted chieu:text-sm">
         {RUN_VI.track}
       </p>
       <ol aria-labelledby={label} className="mt-1 flex max-w-2xl flex-wrap gap-2">

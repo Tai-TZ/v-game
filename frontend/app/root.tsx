@@ -32,7 +32,8 @@ export async function loader() {
 
 /**
  * That data never changes while the app runs. Saying so keeps a prefetching link from asking for
- * "<page>.data" as well, which no level has: production answers it with the whole fallback page.
+ * "<page>.data" as well: it would hold nothing new, and an address the build wrote no page for has
+ * no such file, so production answers with the whole fallback page.
  */
 export const shouldRevalidate = () => false;
 

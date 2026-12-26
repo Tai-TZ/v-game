@@ -1,10 +1,12 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
 import { findMicro, microHref } from "~/features/micro/registry";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
+import { hashId } from "~/lib/scroll";
+import { useHydrated } from "~/lib/useHydrated";
 
 import { namesOf } from "./match";
 import { TERMS, type GlossaryTerm } from "./terms";
@@ -16,19 +18,26 @@ import { TERMS, type GlossaryTerm } from "./terms";
 const fold = (text: string) =>
   text.normalize("NFD").toLowerCase().replace(/\p{M}/gu, "").replace(/đ/g, "d");
 
-/** The id a `#hash` asks for; "" for none, and for a hash that is not valid percent-encoding. */
-function hashId(hash: string): string {
-  try {
-    return decodeURIComponent(hash.slice(1));
-  } catch {
-    return "";
-  }
-}
+/** ă, â, đ, ê, ô, ơ and ư are letters of their own; a tone is not. */
+const ALPHABET = "aăâbcdđeêfghijklmnoôơpqrstuưvwxyz";
+const TONES = /[\u0300\u0301\u0303\u0309\u0323]/g;
 
-/** Every term, A to Z in Vietnamese order. */
-export const ALPHABETICAL: readonly GlossaryTerm[] = [...TERMS].sort((a, b) =>
-  a.term.localeCompare(b.term, "vi"),
-);
+/** `text` with each letter as its place in the alphabet, and whatever is not one before them all. */
+const sortKey = (text: string) =>
+  Array.from(text.toLowerCase().normalize("NFD").replace(TONES, "").normalize("NFC"), (char) =>
+    String.fromCharCode(ALPHABET.indexOf(char) + 1),
+  ).join("");
+
+/**
+ * Every term, A to Z in Vietnamese order. Not `localeCompare`: the build writes this list into
+ * the page's HTML, and a browser that sorts by other rules would have to draw it all again.
+ */
+export const ALPHABETICAL: readonly GlossaryTerm[] = TERMS.map((term) => ({
+  term,
+  key: sortKey(term.term),
+}))
+  .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+  .map(({ term }) => term);
 
 /** The terms whose name or other name contains what was typed (marks and case ignored). */
 export function filterTerms(query: string): readonly GlossaryTerm[] {
@@ -56,6 +65,7 @@ function Entry({ term, current }: { term: GlossaryTerm; current: boolean }) {
       {lesson && (
         <ProjectorLink
           to={microHref(lesson)}
+          prefetch="intent"
           className="mt-1 inline-flex min-h-11 items-center font-semibold text-brand underline underline-offset-4"
         >
           Làm bài khởi động: {lesson.title}
@@ -68,14 +78,19 @@ function Entry({ term, current }: { term: GlossaryTerm; current: boolean }) {
 /** `/play/tu-dien`: the glossary on one page, with a box that narrows it as you type. */
 export function GlossaryPage() {
   const inputId = useId();
+  const box = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const shown = useMemo(() => filterTerms(query), [query]);
+  // The page can be typed in before its code is here.
+  useEffect(() => {
+    if (box.current) setQuery(box.current.value);
+  }, []);
 
-  // A link with `#<id>` lands on the word. The page is drawn by the client, so the browser's own
-  // jump has nothing to find on a first visit, and a router link never moves `:target`: the
-  // highlight follows the location's hash instead.
+  // A link with `#<id>` lands on the word. The browser's own jump finds it only in the HTML the
+  // build wrote (which knows no hash), and a router link never moves `:target`: the highlight
+  // follows the location's hash instead.
   const { hash } = useLocation();
-  const wanted = hashId(hash);
+  const wanted = useHydrated() ? hashId(hash) : "";
   useEffect(() => {
     if (wanted === "") return;
     const entry = document.getElementById(wanted);
@@ -97,6 +112,7 @@ export function GlossaryPage() {
           Lọc theo từ
         </label>
         <input
+          ref={box}
           id={inputId}
           type="search"
           autoComplete="off"

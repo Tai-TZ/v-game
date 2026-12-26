@@ -1,12 +1,18 @@
-import { describe, expect, it, vi } from "vitest";
+import * as v from "valibot";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { LevelPageData } from "~/features/workbench/api";
 import { starterBench } from "~/features/workbench/bench";
 import { testEnv } from "~/features/workbench/test-fixtures";
 
+import { ZoneListResponseSchema, ZoneSchema } from "~/features/zones/schema";
+import { readContent } from "~/lib/content.server";
 import { WAKE_EVERY_MS } from "~/lib/wake";
+import { siteWithSleepingApi } from "~/test-site";
 
-import { clientLoader, meta } from "./play-level";
+import { clientLoader, loader, meta } from "./play-level";
+
+afterEach(() => vi.unstubAllGlobals());
 
 /** The tab's title for each thing `/play/:zoneId/:levelId` can show. */
 const titleOf = (loaderData: LevelPageData) => {
@@ -103,5 +109,34 @@ describe("the level route's loader", () => {
     expect((await load("library", "grounded-citation")).kind).toBe("error");
     expect((await load("library", "ops-rush-hour")).kind).toBe("error");
     expect(fetch).toHaveBeenCalled();
+  });
+});
+
+describe("the level route's page at build time", () => {
+  const args = (zoneId: string, levelId: string) =>
+    ({ params: { zoneId, levelId } }) as unknown as Parameters<typeof loader>[0];
+
+  // Both hand the page the same data, so a page opened by its address and one reached by a link
+  // are the same page.
+  it("carries what the browser would have loaded, for every level there is", async () => {
+    siteWithSleepingApi();
+    const kinds = new Set<string>();
+    const { zones } = await readContent("/zones", ZoneListResponseSchema);
+    for (const { id } of zones) {
+      const { levels } = await readContent(`/zones/${id}`, v.pick(ZoneSchema, ["levels"]));
+      for (const level of levels) {
+        const built = await loader(args(id, level.id));
+        expect(built, level.id).toEqual(
+          await clientLoader(args(id, level.id) as unknown as Parameters<typeof clientLoader>[0]),
+        );
+        kinds.add(built.kind);
+      }
+    }
+    expect([...kinds].toSorted()).toEqual(["coming-soon", "ready", "simulation"]);
+  });
+
+  it("stops the build rather than write a page that says it failed", async () => {
+    await expect(loader(args("library", "khong-co"))).rejects.toThrow("/play/library/khong-co");
+    await expect(loader(args("market", "chunk-tuning"))).rejects.toThrow("not-found");
   });
 });

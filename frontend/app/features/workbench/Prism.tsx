@@ -49,7 +49,7 @@ export function Prism({
 
   return (
     <fieldset data-param="system_prompt">
-      <legend className="text-sm font-medium">
+      <legend className="text-sm font-semibold">
         Lăng kính · Dặn dò · <code className="font-mono text-xs">system_prompt</code>
       </legend>
 

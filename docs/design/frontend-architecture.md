@@ -4,16 +4,18 @@
 - **Sửa 2026-10-08:** thêm §8 (luật trực quan hoá, [roadmap-v0.4](roadmap-v0.4.md) N23); §1–§7 giữ nguyên.
 - **Sửa 2026-10-09 (v0.4, bộ nhân vật):** §1 thêm `scene/cast.ts` và `public/models/cast.json`; §3 cập nhật draw call, tam giác và mức chặn.
 - **Sửa 2026-12-24:** thêm §4.1 (màn mô phỏng dùng chung khung).
+- **Sửa 2026-12-25:** thêm §1.1 (trang dựng sẵn HTML); §8.5 ghi CSP riêng từng trang.
 - **Nguồn:** [build-brief-v0.1.md](build-brief-v0.1.md), [art-direction.md](art-direction.md).
 
 ## 1. Sơ đồ module
 
 ```
 app/
+├─ prerender.ts           danh sách trang dựng sẵn lúc build (§1.1)
 ├─ routes/
 │  ├─ home.tsx            trang chủ (pre-render)
 │  ├─ play.tsx            hub: clientLoader (?at=, zones promise), HUD, lazy CampusScene
-│  └─ play-zone.tsx       trang khu: clientLoader → ZonePageData, HydrateFallback = khung tải
+│  └─ play-zone.tsx       trang khu: loader (lúc build) và clientLoader (bấm link) → ZonePageData
 ├─ features/
 │  ├─ campus/             (không import three, trừ scene/)
 │  │  ├─ layout.ts        nguồn toạ độ duy nhất (D9): SITES, TREES (39), OBSTACLES, arrival
@@ -47,6 +49,41 @@ app/
 │  └─ theme/              manifest, ThemeProvider, ThemeToggle (h-11, biến thể `surface`)
 └─ lib/                   api.getJson, useMediaQuery, useSettled/useDelayedFlag
 ```
+
+### 1.1 Trang dựng sẵn HTML
+
+Mọi trang có địa chỉ biết trước lúc build đều có tệp HTML riêng, để tiêu đề và lời dẫn thật hiện ra
+trước khi JS tải xong. `app/prerender.ts` lấy danh sách từ `public/content` và danh sách bài khởi
+động, nên khu hay màn mới tự có mặt. Địa chỉ khác chạy qua `__spa-fallback.html`.
+
+- **Dữ liệu.** `loader` chỉ chạy lúc build, đọc `public/content` bằng `lib/content.server.ts`; dữ liệu
+  nằm trong HTML. Mở trang bằng địa chỉ thì `clientLoader` không chạy và không tải nội dung lần nữa,
+  nên lời gọi đánh thức API nằm trong effect của route. Bấm link trong app thì `clientLoader` chạy
+  như trước. Riêng bài khởi động bật `clientLoader.hydrate`, vì phần thân của bài là một chunk riêng.
+- **Phần nào nằm trong HTML.** Đầu trang thật, rồi khối đứng yên ở chỗ sẽ thay đổi theo người chơi.
+  Lúc build không có `localStorage`, `?chieu=1` hay `#neo`: phần nào đọc chúng phải chờ `useHydrated()`
+  (`lib/useHydrated.ts`), nếu không React sẽ báo lệch và vẽ lại trang. `app/test-hydrate.tsx` dựng một
+  trang như build rồi hydrate nó, và gom mọi lời phàn nàn của React.
+- **Đầu trang đứng yên khi app nhận trang.** Người đọc có thể đã mở một mục hay đang đứng ở một link
+  trước lúc JS tới. Ở trang khu, bàn thợ và sổ ôn chỉ khối đứng yên được thay; đầu trang giữ nguyên
+  phần tử, nên mục đã mở không tự đóng và focus không mất. Màn mô phỏng tự vẽ cả trang: đầu trang của
+  HTML ở lại cho tới khi chunk của màn đã có (`useDeferredValue` trong `play-level.tsx`).
+- **Chế độ chiếu.** Một script nhỏ trong HTML (`ProjectorFirstPaint`) đặt cỡ chữ của phòng ngay từ lần
+  vẽ đầu. Sau đó `useProjectorClass` giữ lớp này.
+- **Phần thân là chunk riêng** (màn mô phỏng, bài khởi động). `scripts/preload-pages.mjs` ghi tên chunk
+  đó vào HTML sau khi build, nên nó tải cùng lúc với app thay vì đợi app chạy rồi mới bắt đầu.
+- **Font dự phòng.** Chữ hiện ra trước khi font tới, bằng một font có sẵn trên máy được chỉnh cho rộng
+  bằng font thật (`size-adjust` trong `theme.css` của từng gói), để lúc font tới dòng không ngắt lại.
+  Cột chữ `max-w-prose` rộng 44em. Đừng đo cột bằng `ch`: đơn vị này đổi theo font đang hiện.
+  `e2e/type.spec.ts` đo cả hai trong trình duyệt.
+- **Chỗ đang đọc.** HTML ngắn hơn trang thật, và React Router không đặt lại chỗ cuộn cho trang nó
+  không tự vẽ. `RestoreScroll` làm việc đó một lần, sau khi cả trang hiện ra. Trang có đủ nội dung ngay
+  trong HTML (từ điển) thì script của React Router ở cuối HTML làm việc đó.
+- **Route mới** có `loader` thì phải có ít nhất một trang dựng sẵn; `headers` và `action` không dùng
+  được với `ssr: false`.
+- **E2E.** Mở thẳng địa chỉ thì mock của API nội dung không còn tác dụng; bài nào cần đổi nội dung thì
+  vào trang bằng `goInApp` (`e2e/fixtures.ts`). Tiêu đề và nút hiện ra trước khi app dùng được, nên
+  `page.goto` ở đó chỉ trả về khi app đã nhận trang; bài xét lúc trước đó thì truyền `waitUntil`.
 
 ## 2. Luồng dữ liệu
 
@@ -258,6 +295,11 @@ img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'non
 form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 ```
 
+Từ 2026-12-25 mỗi trang dựng sẵn có header CSP riêng, chỉ mang hash của các script trong HTML của
+chính nó; mọi địa chỉ khác mang CSP của `__spa-fallback.html`. Các chỉ thị còn lại giống nhau.
+`scripts/security-headers.mjs` tính, `scripts/vercel-routes.mjs` viết thành luật của Vercel, và
+`scripts/smoke-deploy.mjs` kiểm trên site đã deploy.
+
 Không có `worker-src`, `'unsafe-eval'`, `'wasm-unsafe-eval'` hay `'unsafe-inline'`. Hành vi đo bằng mã
 chạy trong trang trên Chrome 152 (2026-10-08), ghi kèm chỉ thị bị vi phạm:
 
@@ -304,5 +346,6 @@ Hoạt cảnh nhân vật và khối đạt/trượt làm bằng CSS keyframes t
 | Trần route bàn thợ, không thư viện biểu đồ | `scripts/check-bundle.mjs` (thêm ngân sách route bàn thợ) |
 | `<figure>` có `<figcaption>` và tem nguồn; nút "Xem dạng bảng" khi hình có dạng bảng khác (`data-vg-viz="both"`), không có nút khi chính hình đã là bảng (`data-vg-viz="table"`, ví dụ dải hồi quy) | e2e: mọi phần tử `[data-vg-viz]` có figcaption + đúng một tem, và trạng thái nút khớp giá trị `data-vg-viz`; `Viz` ép bằng kiểu — truyền hình mà không khai `form="table"` hay `table` thì không dịch được (sửa 2026-10-12) |
 | axe sạch ở 375 và 1280 px | `e2e/a11y.spec.ts` |
-| Không `style=` trong HTML prerender | CSP thật: vi phạm hiện trong console của e2e |
+| Không `style=` trong HTML prerender | `e2e/loader.spec.ts` quét mọi tệp HTML của bản build; CSP thật: vi phạm hiện trong console của e2e |
+| Trang dựng sẵn: tiêu đề và lời dẫn có trước JS; React nhận trang không báo lỗi, không làm trang nhảy | `e2e/prerender.spec.ts` |
 | Một live region | e2e đếm `[aria-live]` trên route bàn thợ = 1 |

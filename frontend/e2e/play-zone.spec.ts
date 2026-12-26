@@ -1,4 +1,4 @@
-import { closed, expect, mockApi, seedDetail, test, textBox } from "./fixtures";
+import { closed, expect, goInApp, mockApi, seedDetail, test, textBox } from "./fixtures";
 
 test.describe("zone page", () => {
   test("lists the library's four levels in order, each with a way into its workbench", async ({
@@ -37,7 +37,7 @@ test.describe("zone page", () => {
 
   test("shows a coming-soon zone as locked", async ({ page }) => {
     await mockApi(page, closed("market"));
-    await page.goto("/play/market");
+    await goInApp(page, "/play/market");
     await expect(page.getByRole("heading", { level: 1, name: "Chợ model" })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Khu này sắp mở" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Đang xây" })).toHaveCount(0);
@@ -55,7 +55,7 @@ test.describe("zone page", () => {
   test("shows an API error with a retry that recovers", async ({ page }) => {
     let fail = true;
     await mockApi(page, { detail: (id) => (fail ? { status: 500 } : seedDetail(id)) });
-    await page.goto("/play/library");
+    await goInApp(page, "/play/library");
     const alert = page.getByRole("alert");
     await expect(alert).toBeVisible();
     await expect(alert.getByRole("button", { name: "Thử lại" })).toBeVisible();

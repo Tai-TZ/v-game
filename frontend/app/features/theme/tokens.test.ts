@@ -8,6 +8,18 @@ const packs = readdirSync(root, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
   .map((entry) => entry.name);
 
+/** What the app is made of. Its tests are left out: they may name a thing to say it is gone. */
+const app = join(process.cwd(), "app");
+const sources = readdirSync(app, { recursive: true, encoding: "utf8" })
+  .filter((file) => /\.(tsx?|css)$/.test(file) && !/\.test\.tsx?$/.test(file))
+  .map((file) => ({ file, text: readFileSync(join(app, file), "utf8") }));
+
+/** Every match of `pattern` in the app, with the file it is in. */
+const uses = (pattern: RegExp) =>
+  sources.flatMap(({ file, text }) =>
+    Array.from(text.matchAll(pattern), (m) => `${file}: ${m[0]}`),
+  );
+
 function tokens(pack: string): Map<string, string> {
   const css = readFileSync(join(root, pack, "theme.css"), "utf8");
   return new Map(
@@ -108,6 +120,69 @@ describe("display font", () => {
   });
 });
 
+describe("font weights", () => {
+  const faces = Array.from(
+    readFileSync(join(root, "town", "theme.css"), "utf8").matchAll(/@font-face\s*\{[^}]*\}/g),
+    (m) => m[0],
+  );
+
+  it("are the type scale's 400, 600 and 700 wherever the app names one (art §8.1)", () => {
+    expect(sources.length).toBeGreaterThan(100);
+    expect(uses(/\bfont-(?:(?:thin|extralight|light|medium|extrabold|black)\b|\[\d+\])/g)).toEqual(
+      [],
+    );
+  });
+
+  it("are the ones the town pack has a text face for", () => {
+    const text = faces.filter((face) => face.includes('font-family: "Be Vietnam Pro"'));
+    const weights = text.map((face) => /font-weight: (\d+);/.exec(face)?.[1]);
+    expect([...new Set(weights)]).toEqual(["400", "600", "700"]);
+    expect(weights).toHaveLength(9); // three subsets each
+  });
+
+  it.each(packs)("come in files that %s's stylesheet names, with none left over", (pack) => {
+    const css = readFileSync(join(root, pack, "theme.css"), "utf8");
+    const files = readdirSync(join(root, pack, "fonts")).filter((name) => name.endsWith(".woff2"));
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.filter((name) => !css.includes(`url("fonts/${name}")`))).toEqual([]);
+  });
+});
+
+// A page's text is on screen before its font (font-display: swap), in a font the reader's machine
+// has: as wide as the real one, or the lines break elsewhere and the page jumps when it arrives.
+// How wide it really is, only a browser can say: e2e/type.spec.ts.
+describe("the text font's stand-in", () => {
+  it.each(packs)("follows it in %s, for each weight of the type scale", (pack) => {
+    const css = readFileSync(join(root, pack, "theme.css"), "utf8");
+    const [, standIn = "none"] = (tokens(pack).get("--vg-font") ?? "").split(", ");
+    const faces = (css.match(/@font-face\s*\{[^}]*\}/g) ?? []).filter((face) =>
+      face.includes(`font-family: ${standIn};`),
+    );
+    expect(faces.map((face) => /font-weight: (\d+);/.exec(face)?.[1])).toEqual([
+      "400",
+      "600",
+      "700",
+    ]);
+    for (const face of faces) {
+      expect(face).toMatch(/src:\s*local\(/);
+      expect(face).not.toContain("url(");
+      expect(face).toMatch(/size-adjust: 1\d\d(\.\d+)?%;/);
+      expect(face).toMatch(/ascent-override: [\d.]+%;\s*descent-override: [\d.]+%;/);
+      expect(face).toContain("line-gap-override: 0%;");
+    }
+  });
+});
+
+// "ch" is the width of the font's "0", which no stand-in matches: a column measured in it changes
+// its width as the font arrives, and every paragraph in it breaks its lines again.
+describe("the reading column", () => {
+  it("is 44em wide, and nothing in the app is measured in ch", () => {
+    const css = readFileSync(join(app, "app.css"), "utf8");
+    expect(/--max-width-prose: ([^;]+);/.exec(css)?.[1]).toBe("44em");
+    expect(uses(/\b\d+(?:\.\d+)?ch\b/g)).toEqual([]);
+  });
+});
+
 describe("font preloads", () => {
   it.each(packs)("preloads only files that %s ships", (pack) => {
     const manifest = JSON.parse(readFileSync(join(root, pack, "manifest.json"), "utf8")) as {
@@ -139,15 +214,12 @@ describe("display leading", () => {
   });
 
   it("styles every page title with that utility", () => {
-    const app = join(process.cwd(), "app");
-    const titles = readdirSync(app, { recursive: true, encoding: "utf8" })
-      .filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"))
-      .flatMap((file) =>
-        Array.from(
-          readFileSync(join(app, file), "utf8").matchAll(/<h1 className="([^"]*)"/g),
-          (m) => ({ file, names: String(m[1]).split(" ") }),
-        ),
-      );
+    const titles = sources.flatMap(({ file, text }) =>
+      Array.from(text.matchAll(/<h1 className="([^"]*)"/g), (m) => ({
+        file,
+        names: String(m[1]).split(" "),
+      })),
+    );
     const others = titles.filter(({ names }) => !names.includes("vg-page-title"));
     expect(titles.length).toBeGreaterThan(others.length);
     expect(others.map(({ file }) => file).sort()).toEqual([

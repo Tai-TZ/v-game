@@ -3,16 +3,17 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
   useState,
   type Dispatch,
 } from "react";
-import { useParams } from "react-router";
 import * as v from "valibot";
 
 import { PageFrame } from "~/components/PageFrame";
+import { RestoreScroll } from "~/components/RestoreScroll";
 import { buttonClass } from "~/components/ui/button";
 import { LoadError } from "~/components/ui/LoadError";
 import { useProjector } from "~/features/projector/projector";
@@ -20,6 +21,7 @@ import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { levelStars, readProgress, recordStars, type Stars } from "~/features/progress/progress";
 import { NightBoundary } from "~/features/redblue/NightBoundary";
 import { hasNights } from "~/features/redblue/nights";
+import { useHydrated } from "~/lib/useHydrated";
 
 import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type BenchPageData } from "./api";
 import { benchFromGraph, graphFromBench, sameJson, type Bench, type Env } from "./bench";
@@ -121,30 +123,58 @@ export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () 
   }
 }
 
-/** Static loading frame (no shimmer), shaped like the workbench (art §9.4). */
-export function LevelPageSkeleton() {
-  const block = "rounded-sm bg-subtle";
-  const { zoneId } = useParams();
+interface WorkbenchProps {
+  env: Env;
+  starter: Bench;
+  back: string;
+}
+
+/**
+ * A level's head, the place of its machine, and its bench. The bench starts from what this
+ * browser keeps, which the build cannot know, so a level's HTML has still blocks there. The rest
+ * stays as it was opened: a reader may have unfolded the story by the time the bench is here.
+ */
+export function WorkbenchPage(props: WorkbenchProps) {
+  const hydrated = useHydrated();
+  const [won, setWon] = useState(false);
+  // A state, not a ref: the bench re-renders into the host once it exists.
+  const [machineHost, setMachineHost] = useState<HTMLDivElement | null>(null);
   return (
-    <PageFrame back={levelsUrl(zoneId ?? null)} backLabel={BACK_TO_LEVELS} width="6xl">
-      <div aria-hidden="true">
-        <div className={`h-[5px] w-12 ${block}`} />
-        <div className={`mt-4 h-9 w-64 ${block}`} />
-        <div className={`mt-4 h-4 w-full max-w-prose ${block}`} />
-        <div className={`mt-2 h-4 w-2/3 max-w-prose ${block}`} />
-        <div className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <div className="space-y-4">
-            {[0, 1, 2, 3].map((row) => (
-              <div key={row} className="h-28 rounded-md bg-subtle" />
-            ))}
-          </div>
-          <div className="h-64 rounded-md bg-subtle" />
+    <>
+      <Brief level={props.env.level} won={won} />
+      {/* The machine spans both columns: the bench draws it here through a portal (owner's call,
+          2026-11-02, level-identity §2.7). Mở ca no longer reaches the first screen at 1280×800;
+          the aside is sticky, so it is one scroll away and then stays in view. */}
+      <div ref={setMachineHost} className="mt-8" />
+      {hydrated ? (
+        <>
+          <Workbench {...props} machineHost={machineHost} onWon={setWon} />
+          <RestoreScroll />
+        </>
+      ) : (
+        <BenchOpening />
+      )}
+    </>
+  );
+}
+
+/** Still blocks (no shimmer, art §9.4) where the bench goes. */
+function BenchOpening() {
+  const block = "rounded-md bg-subtle";
+  return (
+    <>
+      <div aria-hidden="true" className="mt-10 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-4">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className={`h-28 ${block}`} />
+          ))}
         </div>
+        <div className={`h-64 ${block}`} />
       </div>
       <p role="status" className="sr-only">
         Đang tải màn
       </p>
-    </PageFrame>
+    </>
   );
 }
 
@@ -559,7 +589,17 @@ export function useLastAttempt(
   return isVariant ? attempt : run;
 }
 
-export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench; back: string }) {
+function Workbench({
+  env,
+  starter,
+  back,
+  machineHost,
+  onWon,
+}: WorkbenchProps & {
+  machineHost: HTMLElement | null;
+  /** Told whether the level is won, for the scene in the page's head. */
+  onWon: (won: boolean) => void;
+}) {
   const { level } = env;
   const [initial] = useState(() => loadSaved(env));
   const [bench, setBench] = useState<Bench>(initial.bench ?? starter);
@@ -618,8 +658,7 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
   // R4: a star the room has not been shown yet must not stamp the scene before "Mở kết quả",
   // nor one this browser saved before the lesson.
   const won = useLevelWon(level, masked ? null : run, !projector);
-  // A state, not a ref: the bench re-renders into the host once it exists.
-  const [machineHost, setMachineHost] = useState<HTMLDivElement | null>(null);
+  useLayoutEffect(() => onWon(won), [onWon, won]);
   const [history, setHistory] = useState<RunMark[]>(() => loadHistory(level.id));
   const passing = lastPassing(history);
   useRecordHistory(
@@ -947,11 +986,6 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
 
   return (
     <>
-      <Brief level={level} won={won} />
-      {/* The machine spans both columns: the bench draws it here through a portal (owner's call,
-          2026-11-02, level-identity §2.7). Mở ca no longer reaches the first screen at 1280×800;
-          the aside is sticky, so it is one scroll away and then stays in view. */}
-      <div ref={setMachineHost} className="mt-8" />
       {/* An explicit track below lg too: an implicit `auto` one grows to the JSON's longest line. */}
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 chieu:lg:grid-cols-[minmax(0,1fr)]">
         <BenchSection

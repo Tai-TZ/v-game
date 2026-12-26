@@ -200,7 +200,7 @@ Lời giải mẫu L3 dựng được bằng bàn thợ: gắn `bm` 5, `fu` rrf/
 ### 4.1 File
 
 ```
-app/routes/play-level.tsx            clientLoader → LevelPageData; meta "{title} · V-Game"; HydrateFallback
+app/routes/play-level.tsx            loader (lúc build) và clientLoader → LevelPageData; meta "{title} · V-Game"
 app/components/PageFrame.tsx         Frame của ZonePage tách ra (back, backLabel, width "3xl" | "6xl")
 app/components/ui/icons.tsx          + LockIcon, CheckIcon, CrossIcon, StarIcon, AlertIcon (SVG 20×20, aria-hidden)
 app/features/workbench/
@@ -511,7 +511,7 @@ Trước vòng sửa 1 nút focus điều khiển **đầu** của khe: với L�
 | Trạng thái | Chữ |
 |---|---|
 | Đang chuyển trang (vòng 3: vào màn từ trang khu, quay về trang khu) | trang cũ ở yên tới khi `clientLoader` của trang mới xong (file tĩnh `/content/levels/{id}.json` + `/content/blocks.json`, sửa 2026-12-23; trước đó là API, ngủ thì mất nửa phút). `PageFrame` đọc `useNavigation()`: khi `loading`, `main` có `aria-busy`, dòng sr-only `role="status"` "Đang tải trang…", và một thanh vô định `bg-brand` cao 4 px (vòng 4: `fixed` ở mép trên màn, vì header cuộn đi mất khi "Vào màn" ở xa dưới trang 375 px; "Thử lại" là revalidation, cũng hiện thanh và status) (`animate-poster-bar` như thanh của khe khi chạy; hiện sau 150 ms bằng `animate-appear` để không nháy khi tải nhanh; `motion-reduce` đứng yên và phủ hết bề ngang). Không có chữ hiện trong header: ở 375 px nút quay về và nút giao diện đã gần kín hàng |
-| Đang tải (`HydrateFallback`, khung tĩnh như art §9.4) | sr-only "Đang tải màn"; link "Về danh sách màn" trỏ `/play/{zoneId}` (đọc `useParams`), như trang đã tải, không về `/play` (khuôn viên 3D, nạp three.js) |
+| Đang tải (HTML dựng sẵn, sửa 2026-12-25) | tiêu đề và lời dẫn thật của màn, khối đứng yên ở chỗ bàn thợ (art §9.4), sr-only "Đang tải màn"; link "Về danh sách màn" trỏ `/play/{zoneId}` (đọc `useParams`), như trang đã tải, không về `/play` (khuôn viên 3D, nạp three.js) |
 | Không tìm thấy (id sai mẫu, 404, hoặc `level.zone ≠ zoneId`) | h1 "Không tìm thấy màn này"; "Đường dẫn không khớp màn nào của khu."; nút "Về danh sách màn" |
 | Lỗi tải | hộp `bg-warning-tint`: "Chưa tải được màn này." / "Kiểm tra kết nối rồi thử lại." / "Thử lại" (revalidate) + "Về danh sách màn" |
 
@@ -724,7 +724,7 @@ Lỗi thật có test hỏng trước rồi mới sửa: unit `Results.test.tsx`
 | "Đổi câu ở bảng câu" là chữ trơn, bảng câu cách 3.000 px ở 375 | link tới `#wb-cases-title` (§7) |
 
 **Không làm theo đúng đề xuất, và vì sao:**
-- Focus chỉ khi `useNavigationType() !== "POP"`: lỗi nằm ở điều kiện `key` (đổi cả khi chỉ đổi neo), không ở loại điều hướng. Theo `pathname` sửa đúng ca neo và Back/Forward trong trang; Back sang **trang khác** vẫn focus `h1` (với `preventScroll`, vị trí cuộn do `ScrollRestoration` giữ), vì phần tử có focus đã rời trang và trình đọc màn hình sẽ im lặng nếu không làm. `PageFrame` gắn lại ở mỗi route, nên "trang đầu của lần vào" đọc `key === "default"` một lần lúc gắn (`useState`), không cần ref giữ `pathname` cũ.
+- Focus chỉ khi `useNavigationType() !== "POP"`: lỗi nằm ở điều kiện `key` (đổi cả khi chỉ đổi neo), không ở loại điều hướng. Theo `pathname` sửa đúng ca neo và Back/Forward trong trang; Back sang **trang khác** vẫn focus `h1` (với `preventScroll`, vị trí cuộn do `ScrollRestoration` giữ), vì phần tử có focus đã rời trang và trình đọc màn hình sẽ im lặng nếu không làm. `PageFrame` gắn lại ở mỗi route, nên "trang đầu của lần vào" đọc `key === "default"` một lần lúc gắn (`useState`), không cần ref giữ `pathname` cũ. Sửa 2026-12-25: so với `OPENED_KEY` (`lib/scroll.ts`), vì trang dựng sẵn có khoá riêng ngay từ đầu.
 - Khung "Đang tải màn…" thay trang khu khi đang chuyển: dùng thanh + status trong khung chung thay vì kéo `LevelPageSkeleton` (module bàn thợ) vào gốc ứng dụng; chữ hiện trong header bị bỏ vì ở 375 px không còn chỗ.
 - 429: bỏ hoặc rút câu `detail` của máy chủ khi có `Retry-After`: giữ nguyên văn (W4, §6.1), vì máy chủ có thể nói lý do khác "bận" (hạn mức ngày); máy chủ hiện không gửi header này, chỉ sửa đơn vị giờ.
 - Đổi "Xếp hạng lại" thành "Kính lúp" trong câu `W_RERANK_NOOP`: câu chép nguyên văn máy chủ (W4, như vòng 1); bước sửa thêm sau nó gọi tên đồ chơi.

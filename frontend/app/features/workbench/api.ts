@@ -1,8 +1,8 @@
 import * as v from "valibot";
 
-import { API_BASE, ApiError, getContent } from "~/lib/api";
+import { API_BASE, ApiError, getContent, type ReadContent } from "~/lib/api";
 import { pingDirect, SERVER_SLEEPS_VI } from "~/lib/wake";
-import { fetchZone } from "~/features/zones/api";
+import { ZoneSchema } from "~/features/zones/schema";
 
 import { starterBench, type Bench, type Env } from "./bench";
 import { fmt } from "./copy";
@@ -45,6 +45,7 @@ export type BenchPageData = Exclude<LevelPageData, { kind: "simulation" }>;
 export async function loadLevelPage(
   zoneId: string | undefined,
   levelId: string | undefined,
+  read: ReadContent = getContent,
 ): Promise<LevelPageData> {
   const zone = zoneId && SLUG.test(zoneId) ? zoneId : null;
   if (!zone || !levelId || !SLUG.test(levelId)) return { kind: "not-found", zoneId: zone };
@@ -58,12 +59,12 @@ export async function loadLevelPage(
         (error: unknown) => ({ ok: false as const, error }),
       );
     const [zoneLevels, levelResult, blocksResult] = await Promise.all([
-      fetchZone(zone).then(
+      read(`/zones/${zone}`, ZoneSchema).then(
         (found) => found.levels,
         () => null,
       ),
-      settle(getContent(`/levels/${levelId}`, LevelResponseSchema)),
-      settle(getContent("/blocks", BlocksResponseSchema)),
+      settle(read(`/levels/${levelId}`, LevelResponseSchema)),
+      settle(read("/blocks", BlocksResponseSchema)),
     ]);
     if (!levelResult.ok) {
       const listed = zoneLevels?.find((entry) => entry.id === levelId);

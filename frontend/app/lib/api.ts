@@ -66,3 +66,6 @@ export async function getContent<TSchema extends v.GenericSchema>(
   }
   return readJson(`${API_BASE}/api${path}`, schema, signal);
 }
+
+/** How a page's data is read: `getContent` in the browser, `readContent` at build time. */
+export type ReadContent = typeof getContent;

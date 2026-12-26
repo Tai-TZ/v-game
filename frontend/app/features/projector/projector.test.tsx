@@ -1,12 +1,16 @@
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
+
+import { PageFrame } from "~/components/PageFrame";
+import { hydratePage, removePages } from "~/test-hydrate";
 
 import { PROJECTOR_CLASS, useProjector, useProjectorClass, withProjector } from "./projector";
 
 afterEach(() => {
   cleanup();
+  removePages();
   document.documentElement.classList.remove(PROJECTOR_CLASS);
 });
 
@@ -33,6 +37,77 @@ describe("useProjector", () => {
     act(() => result.current.exit());
     expect(result.current.on).toBe(false);
     expect(route.search()).toBe("?x=2");
+  });
+});
+
+describe("projector mode on a page the build wrote", () => {
+  // The HTML cannot know the query, and React leaves an attribute that differs as it was: links
+  // drawn with the mode while hydrating would keep the address without it, and drop the mode.
+  it("comes on once React has the page: the way out, the class and every link", async () => {
+    const { html, container, complaints } = await hydratePage(
+      <PageFrame back="/play/library" backLabel="Về danh sách màn">
+        <h1>Thôi bịa điều luật</h1>
+      </PageFrame>,
+      "/play/library/grounded-citation?chieu=1",
+    );
+    expect(html).toContain('href="/play/library"');
+    expect(html).not.toContain("Thoát chế độ chiếu");
+    expect(complaints).toEqual([]);
+    const page = within(container);
+    expect(page.getByRole("link", { name: "Về danh sách màn" }).getAttribute("href")).toBe(
+      "/play/library?chieu=1",
+    );
+    expect(page.getByRole("button", { name: "Thoát chế độ chiếu" })).toBeDefined();
+    expect(document.documentElement.classList.contains(PROJECTOR_CLASS)).toBe(true);
+  });
+});
+
+describe("the size of a projected page the build wrote", () => {
+  const root = document.documentElement;
+  afterEach(() => window.history.replaceState(window.history.state, "", "/"));
+
+  /** Opens the page at `url`; `painted` is whether <html> had the class before any of React. */
+  async function open(url: string) {
+    window.history.replaceState(window.history.state, "", url);
+    let painted = false;
+    const page = await hydratePage(
+      <PageFrame back="/play" backLabel="Về khuôn viên">
+        <h1>Thư viện</h1>
+      </PageFrame>,
+      url,
+      {
+        before: (container) => {
+          // A browser runs a script as it parses it; jsdom, one that is put into the document.
+          for (const { textContent } of container.querySelectorAll("script")) {
+            const script = document.createElement("script");
+            script.textContent = textContent;
+            document.head.append(script);
+            script.remove();
+          }
+          painted = root.classList.contains(PROJECTOR_CLASS);
+        },
+      },
+    );
+    return { ...page, painted };
+  }
+
+  // The HTML is one for every query: without this the room sees its text grow when React is up.
+  it("is the room's from the first paint, and stays so until the page goes", async () => {
+    const { painted, complaints, container } = await open("/play/library?x=2&chieu=1");
+    expect(painted).toBe(true);
+    expect(complaints).toEqual([]);
+    expect(root.classList).toContain(PROJECTOR_CLASS);
+    expect(container.querySelector("script")).toBeNull();
+    removePages();
+    expect(root.classList).not.toContain(PROJECTOR_CLASS);
+  });
+
+  it("is the usual one without the mode", async () => {
+    for (const url of ["/play/library", "/play/library?chieu=0"]) {
+      expect(await open(url)).toMatchObject({ painted: false, complaints: [] });
+      expect(root.classList).not.toContain(PROJECTOR_CLASS);
+      removePages();
+    }
   });
 });
 
