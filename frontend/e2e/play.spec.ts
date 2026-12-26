@@ -398,6 +398,45 @@ test.describe("campus hub", () => {
     }
   });
 
+  test("keeps the labels out from under the buttons where the camera follows the player", async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "It sets the window's size itself.");
+    await mockApi(page);
+    for (const [width, height] of [
+      [360, 640],
+      [640, 800],
+      [1024, 768],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.goto("/play?debug=frames");
+      await expect(page.getByRole("button", { name: "Bắt đầu: gặp cô Lan" })).toBeVisible();
+      await waitForIdleScene(page);
+      const covered = await page.evaluate(() => {
+        const boxes = (selector: string) =>
+          [...document.querySelectorAll(selector)]
+            .map((element) => ({ name: element.textContent, box: element.getBoundingClientRect() }))
+            .filter(({ box }) => box.width > 0);
+        const buttons = boxes(".on-scene :is(button, a):not([data-world-labels] *)");
+        return boxes("[data-world-labels] button").flatMap(({ name, box: label }) =>
+          buttons
+            .filter(
+              ({ box }) =>
+                label.left < box.right &&
+                label.right > box.left &&
+                label.top < box.bottom &&
+                label.bottom > box.top,
+            )
+            .map((button) => `${name} / ${button.name}`),
+        );
+      });
+      expect(covered, `${width}×${height}`).toEqual([]);
+      // Hiding them all would pass too: the newcomer's first zone keeps its name.
+      const library = page.locator("[data-world-labels] button", { hasText: "Thư viện" });
+      await expect(library, `${width}×${height}`).toBeVisible();
+    }
+  });
+
   test("keeps the two top HUD groups apart at 640 px", async ({ page }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "One narrow desktop width is enough.");
     await page.setViewportSize({ width: 640, height: 800 });

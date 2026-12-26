@@ -55,7 +55,14 @@ import {
   type CastJson,
   type CastRole,
 } from "./cast";
-import { LABEL_ANCHORS, labelElements, labelWidths, viewNeedle, type LabelId } from "./labels";
+import {
+  LABEL_ANCHORS,
+  labelElements,
+  labelSizes,
+  placeLabel,
+  viewNeedle,
+  type LabelId,
+} from "./labels";
 
 /** People stand this far above the ground (their baked discs lie under it). */
 export const FIGURE_Y = 0.045;
@@ -118,8 +125,6 @@ const RING_INTRO = 0.18;
 const RING_PULSE = 0.7;
 const RING_TOTAL = RING_INTRO + 2 * RING_PULSE;
 const IDLE_DT = 1 / 60;
-/** Keeps labels this far (px) from the viewport edges. */
-const LABEL_MARGIN = 8;
 /** Consecutive walking frames per DPR check; more than half slower than SLOW_FRAME steps down. */
 export const DPR_WINDOW = 45;
 const SLOW_FRAME = 0.022;
@@ -651,8 +656,8 @@ export function useHubFrame(options: {
     const needle = viewNeedle.element;
     if (needle) needle.style.transform = `rotate(${(v.yaw - HOME_YAW).toFixed(4)}rad)`;
 
-    // DOM labels follow their anchors, clamped inside the viewport; in follow mode, hide those
-    // whose anchor is well off screen.
+    // DOM labels follow their anchors, kept inside the viewport and, in follow mode, out from
+    // under the buttons at the top.
     for (const id of Object.keys(LABEL_ANCHORS) as LabelId[]) {
       const element = labelElements.get(id);
       if (!element) continue;
@@ -660,12 +665,11 @@ export function useHubFrame(options: {
       projected.set(ax, ay, az).project(camera);
       const px = ((projected.x + 1) / 2) * size.width;
       const py = ((1 - projected.y) / 2) * size.height;
-      const half = (labelWidths.get(id) ?? 0) / 2 + LABEL_MARGIN;
-      const lx = Math.min(Math.max(px, half), size.width - half);
-      element.style.transform = `translate3d(${lx.toFixed(1)}px, ${py.toFixed(1)}px, 0) translate(-50%, -100%)`;
-      element.hidden =
-        view.mode === "follow" &&
-        (px < -24 || py < -24 || px > size.width + 24 || py > size.height + 24);
+      const label = labelSizes.get(id);
+      const place = placeLabel(view, px, py, label?.width ?? 0, label?.height ?? 0);
+      element.hidden = place === null;
+      if (!place) continue;
+      element.style.transform = `translate3d(${place.x.toFixed(1)}px, ${place.foot.toFixed(1)}px, 0) translate(-50%, -100%)`;
     }
 
     // Adaptive pixel ratio: samples busy frames only, so an idle scene stays idle.

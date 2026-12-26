@@ -98,8 +98,9 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
-  # Vercel holds production until a check with this exact name is green (docs/deploy.md). It runs
-  # even when a part failed or was cancelled: a skipped check would read as a passed one.
+  # Vercel's Deployment Checks can hold production until a check with this exact name is green
+  # (docs/deploy.md). It runs even when a part failed or was cancelled: a skipped check would read
+  # as a passed one.
   e2e:
     name: End-to-end tests
     needs: e2e-part
