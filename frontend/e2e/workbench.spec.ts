@@ -1386,6 +1386,8 @@ test("the stamp on a fixed scene covers none of its words, on a phone", async ({
 test("two closed slots side by side are as tall as each other, and an open one stretches neither", async ({
   page,
 }) => {
+  // On a phone they stand one under the other, and nobody compares them.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await mockWorkbenchApi(page);
   await page.goto(L3);
   const height = async (toy: string) =>
