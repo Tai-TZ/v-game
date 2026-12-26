@@ -133,8 +133,10 @@ tháng, mỗi lần build khoảng 3–5 phút.
    hiển thị (thường là `cname.vercel-dns.com` hoặc một địa chỉ riêng của project).
 3. Đợi Vercel báo "Valid Configuration"; chứng chỉ HTTPS được cấp tự động.
 
-Không cần đổi CORS ở backend: trình duyệt đọc dữ liệu qua `vgame.ai20k.cloud/api/*`, Vercel chuyển
-tiếp phía máy chủ. Cuộc gọi thẳng sang Render chỉ để đánh thức, trang không đọc câu trả lời.
+Trình duyệt đọc dữ liệu qua `vgame.ai20k.cloud/api/*`, Vercel chuyển tiếp phía máy chủ, nên trang không
+cần CORS. `render.yaml` vẫn đặt `CORS_ORIGINS` là đúng địa chỉ này, để giá trị mặc định (máy chủ dev)
+không áp lên bản production; đổi tên miền thì đổi dòng đó. Cuộc gọi thẳng sang Render chỉ để đánh thức,
+trang không đọc câu trả lời.
 
 ## CI/CD: push là tự deploy
 

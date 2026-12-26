@@ -91,3 +91,7 @@ class DailyCap:
         taken = min(n, self.remaining)
         self._count += taken
         return taken
+
+    def give_back(self, n: int) -> None:
+        """Undoes ``take``. On a new day there is nothing to undo: the count started again at 0."""
+        self._count = max(self.used - n, 0)

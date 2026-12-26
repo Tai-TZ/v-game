@@ -6,10 +6,13 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 
-from tests.engine.fakes_oracle import spec
+from tests.engine.fakes_llm import FakeLLM
+from tests.engine.fakes_oracle import oracle_llm, spec
 from tests.test_api_quota import services
 from tests.test_api_runs import JSON, L1, read_events, reference
 from vgame.api.engine import EngineServices
+from vgame.engine.llm import ReplayingLLM
+from vgame.engine.replay import ReplayStore
 
 REVIEW = [c.id for c in spec(L1).cases if c.role == "review"]
 VISIBLE = [c.id for c in spec(L1).cases if c.role == "visible"]
@@ -62,6 +65,29 @@ def test_draws_on_the_reserve_once_per_idempotency_key(
     assert again.status_code == 200
     assert again.json()["run_id"] == first.json()["run_id"]
     assert built.reserve.used == 1
+
+
+def test_a_stored_answer_costs_the_reserve_nothing(
+    make_client: Callable[[EngineServices], TestClient],
+) -> None:
+    # daily-shift §3.1: the unit is a fresh call, and an answer from the cache counts 0.
+    built = services(ReplayingLLM(oracle_llm(), ReplayStore(":memory:")))
+    client = make_client(built)
+    for _ in range(2):  # no idempotency key: two runs, the second answered from the cache
+        read_events(client, variant(client, REVIEW[0]).json()["run_id"])
+    assert built.reserve.used == 1
+
+
+def test_a_cancelled_variant_costs_the_reserve_nothing(
+    make_client: Callable[[EngineServices], TestClient],
+) -> None:
+    built = services(FakeLLM("x", delay_s=5))
+    client = make_client(built)
+    run_id = variant(client, REVIEW[0]).json()["run_id"]
+    assert built.reserve.used == 1  # held while it runs, so two runs at once cannot overspend
+    client.post(f"/api/runs/{run_id}/cancel")
+    read_events(client, run_id)  # ends with run.failed (cancelled)
+    assert built.reserve.used == 0
 
 
 def test_an_empty_reserve_refuses_before_anything_runs(

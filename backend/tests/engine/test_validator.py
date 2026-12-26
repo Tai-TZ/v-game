@@ -19,6 +19,7 @@ from tests.engine.engine_fixtures import (
     with_params,
     without,
 )
+from vgame.engine.constants import MAX_ISSUES, MAX_PAYLOAD_BYTES
 from vgame.engine.levels import LevelSpec
 from vgame.engine.types import ValidationIssue
 from vgame.engine.validator import validate
@@ -101,6 +102,14 @@ def test_p02_control_and_bidi_characters_rejected(bad: str) -> None:
     assert "P02" in codes(issues)
 
 
+def test_p02_a_lone_surrogate_is_unreadable() -> None:
+    # Valid JSON and a Python str, but no UTF-8 text: a message echoing it broke the response.
+    payload = raw(plus(L1_STARTER, [], [("a@.docs", "pk.docs")])).replace(b"@", b"\\ud800")
+    graph, issues = check(payload)
+    assert graph is None
+    assert codes(issues) == {"P02"}
+
+
 @pytest.mark.parametrize(
     "payload",
     [
@@ -124,6 +133,21 @@ def test_p03_duplicate_ids_and_too_many_nodes() -> None:
     assert codes(check(dup)[1]) == {"P03"}
     many = plus(L1_STARTER, [node(f"v{i}", "vector_search") for i in range(20)], [])
     assert codes(check(many)[1]) == {"P03"}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        with_params(L1_STARTER, "llm", **{f"p{i}": 1 for i in range(3000)}),
+        plus(L1_STARTER, [], [("a.b", "c.d")] * 3000),
+    ],
+    ids=["unknown-params", "unknown-blocks"],
+)
+def test_a_payload_within_the_limit_never_earns_thousands_of_issues(payload: Graph) -> None:
+    assert len(raw(payload)) <= MAX_PAYLOAD_BYTES  # or P01 would answer first
+    graph, issues = check(payload)
+    assert graph is None
+    assert len(issues) == MAX_ISSUES
 
 
 def test_strings_are_nfc_normalised_and_player_text_kept_verbatim() -> None:

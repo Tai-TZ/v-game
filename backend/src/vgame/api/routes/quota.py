@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from vgame.api.engine import EngineServices, get_engine
-from vgame.api.routes.runs import RUN_ID_PATTERN, RUN_NOT_FOUND
+from vgame.api.routes.runs import RUN_ID_PATTERN, RUN_NOT_FOUND, fresh_calls
 from vgame.engine.types import EngineEvent
 
 MAX_REFUND: Final = 3
@@ -71,14 +71,7 @@ def _refundable_calls(events: Sequence[EngineEvent]) -> int | str:
     graded = [e for e in events if e["type"] == "case.graded"]
     if len(graded) != SAMPLE_CASES or not all(e["passed"] for e in graded):
         return "samples_not_passed"
-    fresh = sum(
-        not fact["replayed"]
-        for e in events
-        if e["type"] == "step.finished"
-        for fact in e["facts"]
-        if fact["kind"] == "llm"
-    )
-    return min(fresh, MAX_REFUND)
+    return min(fresh_calls(events), MAX_REFUND)
 
 
 @router.post(

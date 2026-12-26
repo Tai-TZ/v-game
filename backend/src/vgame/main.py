@@ -20,11 +20,16 @@ from vgame.api import api_router
 from vgame.api.engine import EngineServices, build_engine
 from vgame.config import Settings
 from vgame.content.repository import load_catalog
+from vgame.engine.constants import MAX_PAYLOAD_BYTES
 from vgame.security import CONTENT_SECURITY_POLICY, SECURITY_HEADERS, SecurityHeadersMiddleware
 
 DOCS_URL = "/docs"
 REDOC_URL = "/redoc"
 OPENAPI_URL = "/openapi.json"
+
+# Every route's ceiling, also a future one's. Twice the graph limit: a graph just over its own
+# still gets the validator's words (P01), and nothing buffers more than this.
+MAX_BODY_BYTES = 2 * MAX_PAYLOAD_BYTES
 
 INTERNAL_ERROR = "Lỗi máy chủ, vui lòng thử lại sau."
 INVALID_REQUEST = "Yêu cầu không hợp lệ."
@@ -32,6 +37,7 @@ INVALID_REQUEST = "Yêu cầu không hợp lệ."
 FRAMEWORK_DETAIL_VI = {
     404: "Không tìm thấy đường dẫn.",
     405: "Phương thức này không được hỗ trợ.",
+    413: "Dữ liệu gửi lên quá lớn.",
 }
 
 
@@ -46,9 +52,10 @@ async def _invalid_request(_request: Request, exc: Exception) -> JSONResponse:
 
 
 async def _http_error(request: Request, exc: Exception) -> Response:
-    # Route details are already Vietnamese; only the default reason phrase is replaced.
+    # Route details are already Vietnamese; only the default reason phrase is replaced. The body
+    # limit words its 413 the way newer Pythons do, which is not this one's phrase.
     error = cast(StarletteHTTPException, exc)  # registered for this type only
-    if error.detail == HTTPStatus(error.status_code).phrase:
+    if error.detail in (HTTPStatus(error.status_code).phrase, "Content Too Large"):
         fallback = INTERNAL_ERROR if error.status_code >= 500 else INVALID_REQUEST
         detail = FRAMEWORK_DETAIL_VI.get(error.status_code, fallback)
         error = StarletteHTTPException(error.status_code, detail, error.headers)
@@ -102,6 +109,7 @@ def create_app(
         redoc_url=REDOC_URL if docs else None,
         openapi_url=OPENAPI_URL if docs else None,
         swagger_ui_oauth2_redirect_url=None,
+        max_body_size=MAX_BODY_BYTES,
         lifespan=lifespan,
     )
     app.add_exception_handler(Exception, _internal_error)
