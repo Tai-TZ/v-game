@@ -1,8 +1,13 @@
+import asyncio
+from typing import cast
+
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.types import Message
 
 from vgame.config import Settings
-from vgame.main import create_app
+from vgame.main import MAX_BODY_BYTES, create_app
 
 EXPECTED_HEADERS = {
     "x-content-type-options": "nosniff",
@@ -82,5 +87,65 @@ def test_unhandled_error_hides_details(settings: Settings) -> None:
     assert "secret internal detail" not in response.text
     assert "Traceback" not in response.text
     # ServerErrorMiddleware sits outside user middleware, so the handler must add these itself.
+    for name, value in EXPECTED_HEADERS.items():
+        assert response.headers.get(name) == value, name
+
+
+CHUNK = b" " * (64 * 1024)
+OFFERED = 64 * len(CHUNK)  # 4 MB, far past any real body
+
+
+async def _post_without_end(app: FastAPI, path: str) -> tuple[int, int]:
+    """(status, bytes the app took) of a POST whose body keeps coming, its length undeclared."""
+    taken = status = 0
+
+    async def receive() -> Message:
+        nonlocal taken
+        taken += len(CHUNK)
+        return {"type": "http.request", "body": CHUNK, "more_body": taken < OFFERED}
+
+    async def send(message: Message) -> None:
+        nonlocal status
+        if message["type"] == "http.response.start":
+            status = message["status"]
+
+    scope = {
+        "type": "http",
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": path,
+        "raw_path": path.encode(),
+        "root_path": "",
+        "query_string": b"level=grounded-citation",
+        "headers": [(b"content-type", b"application/json")],
+        "client": ("127.0.0.1", 1),
+        "server": ("testserver", 80),
+    }
+    await app(scope, receive, send)
+    return status, taken
+
+
+def test_no_post_route_buffers_a_body_without_end(client: TestClient) -> None:
+    # 512 MB on Render free: one route that reads whatever it is sent can take the server down.
+    app = cast(FastAPI, client.app)
+    posts = [path for path, item in app.openapi()["paths"].items() if "post" in item]
+    assert "/api/quota/refund" in posts  # the list is the app's own
+    for path in posts:
+        status, taken = asyncio.run(_post_without_end(app, path.replace("{run_id}", "0" * 32)))
+        assert taken <= MAX_BODY_BYTES + len(CHUNK), path
+        assert 400 <= status < 500, path
+
+
+def test_a_body_over_the_limit_is_a_vietnamese_413(client: TestClient) -> None:
+    pieces = MAX_BODY_BYTES // 1024 + 1
+    response = client.post(
+        "/api/quota/refund",
+        content=(b" " * 1024 for _ in range(pieces)),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 413
+    assert response.json() == {"detail": "Dữ liệu gửi lên quá lớn."}
     for name, value in EXPECTED_HEADERS.items():
         assert response.headers.get(name) == value, name

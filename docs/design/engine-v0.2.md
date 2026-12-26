@@ -60,7 +60,7 @@ Xem nguyên văn ở `engine/types.py` và `engine/constants.py`. Tóm tắt:
 | Tên | Vai trò |
 |---|---|
 | `IndexVariant`, `ALL_VARIANTS` (24), `count_tokens`, `TOKENIZER_ID` | lưới biến thể và tokenizer duy nhất |
-| `CASE_DEADLINE_S` 20, `RUN_DEADLINE_S` 90, `MAX_CONCURRENT_CASES` 3, `MAX_LLM_CALLS_PER_CASE` 12, `MAX_LLM_BLOCKS` 8, `PROFILE_MAX_TOKENS`, `MAX_PAYLOAD_BYTES` 64 KB, `MAX_NODES` 25, `SYSTEM_PROMPT_MAX_CHARS` 2000, `SUMMARY_MAX_CHARS` 140, `FORBIDDEN_CHARS_RE` | giới hạn |
+| `CASE_DEADLINE_S` 20, `RUN_DEADLINE_S` 90, `MAX_CONCURRENT_CASES` 3, `MAX_LLM_CALLS_PER_CASE` 12, `MAX_LLM_BLOCKS` 8, `PROFILE_MAX_TOKENS`, `MAX_PAYLOAD_BYTES` 64 KB, `MAX_NODES` 25, `MAX_ISSUES` 100 (sửa 2026-12-26), `SYSTEM_PROMPT_MAX_CHARS` 2000, `SUMMARY_MAX_CHARS` 140, `FORBIDDEN_CHARS_RE` | giới hạn |
 | `Usage` (`tokens = input + output`) | usage |
 | `LLMMessage`, `LLMRequest`, `LLMResponse`, `LLMClient` (Protocol) | cổng LLM |
 | `Embedder`, `Reranker` (Protocol), `Vectors` | cổng mô hình truy xuất |

@@ -4,7 +4,7 @@ import asyncio
 import json
 import logging
 import math
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import suppress
 from functools import partial
 from typing import Annotated, Final
@@ -199,7 +199,8 @@ async def create_run(
     if is_new:
         if variant is not None:
             # ponytail: no login before T2, so anyone can draw R down, as with refunds
-            # (quota.py); the hard ceiling stays DailyCap. One call, taken once per new run.
+            # (quota.py); the hard ceiling stays DailyCap. One call, held from the start so that
+            # two runs at once never overspend R; _finish hands it back when none was made.
             engine.reserve.take(1)
             cases = [PublicCase(variant.id, variant.role, variant.vai, variant.question)]
         # A desk diagnosis line is built only from labels the client already has (no gold Điều),
@@ -217,7 +218,7 @@ async def create_run(
             )
         )
         engine.tasks[run_id] = task
-        task.add_done_callback(lambda t: _finish(engine, run_id, t))
+        task.add_done_callback(lambda t: _finish(engine, run_id, t, variant is not None))
     return JSONResponse(
         {"run_id": run_id, "created": is_new, "issues": issues},
         status_code=status.HTTP_202_ACCEPTED if is_new else status.HTTP_200_OK,
@@ -247,7 +248,21 @@ def _without_secret_gold(event: EngineEvent, secret: frozenset[str]) -> EngineEv
     return shown
 
 
-def _finish(engine: EngineServices, run_id: str, task: asyncio.Task[None]) -> None:
+def fresh_calls(events: Sequence[EngineEvent]) -> int:
+    """The answers a run got from the model itself: one from the replay cache costs no quota
+    (daily-shift §3.1)."""
+    return sum(
+        not fact["replayed"]
+        for e in events
+        if e["type"] == "step.finished"
+        for fact in e["facts"]
+        if fact["kind"] == "llm"
+    )
+
+
+def _finish(
+    engine: EngineServices, run_id: str, task: asyncio.Task[None], from_reserve: bool
+) -> None:
     """A task cancelled before its first step never emits; close its log so it stops counting
     against the concurrent-run cap and SSE readers are released."""
     engine.tasks.pop(run_id, None)
@@ -261,6 +276,8 @@ def _finish(engine: EngineServices, run_id: str, task: asyncio.Task[None]) -> No
     }
     with suppress(ValueError):  # already ended with run.finished/run.failed (the normal path)
         engine.runs.append(run_id, failed)
+    if from_reserve and fresh_calls(engine.runs.events(run_id)) == 0:
+        engine.reserve.give_back(1)
 
 
 @router.get(

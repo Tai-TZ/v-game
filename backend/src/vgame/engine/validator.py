@@ -14,6 +14,7 @@ from pydantic import JsonValue, ValidationError
 from vgame.engine.blocks import BlockParams
 from vgame.engine.constants import (
     FORBIDDEN_CHARS_RE,
+    MAX_ISSUES,
     MAX_LLM_BLOCKS,
     MAX_LLM_CALLS_PER_CASE,
     MAX_NODES,
@@ -90,7 +91,9 @@ def _decode(raw: bytes) -> tuple[JsonValue, list[ValidationIssue]] | ValidationI
     unreadable = _issue("P02", "Không đọc được đồ thị: dữ liệu không phải JSON UTF-8 hợp lệ.")
     try:
         data: JsonValue = json.loads(raw.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError, RecursionError):
+        # "\ud800" alone is valid JSON but no text: a message echoing it could not be sent.
+        json.dumps(data, ensure_ascii=False).encode()
+    except (ValueError, RecursionError):  # UnicodeError is a ValueError
         return unreadable
     issues = []
     try:  # json.loads accepts nesting deeper than these recursive walks can go
@@ -400,7 +403,7 @@ def _structure(nodes: dict[str, GraphNode], edges: list[Edge]) -> list[Validatio
 
 def validate(raw: bytes, level: LevelSpec) -> tuple[GraphPayload | None, list[ValidationIssue]]:
     """Returns the normalised graph (NFC, locked nodes re-inserted, params with defaults) when
-    no issue has severity ``error``; issues always include the info ones."""
+    no issue has severity ``error``; issues always include the info ones, MAX_ISSUES at most."""
     decoded = _decode(raw)
     if not isinstance(decoded, tuple):
         return None, [decoded]
@@ -431,7 +434,7 @@ def validate(raw: bytes, level: LevelSpec) -> tuple[GraphPayload | None, list[Va
     issues += _structure(nodes, edges)
 
     if any(i["severity"] == "error" for i in issues):
-        return None, issues
+        return None, issues[:MAX_ISSUES]
     normalised = graph.model_copy(
         update={
             "nodes": [

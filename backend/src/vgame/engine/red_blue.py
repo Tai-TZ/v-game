@@ -39,6 +39,7 @@ from vgame.engine.blocks import (
     pattern_hit,
     pattern_hits,
 )
+from vgame.engine.constants import MAX_ISSUES
 from vgame.engine.desk import Action, approver_agrees, vi_money
 from vgame.engine.graph import GraphNode, GraphPayload, nfc, split_ref
 from vgame.engine.levels import LevelSpec, ParamLimit, load_level
@@ -437,9 +438,9 @@ def validate_night(
             return None, issues
         sent = _readable(raw)
         levers = [] if sent is None else lever_issues(sent, level, night, earlier)
-        return None, [*issues, *levers]
+        return None, [*issues, *levers][:MAX_ISSUES]
     levers = lever_issues(graph, level, night, earlier)
-    return (None, [*issues, *levers]) if levers else (graph, issues)
+    return (None, [*issues, *levers][:MAX_ISSUES]) if levers else (graph, issues)
 
 
 @dataclass(frozen=True, slots=True)

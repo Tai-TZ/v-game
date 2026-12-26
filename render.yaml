@@ -37,6 +37,10 @@ services:
     envVars:
       - key: ENV
         value: production
+      # The site reads the API through its own /api proxy, so nothing else needs CORS. Without
+      # this line the default (the dev server, http://localhost:5173) would apply here too.
+      - key: CORS_ORIGINS
+        value: https://vgame.ai20k.cloud
       # gemini-3.8-flash's free quota on the owner's key is exhausted; flash-lite answers.
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite

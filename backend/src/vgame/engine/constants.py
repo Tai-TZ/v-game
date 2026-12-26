@@ -24,6 +24,8 @@ PROFILE_MAX_TOKENS: Final[dict[Profile, int]] = {"nhe": 4096, "can_bang": 8192, 
 # --- Graph payload boundary (Part 3 §3.5 step 1) -------------------------------------------
 MAX_PAYLOAD_BYTES: Final = 64 * 1024
 MAX_NODES: Final = 25
+# Issues in one answer: 64 KB of made-up edges or parameters earned ten times that in messages.
+MAX_ISSUES: Final = 100
 SYSTEM_PROMPT_MAX_CHARS: Final = 2000
 SUMMARY_MAX_CHARS: Final = 140
 # NUL, C0 controls except tab/newline/CR, and Unicode bidi controls are rejected in any string.

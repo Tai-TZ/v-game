@@ -46,6 +46,13 @@ def test_render_pins_the_free_tier_limits() -> None:
     assert "INDEX_DIR" not in env  # the shipped index
 
 
+def test_only_the_site_may_read_the_deployed_api_cross_origin() -> None:
+    # The config default is the dev server: left out here, any page a visitor's machine serves
+    # on http://localhost:5173 could read the production API.
+    env = {v["key"]: v.get("value") for v in _api_service()["envVars"]}
+    assert env["CORS_ORIGINS"] == "https://vgame.ai20k.cloud"
+
+
 # daily-shift §3.1, pilot class of 30: the class gets 90 % of the cap, the projector pool and the
 # common-incident fix run come off the top, 15 is the floor kept for the shared reserve R, and the
 # remainder of the division goes back into R. Nothing else may be handed out.
