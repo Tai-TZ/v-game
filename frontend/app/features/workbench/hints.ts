@@ -3,6 +3,7 @@ import * as v from "valibot";
 import { SAMPLE_CALLS } from "./quota";
 import { cappedRun, sampleVerdict, type CaseView, type RunView } from "./run";
 import type { BlockType, Graph } from "./schema";
+import { readJson, writeJson } from "./store";
 
 /**
  * The hint ladder (roadmap-v0.4 N16, B4; L1-L3 §11). Hints 1 and 2 open on request after a
@@ -599,24 +600,12 @@ const BookSchema = v.object({
 });
 
 export function loadHints(levelId: string): HintBook {
-  try {
-    const raw = window.localStorage.getItem(key(levelId));
-    const parsed = v.safeParse(BookSchema, raw === null ? null : JSON.parse(raw));
-    if (parsed.success) return parsed.output;
-  } catch {
-    /* blocked, full or not JSON: a fresh ladder */
-  }
-  return { targets: {}, log: [], fails: {}, picks: [] };
+  const parsed = v.safeParse(BookSchema, readJson(key(levelId)));
+  return parsed.success ? parsed.output : { targets: {}, log: [], fails: {}, picks: [] };
 }
 
-export function saveHints(levelId: string, book: HintBook): boolean {
-  try {
-    window.localStorage.setItem(key(levelId), JSON.stringify(book));
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const saveHints = (levelId: string, book: HintBook): boolean =>
+  writeJson(key(levelId), book);
 
 /**
  * The hint the player may open next for this target, or null. Every rung after the first needs
@@ -746,13 +735,8 @@ const TOUCHED_KEY = "vg.touched.v1";
 
 /** Toys this browser has already been told about: across levels, since a toy means the same. */
 export function loadTouched(): BlockType[] {
-  try {
-    const raw = window.localStorage.getItem(TOUCHED_KEY);
-    const parsed = v.safeParse(v.array(v.string()), raw === null ? null : JSON.parse(raw));
-    return parsed.success ? (parsed.output as BlockType[]) : [];
-  } catch {
-    return [];
-  }
+  const parsed = v.safeParse(v.array(v.string()), readJson(TOUCHED_KEY));
+  return parsed.success ? (parsed.output as BlockType[]) : [];
 }
 
 /**
@@ -762,12 +746,6 @@ export function loadTouched(): BlockType[] {
 export function firstTouches(touched: readonly BlockType[]): BlockType[] {
   const seen = new Set(loadTouched());
   const fresh = touched.filter((type) => !seen.has(type));
-  if (fresh.length > 0) {
-    try {
-      window.localStorage.setItem(TOUCHED_KEY, JSON.stringify([...seen, ...fresh]));
-    } catch {
-      /* the line still shows this time */
-    }
-  }
+  if (fresh.length > 0) writeJson(TOUCHED_KEY, [...seen, ...fresh]);
   return fresh;
 }

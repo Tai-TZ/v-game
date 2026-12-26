@@ -12,6 +12,7 @@ from typing import Annotated, Final
 from fastapi import APIRouter, Depends, Header, HTTPException, Path, Query, Request, status
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from vgame import class_code as class_codes
 from vgame.api.engine import EngineServices, get_engine, is_desk
 from vgame.api.routes.levels import LEVEL_NOT_FOUND, load_open_level
 from vgame.content.models import SLUG_PATTERN
@@ -83,6 +84,7 @@ def _error(
     "",
     status_code=status.HTTP_202_ACCEPTED,
     responses={
+        status.HTTP_403_FORBIDDEN: {"description": " / ".join(class_codes.REFUSED_VI.values())},
         status.HTTP_404_NOT_FOUND: {"description": LEVEL_NOT_FOUND},
         status.HTTP_415_UNSUPPORTED_MEDIA_TYPE: {"description": JSON_ONLY},
         status.HTTP_422_UNPROCESSABLE_CONTENT: {"description": "Mọi lỗi của đồ thị, gom lại."},
@@ -96,6 +98,7 @@ async def create_run(
     level: Annotated[str, Query(pattern=SLUG_PATTERN)],
     engine: Annotated[EngineServices, Depends(get_engine)],
     idempotency_key: Annotated[str | None, Header(pattern=IDEMPOTENCY_PATTERN)] = None,
+    class_code: Annotated[str | None, Header(max_length=class_codes.MAX_TYPED)] = None,
     scope: RunScope | None = None,
     case: Annotated[str | None, Query(pattern=CASE_PATTERN)] = None,
 ) -> JSONResponse:
@@ -106,6 +109,10 @@ async def create_run(
     # JSON only: a cross-site form post cannot burn the LLM budget without a CORS preflight.
     if request.headers.get("content-type", "").split(";")[0].strip() != "application/json":
         return _error(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, JSON_ONLY)
+    # Every scope, a run whose answers are all stored too: it still holds the run slot. Before the
+    # level and the body are read, so a stranger's request costs the server next to nothing.
+    if (refused := class_codes.refusal(engine.class_code, class_code)) is not None:
+        return _error(status.HTTP_403_FORBIDDEN, class_codes.REFUSED_VI[refused], code=refused)
     try:
         spec_level = load_open_level(level)
     except KeyError:
@@ -198,7 +205,7 @@ async def create_run(
         return _error(status.HTTP_429_TOO_MANY_REQUESTS, exc.message_vi, retry)
     if is_new:
         if variant is not None:
-            # ponytail: no login before T2, so anyone can draw R down, as with refunds
+            # ponytail: no login before T2, so whoever may run can draw R down, as with refunds
             # (quota.py); the hard ceiling stays DailyCap. One call, held from the start so that
             # two runs at once never overspend R; _finish hands it back when none was made.
             engine.reserve.take(1)

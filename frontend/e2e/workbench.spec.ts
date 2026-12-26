@@ -1407,43 +1407,48 @@ test("two closed slots side by side are as tall as each other, and an open one s
 test.describe("Mở ca on a laptop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("stays in view beside the bench, and never covers the slip", async ({ page }) => {
-    await mockWorkbenchApi(page);
-    await page.goto(L1);
-    const open = page.getByRole("button", { name: "Mở ca", exact: true });
-    await page
-      .getByRole("heading", { name: "Bàn thợ", exact: true })
-      .evaluate((heading) => heading.scrollIntoView());
-    await expect(page.getByText("Đạt mấy/10?")).toBeInViewport();
-    await expect(open).toBeInViewport({ ratio: 1 });
+  for (const asked of [false, true]) {
+    test(`stays in view beside the bench, and never covers the slip${asked ? ", with the class code to type" : ""}`, async ({
+      page,
+    }) => {
+      await mockWorkbenchApi(page, { quota: { class_code_required: asked } });
+      await page.goto(L1);
+      if (asked) await page.getByLabel("Mã lớp", { exact: true }).fill("k7pm4xqt");
+      const open = page.getByRole("button", { name: "Mở ca", exact: true });
+      await page
+        .getByRole("heading", { name: "Bàn thợ", exact: true })
+        .evaluate((heading) => heading.scrollIntoView());
+      await expect(page.getByText("Đạt mấy/10?")).toBeInViewport();
+      await expect(open).toBeInViewport({ ratio: 1 });
 
-    // Nothing of the slip shows under the button, down to the column's edge.
-    const edges = await page.evaluate(() =>
-      ["#wb-aside", "[data-open-dock]"].map(
-        (selector) => document.querySelector(selector)?.getBoundingClientRect().bottom,
-      ),
-    );
-    expect(edges[1]).toBe(edges[0]);
+      // Nothing of the slip shows under the button, down to the column's edge.
+      const edges = await page.evaluate(() =>
+        ["#wb-aside", "[data-open-dock]"].map(
+          (selector) => document.querySelector(selector)?.getBoundingClientRect().bottom,
+        ),
+      );
+      expect(edges[1]).toBe(edges[0]);
 
-    // Tabbing down the slip: no chip takes focus behind the button.
-    const chips = await page.locator("#wb-aside details input").evaluateAll((inputs) =>
-      inputs.map((input) => {
-        (input as HTMLElement).focus();
-        const top = document.querySelector("[data-open-dock]")?.getBoundingClientRect().top ?? 0;
-        return (input.closest("label")?.getBoundingClientRect().bottom ?? Infinity) <= top;
-      }),
-    );
-    expect(chips.length).toBeGreaterThan(20);
-    expect(chips.filter((clear) => !clear)).toEqual([]);
-    await expect(open).toBeInViewport({ ratio: 1 });
+      // Tabbing down the slip: no chip takes focus behind the button.
+      const chips = await page.locator("#wb-aside details input").evaluateAll((inputs) =>
+        inputs.map((input) => {
+          (input as HTMLElement).focus();
+          const top = document.querySelector("[data-open-dock]")?.getBoundingClientRect().top ?? 0;
+          return (input.closest("label")?.getBoundingClientRect().bottom ?? Infinity) <= top;
+        }),
+      );
+      expect(chips.length).toBeGreaterThan(20);
+      expect(chips.filter((clear) => !clear)).toEqual([]);
+      await expect(open).toBeInViewport({ ratio: 1 });
 
-    // Asked for by name: the bench's preview is a POST too, and may go out in the same moment.
-    const sent = page.waitForRequest(
-      (request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/runs",
-    );
-    await open.click();
-    await sent;
-  });
+      // Asked for by name: the bench's preview is a POST too, and may go out in the same moment.
+      const sent = page.waitForRequest(
+        (request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/runs",
+      );
+      await open.click();
+      await sent;
+    });
+  }
 });
 
 // Plan v0.7 3.3: on a phone the machine scrolls rather than shrink past reading, so the frame

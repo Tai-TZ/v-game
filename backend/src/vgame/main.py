@@ -122,7 +122,7 @@ def create_app(
         allow_origins=settings.cors_origins,
         # POST only for /api/runs; JSON bodies and SSE reconnects need these request headers.
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "Idempotency-Key", "Last-Event-ID"],
+        allow_headers=["Content-Type", "Class-Code", "Idempotency-Key", "Last-Event-ID"],
         # Not CORS-safelisted: the workbench words a 429's wait from it.
         expose_headers=["Retry-After"],
         allow_credentials=False,

@@ -12,7 +12,7 @@
 
 **Chuẩn bị (10 phút trước buổi):**
 - Mở trang chủ 5–10 phút trước giờ học để đánh thức API (Render ngủ sau 15 phút không có truy cập, thức dậy mất khoảng một phút).
-- Mở Thư viện L1 trên máy chiếu với `?chieu=1`.
+- Mở Thư viện L1 trên máy chiếu với `?chieu=1`. Máy chủ có đặt mã lớp thì trước giờ nhập mã trên máy này và bấm **Mở ca** một lần với cấu hình khởi đầu (câu trả lời đã lưu sẵn, không tốn lời gọi AI): trình duyệt chỉ nhớ mã sau một lượt được nhận. Rồi viết mã lên bảng cho các cặp: mỗi trình duyệt chỉ hỏi một lần, và ô nhập trên máy chiếu che ký tự (R8; [ca trực §3.4](scenarios/daily-shift.md#34-mã-lớp), thêm 2026-12-26).
 - Xếp cặp trước, không ghép ngẫu nhiên: một người quen code với một người ít quen hơn. Một cặp một máy: ngồi máy của một người và dùng quỹ của người đó (13 lời gọi mỗi ngày). Đổi máy đúng một lần, lúc đổi vai, bằng link chuyển máy (B3), để cấu hình và tiến độ gợi ý đi theo; chưa có B3 thì ngồi một máy cả buổi ([ca trực §3.1](scenarios/daily-shift.md#31-luật)). Máy chiếu có quỹ riêng 40 lời gọi.
 - Chuẩn bị bảng xoay lượt chạy (mục dưới): số cặp viết sẵn trên bảng.
 - Đọc trước [bản đồ phủ §3](course-coverage.md#3-cập-nhật-2026-không-sửa-slide): slide Ngày 8 của chính buổi này (30/46, 39/46) khuyên temperature 0 (sửa 2026-10-08).

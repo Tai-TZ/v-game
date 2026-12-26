@@ -3,11 +3,9 @@ import * as v from "valibot";
 import { benchFromGraph, type Bench, type Env } from "./bench";
 import { CONFIDENCE, EMPTY_SLIP, isEmptySlip, type Slip } from "./guess";
 import { GraphSchema, type Graph } from "./schema";
+import { readJson, writeJson } from "./store";
 
-/**
- * The player's last graph per level, in this browser only (W8). Every access is wrapped: storage
- * can be blocked, full or cleared, and the page must work without it.
- */
+/** The player's last graph per level, in this browser only (W8). */
 const key = (levelId: string) => `vg.bench.v1.${levelId}`;
 const SavedSchema = v.object({ version: v.number(), graph: GraphSchema });
 
@@ -18,36 +16,19 @@ export interface Saved {
 }
 
 export function loadSaved(env: Env): Saved {
-  let raw: string | null;
-  try {
-    raw = window.localStorage.getItem(key(env.level.id));
-  } catch {
-    return { bench: null, discarded: false };
-  }
-  if (raw === null) return { bench: null, discarded: false };
-  let json: unknown;
-  try {
-    json = JSON.parse(raw);
-  } catch {
-    return { bench: null, discarded: true };
-  }
-  const parsed = v.safeParse(SavedSchema, json);
-  if (!parsed.success || parsed.output.version !== env.level.version) {
-    return { bench: null, discarded: true };
-  }
-  const bench = benchFromGraph(env, parsed.output.graph);
+  const kept = readJson(key(env.level.id));
+  if (kept === null) return { bench: null, discarded: false };
+  const parsed = v.safeParse(SavedSchema, kept);
+  const bench =
+    parsed.success && parsed.output.version === env.level.version
+      ? benchFromGraph(env, parsed.output.graph)
+      : null;
   return { bench, discarded: bench === null };
 }
 
 /** True when the graph was written. */
-export function save(levelId: string, version: number, graph: Graph): boolean {
-  try {
-    window.localStorage.setItem(key(levelId), JSON.stringify({ version, graph }));
-    return true;
-  } catch {
-    return false;
-  }
-}
+export const save = (levelId: string, version: number, graph: Graph): boolean =>
+  writeJson(key(levelId), { version, graph });
 
 // --- Guess slip draft (B1): per level, dropped once a run takes it ---------------------------
 
@@ -63,25 +44,15 @@ const SlipSchema = v.object({
 
 /** The draft slip of a level, or an empty one when there is none or it cannot be read. */
 export function loadSlip(levelId: string): Slip {
-  try {
-    const raw = window.localStorage.getItem(slipKey(levelId));
-    const parsed = raw === null ? null : v.safeParse(SlipSchema, JSON.parse(raw));
-    if (!parsed?.success) return EMPTY_SLIP;
-    const { asks, ...rest } = parsed.output;
-    return asks === undefined ? rest : { ...rest, asks };
-  } catch {
-    return EMPTY_SLIP;
-  }
+  const parsed = v.safeParse(SlipSchema, readJson(slipKey(levelId)));
+  if (!parsed.success) return EMPTY_SLIP;
+  const { asks, ...rest } = parsed.output;
+  return asks === undefined ? rest : { ...rest, asks };
 }
 
 /** Best effort: an empty slip removes the draft. */
 export function saveSlip(levelId: string, slip: Slip): void {
-  try {
-    if (isEmptySlip(slip)) window.localStorage.removeItem(slipKey(levelId));
-    else window.localStorage.setItem(slipKey(levelId), JSON.stringify(slip));
-  } catch {
-    // Blocked or full storage: the slip still works for this visit.
-  }
+  writeJson(slipKey(levelId), isEmptySlip(slip) ? null : slip);
 }
 
 // --- Run history (N3): a summary of the last five runs of a level ---------------------------
@@ -140,23 +111,13 @@ export type RunMark = v.InferOutput<typeof MarkSchema>;
  * finishes -- the posted graph, the per-case verdicts, the stars and the tokens.
  */
 export function loadHistory(levelId: string): RunMark[] {
-  try {
-    const raw = window.localStorage.getItem(historyKey(levelId));
-    const parsed = raw === null ? null : v.safeParse(HistorySchema, JSON.parse(raw));
-    return parsed?.success ? parsed.output.runs : [];
-  } catch {
-    return [];
-  }
+  const parsed = v.safeParse(HistorySchema, readJson(historyKey(levelId)));
+  return parsed.success ? parsed.output.runs : [];
 }
 
 /** Best effort: a browser with storage blocked keeps playing, it just has no history. */
 export function recordRun(levelId: string, mark: RunMark): void {
-  try {
-    const runs = [mark, ...loadHistory(levelId)].slice(0, KEEP);
-    window.localStorage.setItem(historyKey(levelId), JSON.stringify({ runs }));
-  } catch {
-    // Blocked or full storage: this run simply is not remembered.
-  }
+  writeJson(historyKey(levelId), { runs: [mark, ...loadHistory(levelId)].slice(0, KEEP) });
 }
 
 /**
@@ -169,12 +130,6 @@ export function recordExtras(
   levelId: string,
   extras: { why?: number; next?: RunMark["next"] },
 ): void {
-  try {
-    const [latest, ...rest] = loadHistory(levelId);
-    if (latest === undefined) return;
-    const runs = [{ ...latest, ...extras }, ...rest];
-    window.localStorage.setItem(historyKey(levelId), JSON.stringify({ runs }));
-  } catch {
-    // Blocked or full storage: this run keeps playing without the picks remembered.
-  }
+  const [latest, ...rest] = loadHistory(levelId);
+  if (latest) writeJson(historyKey(levelId), { runs: [{ ...latest, ...extras }, ...rest] });
 }

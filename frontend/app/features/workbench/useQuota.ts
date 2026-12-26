@@ -38,6 +38,8 @@ export interface QuotaView {
   pool: Pool;
   /** The API answered `/api/quota`; false while it sleeps or is down (R6). */
   awake: boolean;
+  /** It said a run needs the class code. */
+  codeRequired: boolean;
 }
 
 /** How often the projector asks again while the API wakes (about a minute on Render, X9). */
@@ -150,5 +152,6 @@ export function useQuota({
     note,
     pool,
     awake: server !== null,
+    codeRequired: server?.codeRequired ?? false,
   };
 }

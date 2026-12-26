@@ -7,6 +7,7 @@ from functools import cache
 from pathlib import Path
 
 from fastapi import Request
+from pydantic import SecretStr
 
 from vgame.config import Settings
 from vgame.engine.budget import DailyCap
@@ -48,6 +49,7 @@ class EngineServices:
     daily_cap: DailyCap = field(default_factory=lambda: DailyCap(500))
     reserve: DailyCap = field(default_factory=lambda: DailyCap(17))  # R, refunds
     learner_daily: int = 13  # P
+    class_code: SecretStr | None = None  # None: anyone starts a run (vgame/class_code.py)
     # Đêm Đỏ-Xanh: where the watchdog's scores of the night turns live (spec §4.2). Tests point
     # it at a folder of their own, so the synthetic scores never need a production path.
     guard_scores_dir: Path = GUARD_SCORES_DIR
@@ -149,6 +151,7 @@ def build_engine(settings: Settings) -> EngineServices:
         daily_cap=daily_cap,
         reserve=DailyCap(settings.quota_reserve_calls),
         learner_daily=settings.quota_learner_calls,
+        class_code=settings.class_code,
     )
 
 

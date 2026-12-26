@@ -1,9 +1,9 @@
 """Quota (roadmap-v0.4 §5.1, daily-shift §3): the server's DailyCap, the shared reserve R and
 the learner share P, and the refund of a sample run from R.
 
-ponytail: no login before T2, so anyone can draw R down; the harm is only that refunds run out
-early, the hard ceiling stays DailyCap. "First sample run per level / once a day per learner"
-is the client's to keep until then.
+ponytail: no login before T2, so whoever may start a run (anyone, or the class once a class code
+is set) can draw R down; the harm is only that refunds run out early, the hard ceiling stays
+DailyCap. "First sample run per level / once a day per learner" is the client's to keep until then.
 """
 
 from collections.abc import Sequence
@@ -57,6 +57,8 @@ async def get_quota(engine: Annotated[EngineServices, Depends(get_engine)]) -> J
         "estimate": True,
         "reserve_left": engine.reserve.remaining,
         "learner_daily": engine.learner_daily,
+        # So the workbench asks for the code beside the run button, before a run is refused.
+        "class_code_required": engine.class_code is not None,
     }
     return JSONResponse(body, headers=NO_STORE)
 

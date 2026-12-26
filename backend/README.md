@@ -109,12 +109,16 @@ answered. Star 2 budgets are calibrated on the primary model only. Rotate the ke
 | `GET /api/runs/{run_id}/events`    | SSE stream; send `Last-Event-ID: n` to replay events after `n`          |
 | `POST /api/runs/{run_id}/cancel`   | `202`; the run ends with `run.failed` (`cancelled`)                     |
 | `POST /api/preview/retrieval`      | body = graph JSON; what the retrievers would pull for one sample case   |
-| `GET /api/quota`                   | `{cap, used, remaining, resets_at, estimate, reserve_left, learner_daily}` |
+| `GET /api/quota`                   | `{cap, used, remaining, resets_at, estimate, reserve_left, learner_daily, class_code_required}` |
 | `POST /api/quota/refund`           | body `{run_id}`; `200 {run_id, refunded, reserve_left}`                 |
 
 `POST /api/runs` needs `Content-Type: application/json` (415 otherwise) and accepts an optional
 `Idempotency-Key` header, 16-64 chars of `[A-Za-z0-9_-]` (same key, level and graph returns the
-same run with `200`; the same key with another graph is a `409`). Errors: `404` unknown level,
+same run with `200`; the same key with another graph is a `409`). With `CLASS_CODE` set it also
+needs the code in a `Class-Code` header, whatever the scope: `403 {detail, code}` otherwise
+(`class_code_missing`, `class_code_wrong`), before the level or the body is read, so a refused
+request takes no run slot and no call. The other endpoints never ask for it: they make no AI call,
+and a run's own endpoints need its id, which only an accepted run gives. Errors: `404` unknown level,
 `422 {detail, issues[]}` with every graph error in Vietnamese (a malformed header, query or path
 gets `422 {detail, fields[]}` without echoing the input; an unknown path or method gets a
 Vietnamese `404`/`405`), `429` too many concurrent runs, `503` engine not set up or index stale. A
@@ -172,6 +176,7 @@ Read from the process environment, or from `backend/.env` (see `.env.example`).
 | `MAX_CONCURRENT_RUNS` | `1`                                         | more answers 429; 3 x this = Gemini calls in flight   |
 | `QUOTA_RESERVE_CALLS` | `17`                                        | shared reserve R per UTC day (refunds), daily-shift §3.1 |
 | `QUOTA_LEARNER_CALLS` | `13`                                        | P, each learner's calls per day, read by the workbench (Render: 4) |
+| `CLASS_CODE`          | unset                                       | one code the class shares: without it a run answers 403. 8 to 32 letters and digits; case, spaces and hyphens do not count. Unset or blank: anyone runs |
 | `INDEX_DIR`           | `src/vgame/engine/data/index`               | shipped index, vectors and rerank table (committed)   |
 | `ENGINE_CACHE_DIR`    | `backend/.cache/engine`                     | model files (build tool only), replay cache (gitignored) |
 | `CONTENT_DIR`         | `<repo>/docs/content`                       | corpus and golden files                               |

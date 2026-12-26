@@ -173,6 +173,15 @@ export const QUOTA_VI = {
     "Bạn đoán chắc và đúng, nhưng quỹ hoàn chung của lớp hôm nay đã hết: quỹ chia theo thứ tự, ai đạt trước được trước.",
 } as const;
 
+/** The class code beside Mở ca (daily-shift §3.4). A wrong code is said in the server's words. */
+export const CLASS_VI = {
+  label: "Mã lớp",
+  note: "Lấy mã từ giảng viên, chỉ nhập một lần. Không có mã vẫn xem được lượt đã ghi.",
+  empty: "Nhập mã lớp để mở ca.",
+  letters: "Mã lớp chỉ có chữ không dấu và số. Tắt bộ gõ tiếng Việt rồi nhập lại.",
+  stale: "Mã lớp đã nhớ trên trình duyệt này không còn đúng. Nhập mã mới của lớp.",
+} as const;
+
 /** N16: the hint ladder (L1-L3 §11). */
 export const HINTS_VI = {
   heading: "Gợi ý",

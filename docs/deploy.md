@@ -90,6 +90,36 @@ người xem có hạn mức theo IP của mình. Open-Meteo lỗi thì client i
 cảnh theo giờ, nên bình minh, ban ngày, hoàng hôn, ban đêm vẫn đúng (trình duyệt tự tính theo đồng hồ
 của mình), kể cả khi Render ngủ.
 
+### Đặt mã lớp
+
+Trang thì công khai, còn lời gọi AI trong ngày là của chung cả máy chủ. Đặt `CLASS_CODE` thì chỉ ai có mã mới
+mở ca được; chưa đặt hoặc để trống thì ai cũng mở ca được. Xem trước, lượt đã ghi, màn mô phỏng và Đêm
+Đỏ–Xanh không tốn lời gọi AI nên không bao giờ hỏi mã
+([ca trực §3.4](content/scenarios/daily-shift.md#34-mã-lớp)).
+
+1. Tạo một mã ngẫu nhiên 8 ký tự trên máy mình. Lệnh này bỏ nguyên âm, `d`, `w`, `l` và các số 0, 1, nên bộ
+   gõ tiếng Việt không đổi được mã và không ai đọc nhầm:
+
+   ```sh
+   python3 -c "import secrets; c = ''.join(secrets.choice('bcfghjkmnpqrstvxz23456789') for _ in range(8)); print(c[:4] + '-' + c[4:])"
+   ```
+
+2. Render → `v-game-api` → **Environment** → thêm biến `CLASS_CODE` với mã vừa tạo → **Save and deploy**.
+   `render.yaml` chỉ ghi tên biến: Render hỏi giá trị `sync: false` một lần, lúc tạo service từ Blueprint, nên
+   service đang chạy thì thêm tay. Không ghi mã vào repo.
+3. Khi service chạy lại, mở một màn Thư viện: ô **Mã lớp** hiện ngay trên nút chạy. Trang nào đang mở từ
+   trước thì tải lại.
+
+Đưa mã cho lớp bằng lời hoặc viết lên bảng. Mỗi trình duyệt chỉ hỏi một lần; chữ hoa, dấu cách và gạch nối
+không tính. Tự đặt mã cũng được, 8 đến 32 chữ cái không dấu và chữ số, nhưng tránh thứ đoán được như tên lớp,
+số điện thoại hay `12345678`: máy chủ không giới hạn số lần nhập sai
+([vì sao](content/scenarios/daily-shift.md#34-mã-lớp)). Mã sai dạng thì bản deploy đó không khởi động, log nói lý
+do và không in mã ra.
+
+**Đổi mã** (khi mã lộ, hoặc sang lớp khác): sửa giá trị ở cùng chỗ; trình duyệt còn nhớ mã cũ sẽ hỏi mã mới.
+**Bỏ mã:** xoá giá trị. Mỗi lần **Save and deploy** là một lần khởi động lại: lượt đang chạy bị mất và bộ đếm
+`DAILY_LLM_CALL_CAP` về 0, nên làm ngoài giờ học.
+
 ### Giữ Render ở mức 0 đồng
 
 Render không có giới hạn chi tiêu. Workspace Hobby miễn phí gồm 750 giờ chạy máy free, 500 phút build

@@ -2,12 +2,13 @@ import * as v from "valibot";
 
 import type { Slip } from "./guess";
 import { sampleVerdict, type RunView } from "./run";
+import { readJson, writeJson } from "./store";
 
 /**
  * The daily pool of fresh AI calls (roadmap-v0.4 §5.1, daily-shift §3). A soft promise kept in
  * this browser until accounts exist (T1, T2): the hard ceiling is the server's DailyCap, which
- * is why the number shown is the smaller of the two. Every storage access is wrapped -- a
- * blocked or cleared store reads as a full pool.
+ * is why the number shown is the smaller of the two. A blocked or cleared store reads as a full
+ * pool.
  */
 
 export type Pool = "learner" | "projector";
@@ -42,24 +43,6 @@ const fresh = (day: string): Ledger => ({
   pools: { learner: { used: 0, refunded: 0 }, projector: { used: 0, refunded: 0 } },
   spent: { level: 0, shift: 0 },
 });
-
-function readJson(key: string): unknown {
-  try {
-    const raw = window.localStorage.getItem(key);
-    return raw === null ? null : (JSON.parse(raw) as unknown);
-  } catch {
-    return null;
-  }
-}
-
-function writeJson(key: string, value: unknown): boolean {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 /** Today's ledger: yesterday's, a missing one or an unreadable one all start full. */
 export function loadLedger(now: Date): Ledger {
@@ -118,19 +101,28 @@ const QuotaSchema = v.object({
   remaining: Count,
   resets_at: v.string(),
   learner_daily: Count,
+  // Optional: the site deploys minutes before the API it talks to.
+  class_code_required: v.optional(v.boolean(), false),
 });
 
 export interface ServerQuota {
   remaining: number;
   resetsAt: string;
   learnerDaily: number;
+  /** A run needs the class code (daily-shift §3.4). */
+  codeRequired: boolean;
 }
 
 export function parseQuota(raw: unknown): ServerQuota | null {
   const parsed = v.safeParse(QuotaSchema, raw);
   if (!parsed.success) return null;
-  const { remaining, resets_at, learner_daily } = parsed.output;
-  return { remaining, resetsAt: resets_at, learnerDaily: learner_daily };
+  const { remaining, resets_at, learner_daily, class_code_required } = parsed.output;
+  return {
+    remaining,
+    resetsAt: resets_at,
+    learnerDaily: learner_daily,
+    codeRequired: class_code_required,
+  };
 }
 
 /** "07:00": the refill in the player's own clock, or null for a time that does not parse. */

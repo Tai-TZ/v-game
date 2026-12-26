@@ -8,6 +8,7 @@ import { ASKS, EMPTY_SLIP } from "./guess";
 import type { RunView } from "./run";
 import { RunPanel, type RequestState } from "./RunPanel";
 import { parseSse, readText, replay, testEnv } from "./test-fixtures";
+import type { ClassCodeView } from "./useClassCode";
 import type { QuotaView } from "./useQuota";
 
 const l1 = testEnv("grounded-citation");
@@ -20,6 +21,7 @@ const FULL: QuotaView = {
   note: null,
   pool: "learner",
   awake: true,
+  codeRequired: false,
 };
 
 function Panel({
@@ -31,6 +33,8 @@ function Panel({
   onOpen = nothing,
   recordedFailed = false,
   quota = FULL,
+  classCode = null,
+  refusedVariant = null,
   projector = false,
   masked = false,
   answered = null,
@@ -43,6 +47,8 @@ function Panel({
   onOpen?: () => void;
   recordedFailed?: boolean;
   quota?: QuotaView;
+  classCode?: ClassCodeView | null;
+  refusedVariant?: (() => void) | null;
   projector?: boolean;
   masked?: boolean;
   answered?: RunView | null;
@@ -81,6 +87,8 @@ function Panel({
         onRecorded={onRecorded}
         recordedFailed={recordedFailed}
         quota={quota}
+        classCode={classCode}
+        refusedVariant={refusedVariant}
         samplesOnly={false}
         projector={projector}
         masked={masked}
@@ -110,6 +118,50 @@ describe("RunPanel", () => {
   ] as const)("counts every AI call of %s before the run", (id, calls) => {
     render(<Panel request={{ state: "idle" }} env={testEnv(id)} />);
     expect(screen.getByText(calls, { exact: false })).toBeTruthy();
+  });
+});
+
+describe("Enter in the class code's field (daily-shift §3.4)", () => {
+  const typed: ClassCodeView = {
+    draft: "k7pm4xqt",
+    error: null,
+    onType: nothing,
+    onLeave: nothing,
+  };
+
+  it.each([
+    ["shift", 1, 0],
+    ["sample", 1, 0],
+    ["recorded", 0, 1],
+  ] as const)("does what the button does: %s", (mode, opened, played) => {
+    const [onOpen, onRecorded] = [vi.fn(), vi.fn()];
+    const quota = { ...FULL, mode };
+    render(
+      <Panel request={{ state: "idle" }} classCode={typed} {...{ quota, onOpen, onRecorded }} />,
+    );
+    fireEvent.submit(screen.getByLabelText("Mã lớp"));
+    expect(onOpen).toHaveBeenCalledTimes(opened);
+    expect(onRecorded).toHaveBeenCalledTimes(played);
+  });
+
+  it("sends the variant that was refused for want of it, whatever the button offers", () => {
+    const [onOpen, onRecorded, onVariant] = [vi.fn(), vi.fn(), vi.fn()];
+    for (const mode of ["shift", "recorded"] as const) {
+      const quota = { ...FULL, mode };
+      render(
+        <Panel
+          request={{ state: "idle" }}
+          classCode={typed}
+          refusedVariant={onVariant}
+          {...{ quota, onOpen, onRecorded }}
+        />,
+      );
+      fireEvent.submit(screen.getByLabelText("Mã lớp"));
+      cleanup();
+    }
+    expect(onVariant).toHaveBeenCalledTimes(2);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(onRecorded).not.toHaveBeenCalled();
   });
 });
 

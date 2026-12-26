@@ -112,11 +112,16 @@ describe("parseQuota", () => {
   };
 
   it("reads the server's contract", () => {
-    expect(parseQuota(body)).toEqual({
+    expect(parseQuota({ ...body, class_code_required: true })).toEqual({
       remaining: 488,
       resetsAt: "2026-11-02T00:00:00+00:00",
       learnerDaily: 13,
+      codeRequired: true,
     });
+  });
+
+  it("asks for no class code beside an API that does not say (the site deploys first)", () => {
+    expect(parseQuota(body)?.codeRequired).toBe(false);
   });
 
   it("refuses a body that does not match it", () => {

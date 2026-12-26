@@ -53,6 +53,12 @@ def test_only_the_site_may_read_the_deployed_api_cross_origin() -> None:
     assert env["CORS_ORIGINS"] == "https://vgame.ai20k.cloud"
 
 
+def test_the_secrets_are_named_in_the_blueprint_and_never_given_a_value() -> None:
+    env = {v["key"]: v for v in _api_service()["envVars"]}
+    for name in ("GEMINI_API_KEY", "CLASS_CODE"):
+        assert env[name] == {"key": name, "sync": False}
+
+
 # daily-shift §3.1, pilot class of 30: the class gets 90 % of the cap, the projector pool and the
 # common-incident fix run come off the top, 15 is the floor kept for the shared reserve R, and the
 # remainder of the division goes back into R. Nothing else may be handed out.

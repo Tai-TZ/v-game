@@ -10,10 +10,11 @@ import {
 import { Hands } from "~/features/projector/Hands";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 
-import type { PostError } from "./api";
+import type { PostError, PostScope } from "./api";
 import type { Env } from "./bench";
 import { BudgetMeter, runTokens } from "./BudgetMeter";
 import { caseTally } from "./caseCounts";
+import { ClassCodeField } from "./ClassCodeField";
 import { Confirm } from "./Confirm";
 import {
   BACK_TO_LEVELS,
@@ -35,13 +36,21 @@ import { rich } from "./rich";
 import { isActive, runningNodes, type CaseView, type RunView } from "./run";
 import type { BlockType, Graph, Issue } from "./schema";
 import { Scrub } from "./Scrub";
+import type { ClassCodeView } from "./useClassCode";
 import type { QuotaView } from "./useQuota";
 import { fixFor } from "./validate";
 
 export type RequestState =
   | { state: "idle" }
   | { state: "sending"; key: string; body: string }
-  | { state: "failed"; error: PostError; key: string; body: string };
+  /** All of the request, its scope too: "Thử lại" sends the same one again. */
+  | {
+      state: "failed";
+      error: PostError;
+      key: string;
+      body: string;
+      scope: PostScope | undefined;
+    };
 
 /** Issues summary: the client's count, or a 422's title. */
 export type Summary = { kind: "client" } | { kind: "server"; title: string };
@@ -90,6 +99,10 @@ interface RunPanelProps {
   recordedFailed: boolean;
   /** The day's pool of fresh AI calls and what it lets Mở ca do (§5.1). */
   quota: QuotaView;
+  /** The class code's field, while this browser still has to be told it; null otherwise. */
+  classCode: ClassCodeView | null;
+  /** The variant, when it is what was refused for want of the code: Enter in the field sends it. */
+  refusedVariant: (() => void) | null;
   /** This shift is the 3 samples alone: the pool did not cover the star run (§5.1). */
   samplesOnly: boolean;
   /** Projector mode (`?chieu=1`): the room's guess by show of hands, the projector's pool. */
@@ -224,6 +237,8 @@ function Editing({
   onRecorded,
   recordedFailed,
   quota,
+  classCode,
+  refusedVariant,
   projector,
   answered,
 }: RunPanelProps) {
@@ -240,6 +255,7 @@ function Editing({
   const failure = run?.phase === "failed" ? run.failure : undefined;
   // The player's own stop is not an error: a neutral box, in the player's words.
   const stopped = failure?.code === "cancelled" && stop !== null;
+  const press = quota.mode === "recorded" ? onRecorded : onOpen;
 
   return (
     <section aria-labelledby="wb-open-title" className="space-y-4">
@@ -376,11 +392,19 @@ function Editing({
         className="space-y-4 lg:sticky lg:-bottom-1 lg:z-10 lg:-mx-1 lg:border-t lg:border-line lg:bg-canvas lg:px-1 lg:py-3 chieu:lg:static chieu:lg:border-0 chieu:lg:py-0"
       >
         <QuotaLines quota={quota} />
+        {classCode && (
+          <ClassCodeField
+            view={classCode}
+            covered={projector}
+            sending={sending}
+            onSubmit={refusedVariant ?? press}
+          />
+        )}
 
         <button
           id="wb-open-button"
           type="button"
-          onClick={quota.mode === "recorded" ? onRecorded : onOpen}
+          onClick={press}
           disabled={sending}
           aria-busy={sending}
           className={buttonClass("primary", "w-full")}
@@ -405,7 +429,7 @@ function Editing({
             type="button"
             onClick={onRecorded}
             disabled={sending}
-            className={buttonClass("inline", "w-full")}
+            className={buttonClass("quiet", "w-full")}
           >
             {RECORDED_VI.open}
           </button>
