@@ -1,9 +1,10 @@
-import { CompassIcon, RotateCcwIcon, RotateCwIcon } from "~/components/ui/icons";
+import { RotateCwIcon } from "~/components/ui/icons";
 import { Tip, TIP_HOST } from "~/components/ui/Tip";
 
 import { HOME_YAW } from "../camera";
 import { viewNeedle } from "../scene/labels";
 import { hubStore, useHub } from "../store";
+import { CompassIcon, RotateCcwIcon } from "./icons";
 import { STAGE, useSceneLoad } from "./sceneLoad";
 
 // An inset ring: brand on the group's surface in every phase, never over the sky or a neighbour.

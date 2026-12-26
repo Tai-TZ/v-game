@@ -1,17 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
 import { buttonClass } from "~/components/ui/button";
-import {
-  CloudIcon,
-  CloudMoonIcon,
-  CloudSunIcon,
-  DrizzleIcon,
-  FogIcon,
-  MoonIcon,
-  RainIcon,
-  StormIcon,
-  SunIcon,
-} from "~/components/ui/icons";
 import type { Place } from "~/features/theme/schema";
 
 import {
@@ -24,6 +13,17 @@ import {
   type Phase,
 } from "../sky";
 import { hubStore, useHub } from "../store";
+import {
+  CloudIcon,
+  CloudMoonIcon,
+  CloudSunIcon,
+  DrizzleIcon,
+  FogIcon,
+  MoonIcon,
+  RainIcon,
+  StormIcon,
+  SunIcon,
+} from "./icons";
 
 const POPOVER_ID = "hub-weather";
 const ICON = "size-5 shrink-0";

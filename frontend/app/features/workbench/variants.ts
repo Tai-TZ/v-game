@@ -1,6 +1,7 @@
 import * as v from "valibot";
 
 import type { TargetKey } from "./hints";
+import { readJson, writeJson } from "./store";
 
 /**
  * The variant after hint 3 (N16; L1 §11): one review case of the same lesson, which the player
@@ -42,27 +43,15 @@ const SeenSchema = v.record(v.string(), v.pipe(v.number(), v.integer(), v.minVal
 
 /** How often each review case of the level was run as a variant in this browser. */
 export function loadSeen(levelId: string): Record<string, number> {
-  try {
-    const raw = window.localStorage.getItem(key(levelId));
-    const json: unknown = raw === null ? null : JSON.parse(raw);
-    // valibot's record takes an array as {"0": …}: an array is no store of ours.
-    if (Array.isArray(json)) return {};
-    const parsed = v.safeParse(SeenSchema, json);
-    return parsed.success ? parsed.output : {};
-  } catch {
-    return {};
-  }
+  const kept = readJson(key(levelId));
+  // valibot's record takes an array as {"0": …}: an array is no store of ours.
+  if (Array.isArray(kept)) return {};
+  const parsed = v.safeParse(SeenSchema, kept);
+  return parsed.success ? parsed.output : {};
 }
 
 /** Marks a case met, so the next variant of the same lesson is another one. */
 export function markSeen(levelId: string, caseId: string): void {
   const seen = loadSeen(levelId);
-  try {
-    window.localStorage.setItem(
-      key(levelId),
-      JSON.stringify({ ...seen, [caseId]: (seen[caseId] ?? 0) + 1 }),
-    );
-  } catch {
-    /* the next pick may repeat this case; nothing else depends on it */
-  }
+  writeJson(key(levelId), { ...seen, [caseId]: (seen[caseId] ?? 0) + 1 });
 }
