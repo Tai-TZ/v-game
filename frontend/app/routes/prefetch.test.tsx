@@ -96,7 +96,7 @@ describe("a link fetches the page behind it as soon as a visitor means to open i
     show(
       <>
         <MicroOpening lesson={{ ...lesson, lead: "lead", terms: [], how: "Làm đi." }} />
-        <CheckRow lesson={lesson} left={null} onCheck={nothing} />
+        <CheckRow lesson={lesson} left={null} onCheck={nothing} onEarly={nothing} />
         <GradeBox lesson={lesson} right={3} total={5} onStartOver={nothing}>
           <p>grade</p>
         </GradeBox>

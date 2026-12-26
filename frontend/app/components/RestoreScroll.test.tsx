@@ -107,7 +107,7 @@ describe("a page that is reloaded is back where it was left, once it is whole", 
     [
       "a simulation",
       "/play/market/context-packing",
-      "data-cp-page",
+      "data-sim-page",
       () => level("market", "context-packing"),
     ],
     ["the notebook", "/play/so-on", "data-notebook-empty", notebook],

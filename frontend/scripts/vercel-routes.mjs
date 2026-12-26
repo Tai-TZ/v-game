@@ -39,7 +39,8 @@ export function buildRoutes({ apiOrigin, security: { headers, csp } }) {
       continue: true,
     },
     // Each page's own CSP, and the SPA shell's for every other path. No path matches two of these
-    // rules: which one would win is not documented.
+    // rules: which one would win is not documented. The negative lookahead is one Vercel's own
+    // Next.js builder writes into this table too (packages/next/src/server-build.ts).
     ...pages.map((page) => ({
       src: `^${patternOf(page)}$`,
       headers: { [CSP]: csp.pages[page] },
