@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { siteWithSleepingApi } from "~/test-site";
 
 import { graphFromBench, setAttached, setParam, starterBench, type Bench } from "./bench";
 import { Results } from "./Results";
@@ -795,5 +797,86 @@ describe("a failing case's trace is a free look toward the next hint (N16)", () 
     const looks = withLook(run);
     openTrace(passed.n);
     expect(looks).toHaveLength(0);
+  });
+});
+
+describe("where a result leads", () => {
+  const actions = () =>
+    [...(document.querySelector("[data-after-run-actions]")?.children ?? [])].map((el) => [
+      el.textContent,
+      el.className.includes("bg-brand ") ? "primary" : "",
+    ]);
+  const ended = (file: string) => {
+    const run = replay(parseSse(readText("e2e", "data", file)));
+    if (!run) throw new Error("no run");
+    return run;
+  };
+  const NEXT = "Sang màn kế: Lược dao chunk";
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("is the next level once every star is won", async () => {
+    siteWithSleepingApi();
+    show(ended("run-l1-reference.sse"));
+    const link = await screen.findByRole("link", { name: NEXT });
+    expect(link.getAttribute("href")).toBe("/play/library/chunk-tuning");
+    expect(actions()).toEqual([
+      [NEXT, "primary"],
+      ["Chỉnh rồi chạy lại", ""],
+      ["Về danh sách màn", ""],
+    ]);
+  });
+
+  it("is another try first while a star is still missing", async () => {
+    siteWithSleepingApi();
+    show(ended("run-l1-short.sse"));
+    await screen.findByRole("link", { name: NEXT });
+    expect(actions()).toEqual([
+      ["Chỉnh rồi chạy lại", "primary"],
+      [NEXT, ""],
+      ["Về danh sách màn", ""],
+    ]);
+  });
+
+  it("is only another try with no star, or on a log that is nobody's run", async () => {
+    const asked = siteWithSleepingApi();
+    const won = ended("run-l1-reference.sse");
+    if (!won.score) throw new Error("no score");
+    const none = { ...won, score: { ...won.score, stars: 0, s1: false, s2: false, s3: false } };
+    for (const run of [none, { ...won, scope: "da_ghi" as const }]) {
+      show(run);
+      await Promise.resolve();
+      expect(actions()).toEqual([
+        ["Chỉnh rồi chạy lại", "primary"],
+        ["Về danh sách màn", ""],
+      ]);
+      cleanup();
+    }
+    expect(asked).toEqual([]);
+  });
+
+  it("is still another try and the list when the site's files cannot be read", async () => {
+    const failed = vi.fn().mockRejectedValue(new TypeError("offline"));
+    vi.stubGlobal("fetch", failed);
+    show(ended("run-l1-reference.sse"));
+    await vi.waitFor(() => expect(failed).toHaveBeenCalledTimes(2));
+    expect(actions()).toEqual([
+      ["Chỉnh rồi chạy lại", "primary"],
+      ["Về danh sách màn", ""],
+    ]);
+  });
+});
+
+describe("the stars of a result", () => {
+  it("stand in a column of their own, between the score and what follows from it", () => {
+    show(finishedRun({}));
+    const columns = document.querySelector("[data-result-columns]");
+    const [band, stars, rest, ...more] = [...(columns?.children ?? [])];
+    expect(more).toEqual([]);
+    expect(band?.querySelector("[data-results-band]")).not.toBeNull();
+    expect(stars?.querySelectorAll("ol > li")).toHaveLength(3);
+    expect(rest?.querySelector("#wb-diagnosis-title")).not.toBeNull();
+    expect(rest?.querySelector("[data-after-run-actions]")).not.toBeNull();
+    // The cases keep the page's whole width.
+    expect(columns?.contains(document.querySelector("[data-case-grid]"))).toBe(false);
   });
 });

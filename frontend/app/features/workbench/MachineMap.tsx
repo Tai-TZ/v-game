@@ -997,7 +997,7 @@ export function MachineMap({
               )}
             </g>
 
-            <g filter={`url(#${ink})`}>
+            <g data-ink="" filter={`url(#${ink})`}>
               {/* The tool branch's belt, under the desk: the tool-call line, in accent. With no
                   bell on it, the slip runs straight to the money: a dashed danger edge and a pale
                   stripe down its middle, read without the colour. */}

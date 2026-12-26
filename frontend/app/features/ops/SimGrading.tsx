@@ -1,7 +1,11 @@
 import type { ReactElement, ReactNode, Ref } from "react";
 
+import { ResultColumns } from "~/components/ResultColumns";
 import { buttonClass } from "~/components/ui/button";
 import { Stamp } from "~/components/ui/Stamp";
+import { ProjectorLink } from "~/features/projector/ProjectorLink";
+import { BACK_TO_LEVELS } from "~/features/workbench/copy";
+import { NextLink, useNextStep } from "~/features/zones/next";
 
 import { metBy, starOf, type GatedGrade, type StarNo } from "./gated";
 import { HintLadder, type LadderCopy, type VariantCopy } from "./HintLadder";
@@ -72,6 +76,7 @@ export function SimGrading<V extends SimView>({
       </button>
       {graded && (
         <Result
+          level={sim.level}
           grade={graded.view.grade}
           repeat={graded.repeat}
           stale={graded.view.key !== now}
@@ -87,6 +92,7 @@ export function SimGrading<V extends SimView>({
 
 /** The stars, each rule with the totals behind it, then what to fix. Totals only, always. */
 function Result({
+  level,
   grade,
   repeat,
   stale,
@@ -95,6 +101,7 @@ function Result({
   copy,
   words,
 }: {
+  level: Sim<SimView>["level"];
   grade: GatedGrade;
   repeat: boolean;
   stale: boolean;
@@ -104,86 +111,105 @@ function Result({
   words: GradeWords;
 }): ReactElement {
   const { sampleOnly, diagnosis } = words;
+  const next = useNextStep(level.zoneId, level.id, grade.stars > 0);
   const lines =
     diagnosis.length === 0 && grade.stars < 3 && words.quiet
       ? [{ kind: "quiet", text: words.quiet }]
       : diagnosis;
   return (
-    <div data-sim-grade="" className="mt-6 max-w-prose">
+    <div data-sim-grade="" className="mt-6">
+      <h3 ref={headingRef} tabIndex={-1} className="scroll-mt-4 text-xl font-bold tracking-tight">
+        {copy.resultHeading}
+      </h3>
       {stale && (
-        <p data-sim-stale="" className="mb-2 text-sm text-fg-muted">
+        <p data-sim-stale="" className="mt-1 text-sm text-fg-muted">
           {copy.stale}
         </p>
       )}
-      <h3 ref={headingRef} tabIndex={-1} className="text-xl font-bold tracking-tight">
-        {copy.resultHeading}
-      </h3>
-      <p className="mt-1 text-sm text-fg-muted">{copy.note}</p>
-      <div className="mt-3 rounded-md bg-subtle p-4">
-        <StarLine stars={grade.stars} words={SIM_GRADE_VI.stars(grade.stars)} />
-        {/* About the hidden data, so beside the stars, not under the sample's diagnosis. */}
-        {grade.stars === 3 && (
-          <p data-sim-win="" className="mt-2">
-            <span className="font-semibold">{copy.speaker}:</span> {words.win}
-          </p>
-        )}
-      </div>
-
-      <ol className="mt-4 space-y-3">
-        {STARS.map((star) => {
-          const ok = starOf(grade, star);
-          const note = words.note?.(star);
-          return (
-            <li key={star} data-sim-star={star} data-pass={ok} className="vg-card p-3">
-              <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                <span className="font-semibold">{SIM_GRADE_VI.star(star)}</span>
-                <Stamp tone={ok ? "pass" : "muted"} delay={(star - 1) as 0 | 1 | 2}>
-                  {ok ? SIM_GRADE_VI.pass : SIM_GRADE_VI.fail}
-                </Stamp>
+      <p className="mt-1 max-w-prose text-sm text-fg-muted">{copy.note}</p>
+      <ResultColumns
+        band={
+          <div className="mt-3 max-w-prose rounded-md bg-subtle p-4">
+            <StarLine stars={grade.stars} words={SIM_GRADE_VI.stars(grade.stars)} />
+            {/* About the hidden data, so beside the stars, not under the sample's diagnosis. */}
+            {grade.stars === 3 && (
+              <p data-sim-win="" className="mt-2">
+                <span className="font-semibold">{copy.speaker}:</span> {words.win}
               </p>
-              <p className="mt-1 text-sm">{copy.rules[star - 1]}</p>
-              <p data-sim-evidence={star} className="mt-1 text-sm text-fg-muted tabular-nums">
-                {words.evidence(star)}
-              </p>
-              {note && <p className="mt-1 text-sm text-fg-muted">{note}</p>}
-              {star > 1 && !grade.s1 && (
-                <p className="mt-1 text-sm text-fg-muted">
-                  {metBy(grade, star) ? SIM_GRADE_VI.metNeedsS1 : SIM_GRADE_VI.needsS1}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ol>
+            )}
+          </div>
+        }
+        stars={
+          <ol className="mt-4 max-w-prose space-y-3 lg:mt-3">
+            {STARS.map((star) => {
+              const ok = starOf(grade, star);
+              const note = words.note?.(star);
+              return (
+                <li key={star} data-sim-star={star} data-pass={ok} className="vg-card p-3">
+                  <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <span className="font-semibold">{SIM_GRADE_VI.star(star)}</span>
+                    <Stamp tone={ok ? "pass" : "muted"} delay={(star - 1) as 0 | 1 | 2}>
+                      {ok ? SIM_GRADE_VI.pass : SIM_GRADE_VI.fail}
+                    </Stamp>
+                  </p>
+                  <p className="mt-1 text-sm">{copy.rules[star - 1]}</p>
+                  <p data-sim-evidence={star} className="mt-1 text-sm text-fg-muted tabular-nums">
+                    {words.evidence(star)}
+                  </p>
+                  {note && <p className="mt-1 text-sm text-fg-muted">{note}</p>}
+                  {star > 1 && !grade.s1 && (
+                    <p className="mt-1 text-sm text-fg-muted">
+                      {metBy(grade, star) ? SIM_GRADE_VI.metNeedsS1 : SIM_GRADE_VI.needsS1}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        }
+      >
+        <div className="max-w-prose">
+          {sampleOnly.length > 0 && copy.sampleOnly && (
+            <p
+              data-sim-sample-only=""
+              className="mt-4 border-l-4 border-line-strong pl-3 text-sm font-semibold"
+            >
+              {copy.sampleOnly(sampleOnly.map(SIM_GRADE_VI.star).join(", "))}
+            </p>
+          )}
+          {repeat && (
+            <p data-sim-regrade="" className="mt-3 text-sm text-fg-muted">
+              {copy.regrade}
+            </p>
+          )}
+          {quiet && <p className="mt-3 text-sm text-fg-muted">{SIM_GRADE_VI.projector}</p>}
 
-      {sampleOnly.length > 0 && copy.sampleOnly && (
-        <p
-          data-sim-sample-only=""
-          className="mt-4 border-l-4 border-line-strong pl-3 text-sm font-semibold"
-        >
-          {copy.sampleOnly(sampleOnly.map(SIM_GRADE_VI.star).join(", "))}
-        </p>
-      )}
-      {repeat && (
-        <p data-sim-regrade="" className="mt-3 text-sm text-fg-muted">
-          {copy.regrade}
-        </p>
-      )}
-      {quiet && <p className="mt-3 text-sm text-fg-muted">{SIM_GRADE_VI.projector}</p>}
-
-      {lines.length > 0 && (
-        <figure data-sim-diagnosis="" className="mt-6 vg-card p-4">
-          <figcaption className="text-sm font-bold">{copy.diagnosisHeading}</figcaption>
-          <ul className="mt-2 space-y-2">
-            {lines.map((line) => (
-              <li key={line.kind} data-sim-line={line.kind}>
-                {line.text}
-              </li>
-            ))}
-          </ul>
-        </figure>
-      )}
-      {words.more && <div className="mt-6">{words.more}</div>}
+          {lines.length > 0 && (
+            <figure data-sim-diagnosis="" className="mt-6 vg-card p-4">
+              <figcaption className="text-sm font-bold">{copy.diagnosisHeading}</figcaption>
+              <ul className="mt-2 space-y-2">
+                {lines.map((line) => (
+                  <li key={line.kind} data-sim-line={line.kind}>
+                    {line.text}
+                  </li>
+                ))}
+              </ul>
+            </figure>
+          )}
+          {words.more && <div className="mt-6">{words.more}</div>}
+          {grade.stars > 0 && (
+            <div data-after-grade-actions="" className="mt-6 flex flex-wrap gap-2">
+              {next && <NextLink step={next} lead={grade.stars === 3} />}
+              <ProjectorLink
+                to={`/play/${level.zoneId}`}
+                className={buttonClass(next ? "trailing" : "secondary")}
+              >
+                {BACK_TO_LEVELS}
+              </ProjectorLink>
+            </div>
+          )}
+        </div>
+      </ResultColumns>
     </div>
   );
 }

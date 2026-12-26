@@ -1634,6 +1634,25 @@ test("says nothing about scrolling where the whole machine fits", async ({ page 
   await expect(page.locator("[data-machine-scroll]")).toHaveCount(0);
 });
 
+// The outlines waver by hand, by less than a pixel: a 1x screen has none to spare for it, and drew
+// them broken and jagged, the letters of the tags too.
+for (const [scale, filter] of [
+  [1, /^none$/],
+  [2, /^url\(/],
+] as const) {
+  test.describe(`the machine's outline at ${scale} device pixels to the pixel`, () => {
+    test.use({ deviceScaleFactor: scale });
+
+    test(scale === 1 ? "is drawn straight" : "wavers", async ({ page }) => {
+      await mockWorkbenchApi(page);
+      await page.goto(L1);
+      const inked = page.locator("[data-machine-figure] [data-ink]");
+      await expect(inked).not.toHaveCount(0);
+      for (const part of await inked.all()) await expect(part).toHaveCSS("filter", filter);
+    });
+  });
+}
+
 // Plan v0.7 3.4: the frame is cut to the highest tag, about the margin of the other edges, and
 // holds still while the player works: no toggle, step or socket moves or resizes the machine,
 // and the beat's bubble keeps to its band, whole and clear of every tag.

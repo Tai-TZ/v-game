@@ -10,6 +10,7 @@ import {
   useState,
   type Dispatch,
 } from "react";
+import { createPortal } from "react-dom";
 import * as v from "valibot";
 
 import { PageFrame } from "~/components/PageFrame";
@@ -21,6 +22,7 @@ import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { levelStars, readProgress, recordStars, type Stars } from "~/features/progress/progress";
 import { NightBoundary } from "~/features/redblue/NightBoundary";
 import { hasNights } from "~/features/redblue/nights";
+import { focusAtTop, focusOn } from "~/lib/focus";
 import { useHydrated } from "~/lib/useHydrated";
 
 import { cancelRun, eventsUrl, newKey, postRun, previewRetrieval, type BenchPageData } from "./api";
@@ -29,7 +31,8 @@ import { BenchSection, slotTargets } from "./BenchView";
 import { caseTally } from "./caseCounts";
 import { Brief } from "./Brief";
 import { ComingSoon } from "./ComingSoon";
-import { BACK_TO_LEVELS, FIRST_TOUCH_VI, liveMessage, PROJECTOR_VI } from "./copy";
+import { BACK_TO_LEVELS, FIRST_TOUCH_VI, liveMessage, PROJECTOR_VI, RECORDED_VI } from "./copy";
+import { FirstStep, FirstStepPlace, type FaultState } from "./FirstStep";
 import { EMPTY_SLIP, isEmptySlip, predictionsOf, type Slip } from "./guess";
 import { hasIndex, previewableCase, shouldPreview } from "./preview";
 import { parseRecorded, recordedUrl, RECORDED_RUN_ID, replayRecorded } from "./recorded";
@@ -137,18 +140,23 @@ interface WorkbenchProps {
 export function WorkbenchPage(props: WorkbenchProps) {
   const hydrated = useHydrated();
   const [won, setWon] = useState(false);
-  // A state, not a ref: the bench re-renders into the host once it exists.
+  // States, not refs: the bench re-renders into each place once it exists.
+  const [stepHost, setStepHost] = useState<HTMLDivElement | null>(null);
   const [machineHost, setMachineHost] = useState<HTMLDivElement | null>(null);
   return (
     <>
-      <Brief level={props.env.level} won={won} />
+      <Brief
+        level={props.env.level}
+        won={won}
+        firstStep={<FirstStepPlace hostRef={setStepHost} opening={!hydrated} />}
+      />
       {/* The machine spans both columns: the bench draws it here through a portal (owner's call,
           2026-11-02, level-identity §2.7). Mở ca no longer reaches the first screen at 1280×800;
           the aside is sticky, so it is one scroll away and then stays in view. */}
       <div ref={setMachineHost} className="mt-8" />
       {hydrated ? (
         <>
-          <Workbench {...props} machineHost={machineHost} onWon={setWon} />
+          <Workbench {...props} stepHost={stepHost} machineHost={machineHost} onWon={setWon} />
           <RestoreScroll />
         </>
       ) : (
@@ -236,14 +244,9 @@ function useCancelOnLeave(run: RunView | null) {
   return left;
 }
 
-/**
- * Focus, then bring the whole target into view: Chromium does not scroll on focus when the
- * target is already partly visible (a heading on the last line at 375 px).
- */
-function focusOn(target: HTMLElement | null) {
-  target?.focus();
-  target?.scrollIntoView({ block: "nearest" });
-}
+/** The heading of the result on the page: of the whole shift, or of the samples alone. */
+const resultHeading = () =>
+  document.getElementById("wb-results") ?? document.getElementById("wb-sample");
 
 /** Moves focus once the target has rendered (headings use tabIndex -1); first match wins. */
 function useFocusLater() {
@@ -266,19 +269,22 @@ function useFocusLater() {
 }
 
 /**
- * The level's world flag (cờ thế giới, scenario §3): up once this browser holds a star for the
- * level, or the moment a scored run on screen earns one. A recorded or sample run never raises
- * it -- the same rule as `useRecordStars`, for the same reason.
+ * The best stars of the level: what this browser had saved, or more once a scored run on screen
+ * earns more. Any star puts the level's world flag up (cờ thế giới, scenario §3). A recorded or
+ * sample run never raises it -- the same rule as `useRecordStars`, for the same reason.
  *
- * `remembered` false (projector mode): only the run on screen counts. A star this browser kept
+ * `remembered` false (projector mode): only this visit's runs count. A star this browser kept
  * from before -- the teacher's rehearsal, or a pair's laptop put up -- would stamp the scene
  * fixed before the room has guessed anything (R4), and it is that browser's progress (R8).
  */
-export function useLevelWon(level: PublicLevel, run: RunView | null, remembered = true): boolean {
+export function useBestStars(level: PublicLevel, run: RunView | null, remembered = true): number {
   // Read once: the workbench renders on the client only, and a star earned now comes in below.
   const [saved] = useState(() => levelStars(readProgress(), level.zone, level.id));
   const earned = run?.score && run.scope === undefined && !cappedRun(run) ? run.score.stars : 0;
-  return (remembered && saved >= 1) || earned >= 1;
+  // Kept past the run that earned them: the next one starts with none.
+  const [best, setBest] = useState(earned);
+  if (earned > best) setBest(earned);
+  return Math.max(remembered ? saved : 0, best, earned);
 }
 
 /**
@@ -447,17 +453,32 @@ export function useStaticViz(level: PublicLevel): VizData | null {
   return data;
 }
 
+/** The level's recorded run off the site's files; null when it is missing, stale or another's. */
+async function loadRecorded({ id, version }: PublicLevel): Promise<RunView | null> {
+  let raw: unknown;
+  try {
+    // No status check: `parseRecorded` is the one gate, and an error page is not a log --
+    // it either fails to parse as JSON here or fails the contract there.
+    raw = await (await fetch(recordedUrl(id), { headers: { Accept: "application/json" } })).json();
+  } catch {
+    return null;
+  }
+  const log = parseRecorded(id, version, raw);
+  return (log && replayRecorded(log)) ?? null;
+}
+
 /**
  * N4: the level's recorded run, fetched the first time the player asks for it.
  *
  * It comes off a static file rather than the API on purpose: it is what covers the minute a
  * sleeping Render takes to wake (X9), so it must not need the API to be awake. A log that is
  * missing, stale or some other level's leaves `run` null -- the level is still playable, it
- * just opens without the replay.
+ * just opens without the replay, and the next press asks again.
  */
 export function useRecordedRun(level: PublicLevel) {
   const [run, setRun] = useState<RunView | null>(null);
   const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(false);
   const asked = useRef(false);
   /** The run once it is in, so a second press can say "it is here" without a second fetch. */
   const shown = useRef<RunView | null>(null);
@@ -465,25 +486,17 @@ export function useRecordedRun(level: PublicLevel) {
   const show = useCallback(async (): Promise<RunView | null> => {
     if (asked.current) return shown.current;
     asked.current = true;
-    let raw: unknown;
-    try {
-      // No status check: `parseRecorded` is the one gate, and an error page is not a log --
-      // it either fails to parse as JSON here or fails the contract there.
-      raw = await (
-        await fetch(recordedUrl(level.id), { headers: { Accept: "application/json" } })
-      ).json();
-    } catch {
-      setFailed(true);
-      return null;
-    }
-    const log = parseRecorded(level.id, level.version, raw);
-    const replayed = (log && replayRecorded(log)) ?? null;
-    if (!replayed) setFailed(true);
+    setLoading(true);
+    setFailed(false); // so a second failure is said again, not only the first
+    const replayed = await loadRecorded(level);
+    asked.current = replayed !== null;
     shown.current = replayed;
+    setLoading(false);
+    setFailed(replayed === null);
     setRun(replayed);
     return replayed;
-  }, [level.id, level.version]);
-  return { run, failed, show };
+  }, [level]);
+  return { run, failed, loading, show };
 }
 
 /** The graph of the run on show; ours, so it parses, but checked like any other JSON. */
@@ -593,9 +606,12 @@ function Workbench({
   env,
   starter,
   back,
+  stepHost,
   machineHost,
   onWon,
 }: WorkbenchProps & {
+  /** Where the head of the page keeps room for the first step, and for the machine. */
+  stepHost: HTMLElement | null;
   machineHost: HTMLElement | null;
   /** Told whether the level is won, for the scene in the page's head. */
   onWon: (won: boolean) => void;
@@ -657,7 +673,8 @@ function Workbench({
   useRecordStars(level, run);
   // R4: a star the room has not been shown yet must not stamp the scene before "Mở kết quả",
   // nor one this browser saved before the lesson.
-  const won = useLevelWon(level, masked ? null : run, !projector);
+  const stars = useBestStars(level, masked ? null : run, !projector);
+  const won = stars > 0;
   useLayoutEffect(() => onWon(won), [onWon, won]);
   const [history, setHistory] = useState<RunMark[]>(() => loadHistory(level.id));
   const passing = lastPassing(history);
@@ -755,7 +772,7 @@ function Workbench({
   // panel that held focus, which would otherwise drop it to <body>.
   const scoredRun = run?.score ? run.runId : null;
   useEffect(() => {
-    if (scoredRun) focusOn(document.getElementById("wb-results"));
+    if (scoredRun) focusAtTop(document.getElementById("wb-results"));
   }, [scoredRun]);
   // A sample run earns no stars, so it never reaches the line above -- and the run panel that
   // held focus unmounts the moment it ends. Its own summary takes the focus instead (N2), but
@@ -763,11 +780,11 @@ function Workbench({
   // star run, whose own start moves focus again, and two moves in a frame is just churn.
   const stopped = sample !== null && sampleVerdict(sample) !== "passed" ? sample.runId : null;
   useEffect(() => {
-    if (stopped) focusOn(document.getElementById("wb-sample"));
+    if (stopped) focusAtTop(document.getElementById("wb-sample"));
   }, [stopped]);
   const variantDone = ours?.scope === "bien_the" && ours.phase === "finished" ? ours.runId : null;
   useEffect(() => {
-    if (variantDone) focusOn(document.getElementById("wb-variant"));
+    if (variantDone) focusAtTop(document.getElementById("wb-variant"));
   }, [variantDone]);
   const failedRun = run?.phase === "failed" ? run.runId : null;
   useEffect(() => {
@@ -911,6 +928,13 @@ function Workbench({
     void send(body, newKey(), before, "mau");
   }
 
+  /** The head's button: to the result on the page; the recorded run is the one to see first. */
+  function showFault() {
+    const result = resultHeading();
+    if (result) focusAtTop(result);
+    else showRecorded();
+  }
+
   /** The pool is spent: the recorded run stands in for the player's own on the panel. */
   function showRecorded() {
     if (ours !== null && !isActive(ours)) dispatch({ kind: "clear" });
@@ -974,18 +998,37 @@ function Workbench({
     focusLater(slotTargets(env, type, param, phrase));
   }
 
-  const live = masked ? "" : liveMessage(run, followedCase?.id ?? null);
+  const fault: FaultState = locked
+    ? "running"
+    : run?.score || (sample && sampleVerdict(sample) !== null)
+      ? "shown"
+      : recorded.loading
+        ? "opening"
+        : recorded.failed
+          ? "failed"
+          : "ready";
+  const live = masked
+    ? ""
+    : recorded.failed && run === null
+      ? RECORDED_VI.failed
+      : liveMessage(run, followedCase?.id ?? null);
   const awaitingReveal = masked && revealable(run) ? run.runId : null;
   useEffect(() => {
     if (awaitingReveal) focusOn(document.getElementById("wb-reveal"));
   }, [awaitingReveal]);
   useEffect(() => {
-    if (revealed)
-      focusOn(document.getElementById("wb-results") ?? document.getElementById("wb-sample"));
+    if (revealed) focusAtTop(resultHeading());
   }, [revealed]);
 
   return (
     <>
+      {/* Not on the projector: the room guesses before it sees any run. */}
+      {stepHost &&
+        !projector &&
+        createPortal(
+          <FirstStep level={level} stars={stars} state={fault} onFault={showFault} />,
+          stepHost,
+        )}
       {/* An explicit track below lg too: an implicit `auto` one grows to the JSON's longest line. */}
       <div className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-6 chieu:lg:grid-cols-[minmax(0,1fr)]">
         <BenchSection

@@ -206,8 +206,9 @@ describe("the recorded run on the page", () => {
         <WorkbenchPage env={l1} starter={starter} back="/play/library" />
       </MemoryRouter>,
     );
-    fireEvent.click(screen.getByRole("button", { name: "Xem lượt đã ghi" }));
-    await waitFor(() => expect(screen.getByText(/Chưa xem được lượt đã ghi/)).toBeDefined());
+    const panel = within(screen.getByRole("complementary"));
+    fireEvent.click(panel.getByRole("button", { name: "Xem lượt đã ghi" }));
+    await waitFor(() => expect(panel.getByText(/Chưa xem được lượt đã ghi/)).toBeDefined());
     expect(window.localStorage.getItem(`vg.guess.v1.${L1}`)).not.toBeNull();
   });
 });
@@ -1191,6 +1192,17 @@ describe("useRecordedRun (N4)", () => {
     await act(() => result.current.show());
     expect(result.current.run).toBeNull();
     expect(result.current.failed).toBe(true);
+  });
+
+  it("asks again after a failure: a network that dropped once may be back", async () => {
+    serve(503, null);
+    const { result } = renderHook(() => useRecordedRun(l1.level));
+    await act(() => result.current.show());
+    expect(result.current.failed).toBe(true);
+    serve(200);
+    await act(() => result.current.show());
+    expect(result.current.failed).toBe(false);
+    expect(result.current.run?.phase).toBe("finished");
   });
 
   // The version is the level's, not a constant: a level whose cases moved on must not be

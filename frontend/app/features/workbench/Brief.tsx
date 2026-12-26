@@ -1,3 +1,5 @@
+import type { ReactNode } from "react";
+
 import { Goals, LevelHead } from "~/components/LevelHead";
 import { ChevronDownIcon } from "~/components/ui/icons";
 import { splitTerms } from "~/features/glossary/match";
@@ -13,11 +15,20 @@ import { Scene } from "./Scene";
 import type { PublicLevel } from "./schema";
 
 /**
- * Page head (§8.2): title, brief, cô Lan and the warm-up on the left; from `lg` the star goals and
- * tonight's questions sit in the right column (over the aside), so the machine is on the first
- * screen at 1280×800.
+ * Page head (§8.2): title, brief, cô Lan, the first step and the warm-up on the left; from `lg`
+ * the star goals and tonight's questions sit in the right column (over the aside), so the machine
+ * is on the first screen at 1280×800.
  */
-export function Brief({ level, won = false }: { level: PublicLevel; won?: boolean }) {
+export function Brief({
+  level,
+  won = false,
+  firstStep,
+}: {
+  level: PublicLevel;
+  won?: boolean;
+  /** What to press first, right under the story (`FirstStep`). */
+  firstStep?: ReactNode;
+}) {
   const copy = LEVEL_COPY[level.id];
   const { samples: visible, hidden, trap, stars, unscored } = caseTally(level);
   // The brief and the goals are one section: each word of the level's list is marked once.
@@ -84,6 +95,7 @@ export function Brief({ level, won = false }: { level: PublicLevel; won?: boolea
       {copy && (
         <Scene scene={copy.scene} npc={npcOf(copy)} line={copy.intro} won={won} win={copy.win1} />
       )}
+      {firstStep}
       {/* An optional micro lesson before the level (roadmap X18): never in the way. */}
       {warmupsBefore(level.zone, level.id).map((lesson) => (
         <ProjectorLink

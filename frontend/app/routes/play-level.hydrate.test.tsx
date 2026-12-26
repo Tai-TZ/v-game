@@ -109,6 +109,23 @@ describe("a level's page in the HTML the build writes", () => {
     expect(document.activeElement).toBe(container.querySelector("a[data-warmup]"));
   });
 
+  it("keeps the first step's row from the HTML on, and fills it once the bench is here", async () => {
+    const { element, at } = await page("library", "grounded-citation");
+    let row: Element | null = null;
+    const { html, container } = await hydratePage(element, at, {
+      before: (built) => {
+        row = built.querySelector("[data-first-step-row]");
+        // Room for the button, so that nothing below it moves when it comes.
+        expect(row?.children).toHaveLength(1);
+      },
+    });
+    expect(html).not.toContain("Xem máy đang sai ở đâu");
+    expect(container.querySelector("[data-first-step-row]")).toBe(row);
+    expect([...((row as Element | null)?.children ?? [])]).toEqual([
+      container.querySelector('[data-first-step="ready"]'),
+    ]);
+  });
+
   it("stamps the scene of a level this browser holds a star for", async () => {
     recordStars("library", "grounded-citation", 1);
     const { element, at } = await page("library", "grounded-citation");

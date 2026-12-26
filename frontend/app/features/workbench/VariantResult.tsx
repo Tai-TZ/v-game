@@ -15,7 +15,11 @@ export function VariantResult({ run }: { run: RunView }): ReactElement | null {
   return (
     <section aria-labelledby="wb-variant" className="mt-12 max-w-prose border-t border-line pt-8">
       {/* Focusable: the run panel that held focus unmounts as the run ends. */}
-      <h2 id="wb-variant" tabIndex={-1} className="font-display text-2xl font-bold tracking-tight">
+      <h2
+        id="wb-variant"
+        tabIndex={-1}
+        className="scroll-mt-4 font-display text-2xl font-bold tracking-tight"
+      >
         {VARIANT_VI.heading}
       </h2>
       {c.question && <p className="mt-2">{c.question}</p>}

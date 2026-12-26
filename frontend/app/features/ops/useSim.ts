@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 
 import { recordStars } from "~/features/progress/progress";
 import type { SimulationLevel } from "~/features/workbench/api";
+import { focusAtTop } from "~/lib/focus";
 
 import type { GatedGrade } from "./gated";
 import type { VariantShown } from "./HintLadder";
@@ -23,6 +24,7 @@ export interface SimView {
 }
 
 export interface Sim<V extends SimView> {
+  level: Pick<SimulationLevel, "id" | "zoneId">;
   record: OpsRecord;
   /** Projector: nothing is read from or written to this browser. */
   quiet: boolean;
@@ -53,7 +55,7 @@ export interface Sim<V extends SimView> {
  * still grades in memory, for a class demo.
  */
 export function useSim<V extends SimView>(
-  level: Pick<SimulationLevel, "id" | "zoneId">,
+  level: Sim<V>["level"],
   { record, commit, quiet }: ReturnType<typeof useLevelRecord>,
   run: {
     /** Grades the settings on the page, on the level's hidden data. */
@@ -67,10 +69,11 @@ export function useSim<V extends SimView>(
   const headingRef = useRef<HTMLHeadingElement>(null);
   const presses = graded?.n ?? 0;
   useEffect(() => {
-    if (presses > 0) headingRef.current?.focus();
+    if (presses > 0) focusAtTop(headingRef.current);
   }, [presses]);
 
   return {
+    level,
     record,
     quiet,
     graded,

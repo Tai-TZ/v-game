@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 
+import { ResultColumns } from "~/components/ResultColumns";
 import { buttonClass } from "~/components/ui/button";
 import { CheckIcon, ChevronDownIcon, ClockIcon, CrossIcon, StarIcon } from "~/components/ui/icons";
 import { LAND_DELAY, Stamp } from "~/components/ui/Stamp";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
+import { NextLink, useNextStep } from "~/features/zones/next";
 
 import { domain, nodeIds, sameJson, type Env } from "./bench";
 import { Bar, bold, Grade, hasControls, rich } from "./BenchView";
@@ -165,8 +167,11 @@ export function Results({
       return next;
     });
   const score = run.score;
-  if (!score) return null;
   const recorded = run.scope === "da_ghi";
+  // A star of the player's own opens the way on; the log's are nobody's.
+  const next = useNextStep(level.zone, level.id, !recorded && (score?.stars ?? 0) > 0);
+  if (!score) return null;
+  const goOn = next !== null && score.stars === 3;
   const asked = whyCase(run);
   const menu = asked && WHY_MENU[level.id]?.[asked.why];
   const ask = asked && menu && why !== "skipped" ? { c: asked.c, menu } : null;
@@ -221,219 +226,243 @@ export function Results({
 
   return (
     <section aria-labelledby="wb-results" className="mt-12 border-t border-line pt-8">
-      {changed && (
-        <p className="mb-2 text-sm text-fg-muted">Kết quả của cấu hình trước khi bạn chỉnh.</p>
-      )}
-      <h2 id="wb-results" tabIndex={-1} className="font-display text-2xl font-bold tracking-tight">
+      <h2
+        id="wb-results"
+        tabIndex={-1}
+        className="scroll-mt-4 font-display text-2xl font-bold tracking-tight"
+      >
         Kết quả ca tối nay
       </h2>
+      {changed && (
+        <p className="mt-2 text-sm text-fg-muted">Kết quả của cấu hình trước khi bạn chỉnh.</p>
+      )}
       {recorded && <p className="mt-2 text-sm text-fg-muted">{VIZ_STAMP.recorded}</p>}
-      <div data-results-band="" className="mt-4 max-w-prose vg-card bg-subtle p-4 chieu:max-sm:p-2">
-        {recorded && (
-          <div data-recorded-notice="" className="mb-4 border-l-4 border-line-strong pl-3 text-sm">
-            <p className="font-semibold">{RECORDED_VI.notice}</p>
-            {runGraph && !sameJson(runGraph, graph) && (
-              <p className="mt-1 text-fg-muted">{RECORDED_VI.benchChanged}</p>
-            )}
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span aria-hidden="true" className="flex gap-1">
-            {([0, 1, 2] as const).map((index) =>
-              index < score.stars ? (
-                <StarIcon
-                  key={index}
-                  data-star="earned"
-                  className={`size-10 shrink-0 fill-accent stroke-accent motion-safe:animate-stamp chieu:size-14 chieu:max-sm:size-10 ${LAND_DELAY[index]}`}
-                />
-              ) : (
-                <StarIcon
-                  key={index}
-                  data-star="empty"
-                  className="size-10 shrink-0 fill-none stroke-fg-muted [stroke-dasharray:7_3] [stroke-dashoffset:3.5] [stroke-linejoin:round] chieu:size-14 chieu:max-sm:size-10"
-                />
-              ),
-            )}
-          </span>
-          <p className="text-2xl font-bold">{score.stars}/3 sao</p>
-        </div>
-        <p className="mt-2 text-sm text-fg-muted tabular-nums">
-          {[`Tổng ${fmt(score.tokens)} token (${TOKENS_VI.usage})`, ...tokenNote].join(" · ")}
-        </p>
-      </div>
-
-      <ol className="mt-5 max-w-prose space-y-3">
-        {conditions.map((condition, index) => (
-          <li key={index} className="vg-card p-3">
-            <p className="flex flex-wrap items-baseline justify-between gap-x-3">
-              <span className="font-semibold">Sao {index + 1}</span>
-              <Stamp tone={condition.ok ? "pass" : "muted"} delay={Math.min(index, 2) as 0 | 1 | 2}>
-                {condition.ok ? "Đạt" : "Chưa đạt"}
-              </Stamp>
-            </p>
-            <p className="mt-1 text-sm">{level.stars_vi[index]}</p>
-            <p className="mt-1 text-sm text-fg-muted tabular-nums">{condition.evidence}</p>
-            {condition.bar && (
-              <div className="mt-2">
-                <Bar value={score.tokens} max={score.budget} />
+      <ResultColumns
+        band={
+          <div
+            data-results-band=""
+            className="mt-4 max-w-prose vg-card bg-subtle p-4 chieu:max-sm:p-2"
+          >
+            {recorded && (
+              <div
+                data-recorded-notice=""
+                className="mb-4 border-l-4 border-line-strong pl-3 text-sm"
+              >
+                <p className="font-semibold">{RECORDED_VI.notice}</p>
+                {runGraph && !sameJson(runGraph, graph) && (
+                  <p className="mt-1 text-fg-muted">{RECORDED_VI.benchChanged}</p>
+                )}
               </div>
             )}
-            {index > 0 && !score.s1 && (
-              <p className="mt-1 text-sm text-fg-muted">Chỉ tính khi có sao 1.</p>
-            )}
-          </li>
-        ))}
-      </ol>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span aria-hidden="true" className="flex gap-1">
+                {([0, 1, 2] as const).map((index) =>
+                  index < score.stars ? (
+                    <StarIcon
+                      key={index}
+                      data-star="earned"
+                      className={`size-10 shrink-0 fill-accent stroke-accent motion-safe:animate-stamp chieu:size-14 chieu:max-sm:size-10 ${LAND_DELAY[index]}`}
+                    />
+                  ) : (
+                    <StarIcon
+                      key={index}
+                      data-star="empty"
+                      className="size-10 shrink-0 fill-none stroke-fg-muted [stroke-dasharray:7_3] [stroke-dashoffset:3.5] [stroke-linejoin:round] chieu:size-14 chieu:max-sm:size-10"
+                    />
+                  ),
+                )}
+              </span>
+              <p className="text-2xl font-bold">{score.stars}/3 sao</p>
+            </div>
+            <p className="mt-2 text-sm text-fg-muted tabular-nums">
+              {[`Tổng ${fmt(score.tokens)} token (${TOKENS_VI.usage})`, ...tokenNote].join(" · ")}
+            </p>
+          </div>
+        }
+        stars={
+          <ol className="mt-5 max-w-prose space-y-3 lg:mt-4">
+            {conditions.map((condition, index) => (
+              <li key={index} className="vg-card p-3">
+                <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <span className="font-semibold">Sao {index + 1}</span>
+                  <Stamp
+                    tone={condition.ok ? "pass" : "muted"}
+                    delay={Math.min(index, 2) as 0 | 1 | 2}
+                  >
+                    {condition.ok ? "Đạt" : "Chưa đạt"}
+                  </Stamp>
+                </p>
+                <p className="mt-1 text-sm">{level.stars_vi[index]}</p>
+                <p className="mt-1 text-sm text-fg-muted tabular-nums">{condition.evidence}</p>
+                {condition.bar && (
+                  <div className="mt-2">
+                    <Bar value={score.tokens} max={score.budget} />
+                  </div>
+                )}
+                {index > 0 && !score.s1 && (
+                  <p className="mt-1 text-sm text-fg-muted">Chỉ tính khi có sao 1.</p>
+                )}
+              </li>
+            ))}
+          </ol>
+        }
+      >
+        {/* A run some cases of which never ran has no whole bill to scale. */}
+        {skipped === 0 && <ScaleBill run={run} />}
 
-      {/* A run some cases of which never ran has no whole bill to scale. */}
-      {skipped === 0 && <ScaleBill run={run} />}
-
-      {skipped > 0 && (
-        <div className="mt-5 max-w-prose vg-card bg-warning-tint p-4 text-sm">
-          <p className="font-semibold">Không phải lỗi của bạn</p>
-          <p className="mt-1">
-            {skipped} câu không chạy xong vì dịch vụ AI quá tải hoặc máy chủ hết lượt gọi hôm nay.
-            Số sao lượt này có thể thấp hơn mức cấu hình của bạn xứng đáng. Thử lại sau.
-          </p>
-        </div>
-      )}
-
-      {copy && score.stars >= 1 && (
-        <figure className="mt-5 max-w-prose vg-card p-4">
-          <figcaption className="text-sm font-bold">{npcOf(copy).name}</figcaption>
-          <blockquote className="mt-1">{score.s3 ? copy.win3 : copy.win1}</blockquote>
-        </figure>
-      )}
-
-      <p className="mt-5 max-w-prose text-sm text-fg-muted">
-        {calls.real === 0
-          ? "Mọi câu trả lời lấy từ kết quả đã lưu: cùng cấu hình thì cùng kết quả."
-          : `Lượt này gọi AI thật ${calls.real} lần${calls.replayed > 0 ? `, ${calls.replayed} câu lấy kết quả đã lưu` : ""}.`}
-      </p>
-
-      {slip && <SlipResult slip={slip} run={run} levelId={level.id} />}
-
-      <h3 id="wb-diagnosis-title" tabIndex={-1} className="mt-8 text-lg font-bold">
-        {copy ? npcOf(copy).name : "Cô Lan"} chẩn đoán
-      </h3>
-      {ask && (
-        <WhyMenu
-          c={ask.c}
-          menu={ask.menu}
-          // The failed case's number, or the run's case count for the budget menu, which has
-          // no case of its own. +1 so a seed divisible by the option count cannot land the
-          // answer first.
-          turn={(ask.c?.n ?? run.cases.length) + 1}
-          onAnswer={(index) => {
-            setWhy("answered");
-            setWhyIndex(index);
-          }}
-          onSkip={() => setWhy("skipped")}
-        />
-      )}
-      {tracing && (
-        <TraceBook
-          env={env}
-          rows={trace}
-          onSolved={() => setWhy("answered")}
-          onSkip={() => setWhy("skipped")}
-        />
-      )}
-      {(ask !== null || tracing) && why === "ask" ? null : run.phase === "failed" ? (
-        // The stars came, then the run failed before its gold reveal (§8.6).
-        <p className="mt-2 max-w-prose text-sm">
-          Máy chủ đã chấm sao nhưng phần chẩn đoán chưa tới được. Chạy lại cùng cấu hình để xem: các
-          câu đã chạy xong dùng kết quả đã lưu.
-        </p>
-      ) : !run.report ? (
-        <p className="mt-2 text-sm text-fg-muted">Đang mở đáp án…</p>
-      ) : run.report.diagnosis.length === 0 ? (
-        <p className="mt-2 text-sm">Không có câu nào cần chẩn đoán.</p>
-      ) : (
-        <>
-          <p data-diagnosis-source className="mt-2 max-w-prose text-sm text-fg-muted">
-            {recorded ? DIAGNOSIS_VI.recordedSource : DIAGNOSIS_VI.source}
-          </p>
-          <ul aria-labelledby="wb-diagnosis-title" className="mt-3 max-w-prose space-y-3">
-            {groupDiagnosis(run.report.diagnosis).map((group) => {
-              const [first, ...rest] = group.cases.flatMap((id) => {
-                const c = run.cases.find((item) => item.id === id);
-                return c ? [c] : [];
-              });
-              const target = diagnosisTarget(env, group, revealed, runGraph);
-              // The blocked customer's lesson opens the very phrase that stopped them.
-              const phrase =
-                group.flag === "guard.blocked_benign" && first ? blockedPhrase(first) : null;
-              const showSlot = target !== null && hasControls(env, target.slot);
-              const attached = graph.nodes.some((node) => node.type === target?.slot);
-              return (
-                <li key={group.flag} className="vg-card border-l-[3px] border-l-brand p-3">
-                  <p>{rich(group.message_vi)}</p>
-                  {showSlot && target.why && <p className="mt-1 text-sm">{target.why}</p>}
-                  {rest.length > 0 && (
-                    <p className="mt-1 text-sm">
-                      Cùng lỗi ở{" "}
-                      {rest.map((c, index) => (
-                        <span key={c.id}>
-                          {index > 0 && ", "}
-                          <a
-                            href={`#cau-${c.n}`}
-                            className="font-semibold text-brand underline underline-offset-4"
-                          >
-                            câu #{c.n}
-                          </a>
-                        </span>
-                      ))}
-                      .
-                    </p>
-                  )}
-                  {(first ?? showSlot) && (
-                    <div className="mt-1 flex flex-wrap gap-x-5">
-                      {first && (
-                        <a
-                          href={`#cau-${first.n}`}
-                          className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4"
-                        >
-                          Xem câu #{first.n}
-                        </a>
-                      )}
-                      {showSlot && (
-                        <button
-                          type="button"
-                          onClick={() => onFocusSlot(target.slot, target.param, phrase)}
-                          className={buttonClass("inline")}
-                        >
-                          {phrase
-                            ? `Xem cụm «${phrase}»`
-                            : attached
-                              ? `Xem ở ${knobName(target.slot, target.param)}`
-                              : `Thử gắn ${TOY[target.slot].name}`}
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </>
-      )}
-
-      {/* What to do next sits right under the diagnosis that says why (plan v0.7 3.2): at the
-          foot of the page it came after every case and the history, 6.000-10.000 px down. */}
-      <div data-after-run-actions="" className="mt-8 flex flex-wrap gap-2">
-        <button type="button" onClick={onEdit} className={buttonClass("primary")}>
-          Chỉnh rồi chạy lại
-        </button>
-        {hintsBelow && (
-          <a href="#wb-hints" className={buttonClass("secondary")}>
-            Xem gợi ý
-          </a>
+        {skipped > 0 && (
+          <div className="mt-5 max-w-prose vg-card bg-warning-tint p-4 text-sm">
+            <p className="font-semibold">Không phải lỗi của bạn</p>
+            <p className="mt-1">
+              {skipped} câu không chạy xong vì dịch vụ AI quá tải hoặc máy chủ hết lượt gọi hôm nay.
+              Số sao lượt này có thể thấp hơn mức cấu hình của bạn xứng đáng. Thử lại sau.
+            </p>
+          </div>
         )}
-        <ProjectorLink to={backTo} className={buttonClass("trailing")}>
-          {BACK_TO_LEVELS}
-        </ProjectorLink>
-      </div>
+
+        {copy && score.stars >= 1 && (
+          <figure className="mt-5 max-w-prose vg-card p-4">
+            <figcaption className="text-sm font-bold">{npcOf(copy).name}</figcaption>
+            <blockquote className="mt-1">{score.s3 ? copy.win3 : copy.win1}</blockquote>
+          </figure>
+        )}
+
+        <p className="mt-5 max-w-prose text-sm text-fg-muted">
+          {calls.real === 0
+            ? "Mọi câu trả lời lấy từ kết quả đã lưu: cùng cấu hình thì cùng kết quả."
+            : `Lượt này gọi AI thật ${calls.real} lần${calls.replayed > 0 ? `, ${calls.replayed} câu lấy kết quả đã lưu` : ""}.`}
+        </p>
+
+        {slip && <SlipResult slip={slip} run={run} levelId={level.id} />}
+
+        <h3 id="wb-diagnosis-title" tabIndex={-1} className="mt-8 text-lg font-bold">
+          {copy ? npcOf(copy).name : "Cô Lan"} chẩn đoán
+        </h3>
+        {ask && (
+          <WhyMenu
+            c={ask.c}
+            menu={ask.menu}
+            // The failed case's number, or the run's case count for the budget menu, which has
+            // no case of its own. +1 so a seed divisible by the option count cannot land the
+            // answer first.
+            turn={(ask.c?.n ?? run.cases.length) + 1}
+            onAnswer={(index) => {
+              setWhy("answered");
+              setWhyIndex(index);
+            }}
+            onSkip={() => setWhy("skipped")}
+          />
+        )}
+        {tracing && (
+          <TraceBook
+            env={env}
+            rows={trace}
+            onSolved={() => setWhy("answered")}
+            onSkip={() => setWhy("skipped")}
+          />
+        )}
+        {(ask !== null || tracing) && why === "ask" ? null : run.phase === "failed" ? (
+          // The stars came, then the run failed before its gold reveal (§8.6).
+          <p className="mt-2 max-w-prose text-sm">
+            Máy chủ đã chấm sao nhưng phần chẩn đoán chưa tới được. Chạy lại cùng cấu hình để xem:
+            các câu đã chạy xong dùng kết quả đã lưu.
+          </p>
+        ) : !run.report ? (
+          <p className="mt-2 text-sm text-fg-muted">Đang mở đáp án…</p>
+        ) : run.report.diagnosis.length === 0 ? (
+          <p className="mt-2 text-sm">Không có câu nào cần chẩn đoán.</p>
+        ) : (
+          <>
+            <p data-diagnosis-source className="mt-2 max-w-prose text-sm text-fg-muted">
+              {recorded ? DIAGNOSIS_VI.recordedSource : DIAGNOSIS_VI.source}
+            </p>
+            <ul aria-labelledby="wb-diagnosis-title" className="mt-3 max-w-prose space-y-3">
+              {groupDiagnosis(run.report.diagnosis).map((group) => {
+                const [first, ...rest] = group.cases.flatMap((id) => {
+                  const c = run.cases.find((item) => item.id === id);
+                  return c ? [c] : [];
+                });
+                const target = diagnosisTarget(env, group, revealed, runGraph);
+                // The blocked customer's lesson opens the very phrase that stopped them.
+                const phrase =
+                  group.flag === "guard.blocked_benign" && first ? blockedPhrase(first) : null;
+                const showSlot = target !== null && hasControls(env, target.slot);
+                const attached = graph.nodes.some((node) => node.type === target?.slot);
+                return (
+                  <li key={group.flag} className="vg-card border-l-[3px] border-l-brand p-3">
+                    <p>{rich(group.message_vi)}</p>
+                    {showSlot && target.why && <p className="mt-1 text-sm">{target.why}</p>}
+                    {rest.length > 0 && (
+                      <p className="mt-1 text-sm">
+                        Cùng lỗi ở{" "}
+                        {rest.map((c, index) => (
+                          <span key={c.id}>
+                            {index > 0 && ", "}
+                            <a
+                              href={`#cau-${c.n}`}
+                              className="font-semibold text-brand underline underline-offset-4"
+                            >
+                              câu #{c.n}
+                            </a>
+                          </span>
+                        ))}
+                        .
+                      </p>
+                    )}
+                    {(first ?? showSlot) && (
+                      <div className="mt-1 flex flex-wrap gap-x-5">
+                        {first && (
+                          <a
+                            href={`#cau-${first.n}`}
+                            className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4"
+                          >
+                            Xem câu #{first.n}
+                          </a>
+                        )}
+                        {showSlot && (
+                          <button
+                            type="button"
+                            onClick={() => onFocusSlot(target.slot, target.param, phrase)}
+                            className={buttonClass("inline")}
+                          >
+                            {phrase
+                              ? `Xem cụm «${phrase}»`
+                              : attached
+                                ? `Xem ở ${knobName(target.slot, target.param)}`
+                                : `Thử gắn ${TOY[target.slot].name}`}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        )}
+
+        {/* What to do next sits right under the diagnosis that says why (plan v0.7 3.2): at the
+          foot of the page it came after every case and the history, 6.000-10.000 px down. */}
+        <div data-after-run-actions="" className="mt-8 flex flex-wrap gap-2">
+          {goOn && <NextLink step={next} lead />}
+          <button
+            type="button"
+            onClick={onEdit}
+            className={buttonClass(goOn ? "secondary" : "primary")}
+          >
+            Chỉnh rồi chạy lại
+          </button>
+          {hintsBelow && (
+            <a href="#wb-hints" className={buttonClass("secondary")}>
+              Xem gợi ý
+            </a>
+          )}
+          {next && !goOn && <NextLink step={next} />}
+          <ProjectorLink to={backTo} className={buttonClass("trailing")}>
+            {BACK_TO_LEVELS}
+          </ProjectorLink>
+        </div>
+      </ResultColumns>
 
       <h3 className="mt-8 text-lg font-bold">Từng câu</h3>
       {/* Plan v0.7 3.2: twelve full cards ran 3.101 px down a phone. Tiles make three rows on a

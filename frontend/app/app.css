@@ -667,6 +667,15 @@
       display: none;
     }
   }
+  /*
+   * The machine's hand-drawn line wavers by less than a pixel. A 1x screen has no pixels to spare
+   * for that: it drew the outlines broken and jagged, so there they are straight.
+   */
+  @media (resolution < 1.5dppx) {
+    [data-ink] {
+      filter: none;
+    }
+  }
 }
 
 @keyframes vg-rain {
