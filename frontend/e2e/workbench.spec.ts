@@ -1347,6 +1347,42 @@ test.describe("a way to Mở ca on a phone (plan v0.7 3.1)", () => {
   });
 });
 
+test("the stamp on a fixed scene covers none of its words, on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockWorkbenchApi(page);
+  await page.addInitScript(() => {
+    const won = { "grounded-citation": 1, "article-number-lookup": 1, "direct-injection": 1 };
+    window.localStorage.setItem(
+      "vg-progress-v1",
+      JSON.stringify({ library: won, watchtower: won }),
+    );
+  });
+  for (const level of [L1, L3, "/play/watchtower/direct-injection"]) {
+    await page.goto(level);
+    await expect(page.locator("[data-scene-won]")).toBeVisible();
+    const covered = await page.locator("[data-scene]").evaluate((scene) => {
+      const stamp = scene.querySelector("[data-scene-won]");
+      const over = stamp?.getBoundingClientRect();
+      const lines: string[] = [];
+      const texts = document.createTreeWalker(scene, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const text = texts.currentNode;
+        if (!over || stamp?.contains(text)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        for (const line of range.getClientRects()) {
+          // The letters themselves: a line is taller than its ink.
+          const top = line.top + line.height * 0.2;
+          if (line.right > over.left && line.left < over.right && top < over.bottom - 1)
+            if (line.bottom > over.top) lines.push(text.textContent ?? "");
+        }
+      }
+      return lines;
+    });
+    expect(covered, level).toEqual([]);
+  }
+});
+
 test("two closed slots side by side are as tall as each other, and an open one stretches neither", async ({
   page,
 }) => {
