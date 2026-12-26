@@ -58,32 +58,41 @@ test.describe("type", () => {
   });
 
   // A page's text is on screen before its font is here (font-display: swap): in a stand-in of
-  // another width the lines break elsewhere, and the page jumps when the font arrives.
+  // another width, or a column that follows the font's digits, the lines break elsewhere and the
+  // page jumps when the font arrives.
   for (const theme of themeIds) {
     test(`${theme}: the text's stand-in is as wide as its font`, async ({ page }) => {
       await page.addInitScript((id) => localStorage.setItem("vg-theme", id), theme);
       await page.goto("/play/tu-dien");
       await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
       await expect(page.locator("html")).not.toHaveClass(/vg-theme-loading/);
-      const measured = await page.evaluate(async () => {
-        const text = document.querySelector("main")?.textContent ?? "";
+      const [font, standIn] = await page.evaluate(async () => {
+        const lead = document.querySelector<HTMLElement>("main p.max-w-prose");
         const pen = document.createElement("canvas").getContext("2d");
-        if (!pen) throw new Error("no canvas");
-        const out: { faces: number; width: number }[] = [];
+        if (!lead || !pen) throw new Error("no lead, or no canvas");
+        const text = document.querySelector("main")?.textContent ?? "";
+        const out: { faces: number[]; widths: number[]; column: string }[] = [];
         for (const family of getComputedStyle(document.body).fontFamily.split(",").slice(0, 2)) {
-          pen.font = `400 100px ${family}`;
-          const faces = await document.fonts.load(pen.font, text);
-          out.push({ faces: faces.length, width: pen.measureText(text).width });
+          const faces: number[] = [];
+          const widths: number[] = [];
+          for (const weight of [400, 600, 700]) {
+            pen.font = `${weight} 100px ${family}`;
+            faces.push((await document.fonts.load(pen.font, text)).length);
+            widths.push(pen.measureText(text).width);
+          }
+          lead.style.fontFamily = family;
+          out.push({ faces, widths, column: getComputedStyle(lead).maxWidth });
         }
         return out;
       });
-      const [font, standIn] = measured;
-      expect(font?.faces).toBeGreaterThan(0);
-      expect(standIn?.faces, "no font of this machine to stand in").toBe(1);
-      const ratio = (standIn?.width ?? 0) / (font?.width ?? 1);
-      expect(Math.abs(ratio - 1), `the stand-in is ${ratio.toFixed(3)} as wide`).toBeLessThan(
-        0.015,
-      );
+      if (!font || !standIn) throw new Error("the text has no stand-in");
+      expect(Math.min(...font.faces)).toBeGreaterThan(0);
+      expect(standIn.faces, "a font of this machine for each weight").toEqual([1, 1, 1]);
+      for (const [index, width] of standIn.widths.entries()) {
+        const ratio = width / (font.widths[index] ?? 0);
+        expect(Math.abs(ratio - 1), `${ratio.toFixed(3)} as wide`).toBeLessThan(0.015);
+      }
+      expect(standIn.column).toBe(font.column);
     });
   }
 });

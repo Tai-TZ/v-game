@@ -68,6 +68,10 @@ trước khi JS tải xong. `app/prerender.ts` lấy danh sách từ `public/con
   vẽ đầu. Sau đó `useProjectorClass` giữ lớp này.
 - **Phần thân là chunk riêng** (màn mô phỏng, bài khởi động). `scripts/preload-pages.mjs` ghi tên chunk
   đó vào HTML sau khi build, nên nó tải cùng lúc với app thay vì đợi app chạy rồi mới bắt đầu.
+- **Font dự phòng.** Chữ hiện ra trước khi font tới, bằng một font có sẵn trên máy được chỉnh cho rộng
+  bằng font thật (`size-adjust` trong `theme.css` của từng gói), để lúc font tới dòng không ngắt lại.
+  Cột chữ `max-w-prose` rộng 44em. Đừng đo cột bằng `ch`: đơn vị này đổi theo font đang hiện.
+  `e2e/type.spec.ts` đo cả hai trong trình duyệt.
 - **Chỗ đang đọc.** HTML ngắn hơn trang thật, và React Router không đặt lại chỗ cuộn cho trang nó
   không tự vẽ. `RestoreScroll` làm việc đó một lần, sau khi cả trang hiện ra.
 - **Route mới** có `loader` thì phải có ít nhất một trang dựng sẵn; `headers` và `action` không dùng
