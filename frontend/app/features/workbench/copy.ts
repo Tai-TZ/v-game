@@ -931,7 +931,7 @@ export const CONFIDENCE_VI: Readonly<Record<Confidence, string>> = {
   high: "Chắc",
 };
 
-/** N6 slot states, each also with its own colour token and icon (BenchView). */
+/** N6 slot states, each also with its own colour token and icon (slot/Slot). */
 export const BLOCK_STATE_VI: Readonly<Record<BlockState, string>> = {
   idle: "Chưa chạy",
   stale: "Cần chạy lại",

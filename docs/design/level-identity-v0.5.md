@@ -31,7 +31,7 @@ Mỗi level mở bằng hiện vật của chính nó, lấy từ mục 3 "Hiệ
 - `chunk_size` không còn là hàng chip. Nó là thanh trượt bốn nấc (128, 256, 512, 1.024), có nhãn từng nấc và đánh dấu nấc đang chọn. Giá trị chỉ dừng ở một nấc level cho phép.
 - Thanh trượt là `input type="range"` gốc: phím mũi tên, Home, End đều dùng được, và trình đọc màn hình đọc giá trị qua `aria-valuetext`.
 - Dải đoạn ngay bên dưới đã vẽ lại theo nấc đang chọn từ trước, nên kéo lưỡi dao là thấy vết cắt đổi.
-- Code: `BladeStops` trong `BenchView.tsx`.
+- Code: `Blades` trong `slot/Knobs.tsx`.
 
 ### 2.3 Cỗ máy isometric ở đầu bàn thợ (2026-11-01, vòng 2)
 
