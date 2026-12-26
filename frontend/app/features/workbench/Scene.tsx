@@ -67,12 +67,15 @@ export function Scene({
   );
 }
 
-/** A stamp across the object once the trouble is fixed, in the success colour. */
+/**
+ * A stamp on the object's top edge once the trouble is fixed, in the success colour. On the edge
+ * because its words fill the rest: in the middle it covered some of them.
+ */
 function Fixed({ text }: { text: string }) {
   return (
     <span
       data-scene-won=""
-      className="absolute top-1/2 right-3 -translate-y-1/2 -rotate-6 rounded-sm border-2 border-success bg-surface px-1.5 text-xs font-bold tracking-wider text-success"
+      className="absolute -top-2.5 right-3 -rotate-6 rounded-sm border-2 border-success bg-surface px-1.5 text-xs font-bold tracking-wider text-success"
     >
       {text}
     </span>

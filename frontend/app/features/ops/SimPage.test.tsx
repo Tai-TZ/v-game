@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { createElement, type ReactElement } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderLesson } from "~/features/micro/test-render";
 import type { SimulationLevel } from "~/features/workbench/api";
@@ -69,6 +69,19 @@ describe("a simulation page", () => {
       // Last in its section, or `sticky` would let it go before the knobs have passed.
       expect(strip.parentElement?.lastElementChild).toBe(strip);
       expect(strip.parentElement?.contains(get(knob))).toBe(true);
+    },
+  );
+
+  it.each(PAGES)(
+    "%s puts a fresh result at the top of the screen, not under the fold",
+    (id, page) => {
+      const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+      show(id, page);
+      fireEvent.click(get("[data-sim-grade-button]"));
+      const heading = get("[data-sim-grade] h3");
+      expect(document.activeElement).toBe(heading);
+      expect(scrolled.mock.contexts).toEqual([heading]);
+      expect(scrolled.mock.calls).toEqual([[{ block: "start" }]]);
     },
   );
 

@@ -83,6 +83,10 @@ export function levelStars(progress: Progress, zoneId: string, levelId: string):
   return own(own(progress, zoneId), levelId) ?? 0;
 }
 
+/** Nothing is left to win on the level. */
+export const hasAllStars = (progress: Progress, zoneId: string, levelId: string): boolean =>
+  levelStars(progress, zoneId, levelId) === 3;
+
 /** True once any level of the zone has at least one star. */
 export function hasStar(progress: Progress, zoneId: string): boolean {
   return Object.values(own(progress, zoneId) ?? {}).some((stars) => stars >= 1);

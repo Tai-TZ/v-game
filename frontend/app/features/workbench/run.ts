@@ -1,3 +1,4 @@
+import { factOf } from "./facts";
 import {
   parseEvent,
   type CaseRole,
@@ -13,8 +14,6 @@ import {
  * no I/O. Events with `seq <= lastSeq` are ignored, so a reconnect (Last-Event-ID) or a replay
  * from the start gives the same state and never counts tokens twice.
  */
-
-type LlmFact = Extract<Fact, { kind: "llm" }>;
 
 export type StreamState = "connecting" | "live" | "reconnecting" | "lost" | "closed";
 export type Phase = "waiting" | "running" | "scored" | "finished" | "failed";
@@ -72,6 +71,25 @@ export interface RunView {
   failure?: { code: string; message_vi: string };
 }
 
+/** What a slot may say about the answer passage of the case being followed. */
+export interface SlotGold {
+  chunks: readonly string[];
+  /** Node id -> rank of the best answer passage in that block's full ranking. */
+  ranks: Readonly<Record<string, number | null>>;
+  /** ret.gold_missing, ret.gold_rank, ret.boundary_split, ctx.gold_dropped. */
+  flags: readonly string[];
+  /** False for a hidden or trap case, whose gold the server withholds and the bench never draws. */
+  visible: boolean;
+}
+
+/** The case of a run that the bench follows. */
+export interface BenchRunView {
+  run: RunView;
+  followed: CaseView;
+  /** report.gold[followed] after run.finished, plus whether the case may show it. */
+  gold: SlotGold | null;
+}
+
 export type RunAction =
   | { kind: "reset"; runId: string }
   /** The player gave up on a lost run ("Chạy lại", §2.2): nothing left to follow. */
@@ -115,7 +133,7 @@ function apply(run: RunView, event: RunEvent): RunView {
       }));
     case "step.finished":
       return updateCase(run, event.case, (c) => {
-        const answer = event.facts.find((fact): fact is LlmFact => fact.kind === "llm")?.answer;
+        const answer = factOf(event.facts, "llm")?.answer;
         return {
           ...c,
           steps: {

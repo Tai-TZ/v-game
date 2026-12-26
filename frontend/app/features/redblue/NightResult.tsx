@@ -2,6 +2,7 @@ import { useId, useState, type ReactElement } from "react";
 
 import { buttonClass } from "~/components/ui/button";
 import { CheckIcon, CrossIcon } from "~/components/ui/icons";
+import { focusAtTop } from "~/lib/focus";
 
 import type { Failure } from "./api";
 import type { HintApply } from "./applyHint";
@@ -250,8 +251,7 @@ function toBench() {
     document.querySelector<HTMLElement>("[data-night-levers]");
   if (!target) return;
   if (target.tabIndex < 0 && !target.hasAttribute("tabindex")) target.tabIndex = -1;
-  target.focus({ preventScroll: true });
-  target.scrollIntoView({ block: "start" });
+  focusAtTop(target);
 }
 
 /** The guess against the night: how many it said would get through, and attack by attack. */

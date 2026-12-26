@@ -1347,6 +1347,61 @@ test.describe("a way to Mở ca on a phone (plan v0.7 3.1)", () => {
   });
 });
 
+test("the stamp on a fixed scene covers none of its words, on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockWorkbenchApi(page);
+  await page.addInitScript(() => {
+    const won = { "grounded-citation": 1, "article-number-lookup": 1, "direct-injection": 1 };
+    window.localStorage.setItem(
+      "vg-progress-v1",
+      JSON.stringify({ library: won, watchtower: won }),
+    );
+  });
+  for (const level of [L1, L3, "/play/watchtower/direct-injection"]) {
+    await page.goto(level);
+    await expect(page.locator("[data-scene-won]")).toBeVisible();
+    const covered = await page.locator("[data-scene]").evaluate((scene) => {
+      const stamp = scene.querySelector("[data-scene-won]");
+      const over = stamp?.getBoundingClientRect();
+      const lines: string[] = [];
+      const texts = document.createTreeWalker(scene, NodeFilter.SHOW_TEXT);
+      while (texts.nextNode()) {
+        const text = texts.currentNode;
+        if (!over || stamp?.contains(text)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        for (const line of range.getClientRects()) {
+          // The letters themselves: a line is taller than its ink.
+          const top = line.top + line.height * 0.2;
+          if (line.right > over.left && line.left < over.right && top < over.bottom - 1)
+            if (line.bottom > over.top) lines.push(text.textContent ?? "");
+        }
+      }
+      return lines;
+    });
+    expect(covered, level).toEqual([]);
+  }
+});
+
+test("two closed slots side by side are as tall as each other, and an open one stretches neither", async ({
+  page,
+}) => {
+  // On a phone they stand one under the other, and nobody compares them.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockWorkbenchApi(page);
+  await page.goto(L3);
+  const height = async (toy: string) =>
+    Math.round(
+      (await page.getByRole("region", { name: toy, exact: true }).boundingBox())?.height ?? 0,
+    );
+  // L3 opens on its first passage search still closed, beside the empty socket of the second.
+  expect(await height("Vòm Sao")).toBe(await height("Tủ ngăn kéo"));
+  const socket = await height("Tủ ngăn kéo");
+  await page.getByRole("button", { name: /^Mở Vòm Sao/ }).click();
+  await expect.poll(() => height("Vòm Sao")).toBeGreaterThan(2 * socket);
+  expect(await height("Tủ ngăn kéo")).toBe(socket);
+});
+
 // The open slip is taller than the column, and the column scrolls on its own: at this size Mở ca used
 // to sit 355 px under its fold, with nothing on screen to say so (level-identity §2.7).
 test.describe("Mở ca on a laptop", () => {
@@ -1382,9 +1437,12 @@ test.describe("Mở ca on a laptop", () => {
     expect(chips.filter((clear) => !clear)).toEqual([]);
     await expect(open).toBeInViewport({ ratio: 1 });
 
-    const sent = page.waitForRequest((request) => request.method() === "POST");
+    // Asked for by name: the bench's preview is a POST too, and may go out in the same moment.
+    const sent = page.waitForRequest(
+      (request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/runs",
+    );
     await open.click();
-    expect(new URL((await sent).url()).pathname).toBe("/api/runs");
+    await sent;
   });
 });
 
@@ -1633,6 +1691,25 @@ test("says nothing about scrolling where the whole machine fits", async ({ page 
   await expect(page.locator('[data-tile="empty"]').first()).toBeAttached();
   await expect(page.locator("[data-machine-scroll]")).toHaveCount(0);
 });
+
+// The outlines waver by hand, by less than a pixel: a 1x screen has none to spare for it, and drew
+// them broken and jagged, the letters of the tags too.
+for (const [scale, filter] of [
+  [1, /^none$/],
+  [2, /^url\(/],
+] as const) {
+  test.describe(`the machine's outline at ${scale} device pixels to the pixel`, () => {
+    test.use({ deviceScaleFactor: scale });
+
+    test(scale === 1 ? "is drawn straight" : "wavers", async ({ page }) => {
+      await mockWorkbenchApi(page);
+      await page.goto(L1);
+      const inked = page.locator("[data-machine-figure] [data-ink]");
+      await expect(inked).not.toHaveCount(0);
+      for (const part of await inked.all()) await expect(part).toHaveCSS("filter", filter);
+    });
+  });
+}
 
 // Plan v0.7 3.4: the frame is cut to the highest tag, about the margin of the other edges, and
 // holds still while the player works: no toggle, step or socket moves or resizes the machine,

@@ -7,10 +7,8 @@
  * Pure logic, no rendering, like bin.ts and stamp.ts beside it.
  */
 
-import type { Fact } from "./schema";
+import type { Passage } from "./facts";
 import type { StepView } from "./run";
-
-type Retrieved = Extract<Fact, { kind: "retrieved" }>;
 
 export interface LedgerRow {
   id: string;
@@ -33,10 +31,8 @@ export interface Ledger {
  * times (Vòm Sao and Tủ ngăn kéo in parallel, then Phễu, then Kính lúp), and only the last of
  * those is what the bin was filled from.
  */
-export function packerSaw(
-  steps: Readonly<Record<string, StepView>>,
-): readonly Retrieved["items"][number][] {
-  let last: readonly Retrieved["items"][number][] = [];
+export function packerSaw(steps: Readonly<Record<string, StepView>>): readonly Passage[] {
+  let last: readonly Passage[] = [];
   for (const step of Object.values(steps)) {
     for (const fact of step.facts ?? []) {
       if (fact.kind === "retrieved") last = fact.items;
@@ -46,7 +42,7 @@ export function packerSaw(
 }
 
 export function citationLedger(
-  retrieved: readonly Retrieved["items"][number][],
+  retrieved: readonly Passage[],
   included: readonly string[],
   cited: readonly string[],
 ): Ledger {

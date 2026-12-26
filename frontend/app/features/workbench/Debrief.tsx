@@ -63,7 +63,7 @@ export function Debrief({
       {options.length > 0 && (
         <fieldset className="mt-2">
           <legend className="font-semibold">{DEBRIEF_VI.nextLegend}</legend>
-          <div className="mt-1 space-y-1">
+          <div className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
             {options.map((option) => (
               <label key={option.label} className="flex min-h-11 cursor-pointer items-center gap-2">
                 <input

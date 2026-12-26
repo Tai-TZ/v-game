@@ -150,6 +150,78 @@ for (const viewport of [
       await expect(page.getByRole("heading", { level: 1, name: "Sổ ôn" })).toBeVisible();
     });
 
+    test("the hub tells a newcomer where to start, and the talk gives the focus back", async ({
+      page,
+      consoleErrors,
+    }) => {
+      await mockApi(page);
+      await page.goto("/play");
+      const start = page.getByRole("button", { name: "Bắt đầu: gặp cô Lan" });
+      await expect(start).toBeVisible();
+      await expect(page.locator("[data-hub-continue]")).toHaveCount(0);
+      expect((await start.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await start.click();
+      const talk = page.getByRole("dialog", { name: "Cô Lan" });
+      await expect(talk.getByRole("button", { name: "Dạy trợ lý tra sách" })).toBeFocused();
+      await page.keyboard.press("Escape");
+      await expect(talk).toBeHidden();
+      await expect(start).toBeFocused();
+      expect(consoleErrors).toEqual([]);
+    });
+
+    test("a level with all its stars leads to the next one from every page before it", async ({
+      page,
+      consoleErrors,
+    }) => {
+      await mockApi(page);
+      await page.addInitScript(() => {
+        const stars = { library: { "grounded-citation": 3 } };
+        const visit = { zone: "library", level: "grounded-citation", at: Date.now() };
+        localStorage.setItem("vg-progress-v1", JSON.stringify(stars));
+        localStorage.setItem("vg.visit.v1", JSON.stringify(visit));
+      });
+      await page.goto("/");
+      await expect(page.getByRole("link", { name: "Vào màn kế: Lược dao chunk" })).toHaveAttribute(
+        "href",
+        "/play/library/chunk-tuning",
+      );
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      // The hub names no level: it opens the zone, where the next one's button stands out.
+      await page.goto("/play");
+      await page.getByRole("link", { name: "Chọn màn kế" }).click();
+      await expect(page).toHaveURL("/play/library");
+      await expect(page.locator("[data-last-visited]")).toHaveText("Lần trước");
+      const leading = await page
+        .getByRole("link", { name: /^Vào màn / })
+        .evaluateAll((links) =>
+          links
+            .filter((link) => link.classList.contains("bg-brand"))
+            .map((link) => link.getAttribute("aria-label")),
+        );
+      expect(leading).toEqual(["Vào màn Lược dao chunk"]);
+      expect(consoleErrors).toEqual([]);
+    });
+
+    test("a zone with every star won leads to the next zone", async ({ page, consoleErrors }) => {
+      await mockApi(page);
+      await page.addInitScript(() => {
+        const market = { "history-compaction": 3, "context-packing": 3, "model-routing": 3 };
+        localStorage.setItem("vg-progress-v1", JSON.stringify({ market }));
+      });
+      await page.goto("/play/market");
+      const done = page.locator("[data-zone-done]");
+      await expect(done).toContainText("Bạn đã đủ 3 sao ở mọi màn đang mở của khu này.");
+      const next = done.getByRole("link", { name: /^Sang khu kế: / });
+      await expect(next).toBeVisible();
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      const to = await next.getAttribute("href");
+      await next.click();
+      await expect(page).toHaveURL(to ?? "");
+      await expect(page.getByRole("heading", { level: 1 })).toBeFocused();
+      expect(consoleErrors).toEqual([]);
+    });
+
     test("the notebook lists what the player kept and copies a summary", async ({
       page,
       context,

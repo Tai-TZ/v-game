@@ -1,35 +1,37 @@
+import { useState } from "react";
 import { Link } from "react-router";
 
 import { buttonClass } from "~/components/ui/button";
-import { useVisit, type Visit } from "~/features/progress/visit";
+import { whereToGoOn } from "~/features/progress/goOn";
+import { readProgress } from "~/features/progress/progress";
+import { useVisit } from "~/features/progress/visit";
 import type { Zone } from "~/features/zones/schema";
 
-/** The open level a visit points at, or null when the content no longer has it. */
-export function visitedLevel(zones: readonly Zone[], visit: Visit | null) {
-  if (!visit) return null;
-  const level = zones
-    .find((zone) => zone.id === visit.zone && zone.status === "open")
-    ?.levels.find((candidate) => candidate.id === visit.level);
-  return level?.status === "open" ? level : null;
-}
-
 /**
- * "Tiếp tục: <level>" beside "Vào khuôn viên", for a player who has opened a level before. The
- * landing page is pre-rendered, so the record is read after mount: the first paint and the
- * hydrated markup are the same for everyone, and the button appears a moment later.
+ * "Tiếp tục: <level>" beside "Vào khuôn viên", for a player who has opened a level before; the
+ * next level or zone once that one has all its stars. The landing page is pre-rendered, so the
+ * record is read after mount: the first paint and the hydrated markup are the same for everyone,
+ * and the button appears a moment later.
  */
 export function ContinueLink({ zones }: { zones: readonly Zone[] }) {
   const visit = useVisit();
-  const level = visitedLevel(zones, visit);
-  if (!visit || !level) return null;
+  const [progress] = useState(readProgress);
+  const next = visit && whereToGoOn(zones, visit, progress);
+  if (!next) return null;
+  const { zone, level } = next;
+  const sameZone = zone.id === visit.zone;
   return (
     <Link
-      to={`/play/${visit.zone}/${visit.level}`}
+      to={sameZone ? `/play/${zone.id}/${level.id}` : `/play/${zone.id}`}
       prefetch="intent"
       data-continue=""
       className={buttonClass("secondary", "max-w-full text-center")}
     >
-      Tiếp tục: {level.title}
+      {!sameZone
+        ? `Sang khu kế: ${zone.name}`
+        : level.id === visit.level
+          ? `Tiếp tục: ${level.title}`
+          : `Vào màn kế: ${level.title}`}
     </Link>
   );
 }

@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { ThemeProvider } from "~/features/theme/context";
 import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
 
-import { LevelPage } from "./WorkbenchPage";
+import { LevelPage } from "./LevelPage";
 
 const read = (...parts: string[]): unknown =>
   JSON.parse(readFileSync(path.resolve(process.cwd(), ...parts), "utf8"));

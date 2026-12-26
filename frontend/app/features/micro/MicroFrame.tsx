@@ -8,6 +8,7 @@ import { TermText } from "~/features/glossary/Term";
 import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { ZONE_BAR } from "~/features/zones/ui";
+import { focusOn } from "~/lib/focus";
 
 import { readMicro, saveMicro } from "./lastResult";
 import { levelHref, type MicroIntro, type MicroLesson } from "./registry";
@@ -145,7 +146,7 @@ export function GradeBox({
 }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    box.current?.focus();
+    focusOn(box.current);
   }, []);
   // Whatever the player checked last is what the next visit and the zone page show. Not on the
   // projector: that check is the room's answer, and would become the teacher's own result.

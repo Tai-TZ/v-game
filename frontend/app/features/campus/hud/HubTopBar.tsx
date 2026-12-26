@@ -3,7 +3,6 @@ import { Link } from "react-router";
 
 import { buttonClass } from "~/components/ui/button";
 import { ChevronLeftIcon } from "~/components/ui/icons";
-import { useVisit } from "~/features/progress/visit";
 import { useActiveTheme } from "~/features/theme/context";
 import { ThemeToggle } from "~/features/theme/ThemeToggle";
 import type { ZoneListResult } from "~/features/zones/api";
@@ -13,6 +12,7 @@ import { useDelayedFlag } from "~/lib/useSettled";
 
 import { BACK_SPOT, BACK_Z, NPCS, SPAWN, type Speaker } from "../layout";
 import { hubStore, useHub } from "../store";
+import { WayOn } from "./WayOn";
 import { WeatherChip } from "./WeatherChip";
 
 const PANEL_ID = "hub-zone-list";
@@ -28,23 +28,12 @@ interface HubTopBarProps {
 }
 
 /**
- * Top HUD: back to the landing page, the "Các khu" list and the theme switch. The list is the
- * path through the hub that needs no canvas: talk to the librarian and the four NPCs, read
- * every zone card, enter open zones.
+ * Top HUD: back to the landing page, what to do next, the "Các khu" list and the theme switch.
+ * The list is the path through the hub that needs no canvas: talk to the librarian and the four
+ * NPCs, read every zone card, enter open zones.
  */
 export function HubTopBar({ zones, onTalk, onRetry, night = null }: HubTopBarProps) {
   const [open, setOpen] = useState(false);
-  // /play is pre-rendered: the record is read after mount so the first paint is the same for all.
-  // No title lookup here (the zone list has no levels); the bundle budget is tight.
-  const remembered = useVisit();
-  // Only a way back into a zone the list says is open: a record of a zone that has gone, or is
-  // coming soon now, would lead to a page with no level. Until the list is here there is none.
-  const visit =
-    remembered &&
-    zones?.ok &&
-    zones.zones.some((zone) => zone.id === remembered.zone && zone.status === "open")
-      ? remembered
-      : null;
   /**
    * Whether the player stands behind the main building now, not when the list opened: a talk
    * from the open list moves them, and a stale row sent them a few steps instead of across.
@@ -100,18 +89,9 @@ export function HubTopBar({ zones, onTalk, onRetry, night = null }: HubTopBarPro
         <WeatherChip place={place} />
       </div>
 
-      {visit && (
-        <div className="on-scene absolute top-[68px] left-4 z-20 lg:top-[76px] lg:left-6">
-          <Link
-            to={`/play/${visit.zone}/${visit.level}`}
-            prefetch="intent"
-            data-hub-continue=""
-            className={buttonClass("secondary")}
-          >
-            Tiếp tục màn đang làm
-          </Link>
-        </div>
-      )}
+      <div className="on-scene absolute top-[68px] left-4 z-20 lg:top-[76px] lg:left-6">
+        <WayOn zones={zones} onStart={() => onTalk("lan")} />
+      </div>
 
       <div className="on-scene absolute top-4 right-4 z-20 flex gap-2 lg:top-6 lg:right-6">
         <button

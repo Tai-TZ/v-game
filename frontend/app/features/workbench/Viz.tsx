@@ -83,7 +83,7 @@ export function Viz(props: VizProps): ReactElement {
         <button
           type="button"
           onClick={() => setChosen(asTable ? "picture" : "table")}
-          className={buttonClass("quiet")}
+          className={buttonClass("inline")}
         >
           {asTable ? VIZ_VI.toPicture : VIZ_VI.toTable}
         </button>

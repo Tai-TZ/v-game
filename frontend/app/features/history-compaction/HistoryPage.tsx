@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type ReactElement } from "react";
 
 import type { SimulationLevel } from "~/features/workbench/api";
+import { focusAtTop } from "~/lib/focus";
 
 import { starOf } from "../ops/gated";
 import { BacksideText, SimBackside } from "../ops/SimBackside";
@@ -103,7 +104,7 @@ export default function HistoryPage({ level }: { level: SimulationLevel }): Reac
           answers={sample.answers}
           onTurn={(n) => {
             setTurn(n);
-            boxRef.current?.focus();
+            focusAtTop(boxRef.current);
           }}
         />
       </SimSection>

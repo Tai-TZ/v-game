@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { createElement } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderLesson } from "~/features/micro/test-render";
 import { levelStars, readProgress } from "~/features/progress/progress";
@@ -64,13 +64,17 @@ describe("the packing page", () => {
     expect(get("[data-cp-summary]").textContent).not.toBe(before);
   });
 
-  it("opens the box of the question pressed, and moves focus to it", () => {
+  it("opens the box of the question pressed, and takes the reader to it", () => {
     show();
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     const button = within(get('[data-cp-box="6"]')).getByRole("button");
     fireEvent.click(button);
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(get("[data-cp-open]").dataset.cpOpen).toBe("6");
     expect(document.activeElement?.textContent).toBe("Mở thùng của câu 6");
+    // Its heading at the top of the screen: the box itself is as tall as one.
+    expect(scrolled.mock.contexts).toEqual([document.activeElement]);
+    expect(scrolled.mock.lastCall).toEqual([{ block: "start" }]);
     expect(get("[data-cp-open]").textContent).toContain("dừng giữa chừng");
   });
 

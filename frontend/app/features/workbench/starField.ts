@@ -1,4 +1,4 @@
-import type { Fact } from "./schema";
+import type { Passage } from "./facts";
 
 /**
  * Projection behind the Vòm Sao (vom-sao-v0.1 §5). Pure: no DOM, no clock.
@@ -13,8 +13,6 @@ import type { Fact } from "./schema";
  * `StarDome` prints it. Even spacing also means two passages never share a dot — the canvas
  * and the sr-only list always show the same count (§9).
  */
-
-type RetrievedItem = Extract<Fact, { kind: "retrieved" }>["items"][number];
 
 export interface Star {
   chunkId: string;
@@ -43,7 +41,7 @@ const ORIGIN_X = 0.5;
 const ORIGIN_Y = 0.05;
 
 export function starField(
-  items: readonly RetrievedItem[],
+  items: readonly Passage[],
   goldChunks: readonly string[],
   goldRank: number | null,
 ): Dome {

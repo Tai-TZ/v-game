@@ -210,13 +210,34 @@ app/features/workbench/
   validate.ts    validateGraph(graph, level, blocks) → ValidationIssue[] (§5)
   run.ts         RunView, runReducer (§6.3)
   storage.ts     loadSaved(level, blocks) / save(levelId, version, graph), try/catch
-  copy.ts        mọi chữ tiếng Việt của §8: TOY, LEVEL_COPY, VAI_VI, ROLE_VI, CRITERIA_VI, LABEL_VI, FLAG_VI, STATUS_VI; fmt (Intl vi-VN)
-  WorkbenchPage.tsx  ghép trang; giữ state (§4.2); useRunStream
+  copy.ts        mọi chữ tiếng Việt của §8: TOY, LEVEL_COPY, VAI_VI, CRITERIA_VI, LABEL_VI, FLAG_VI, STATUS_VI; tên một câu; fmt (Intl vi-VN)
+  WorkbenchPage.tsx  ghép trang; giữ state (§4.2)
   Brief.tsx      đầu trang, cô Lan, mục tiêu, câu mẫu
-  Bench.tsx      khe, núm, Lăng kính, lỗi theo khe, trạng thái chạy của khe
+  BenchView.tsx  các hàng khe của bàn thợ
+  MachineMap.tsx sa bàn máy
   RunPanel.tsx   aside: Mở ca, lỗi, JSON, khôi phục; khi chạy: tiến độ, bảng câu, Dừng ca
   Results.tsx    sao, điều kiện, chẩn đoán, từng câu, model
-  *.test.ts      bench, validate, run, storage, api, copy
+  *.test.ts(x)   cạnh tệp nó kiểm
+```
+
+**Cập nhật 2026-12-26:** các tệp lớn đã tách theo việc, giao diện giữ nguyên:
+
+```
+  LevelPage.tsx       trang của /play/:zoneId/:levelId: bàn thợ, hoặc trạng thái không có màn / lỗi (§8.7)
+  FirstStep.tsx       nút đầu tiên ở đầu màn: xem máy sai ở đâu, hoặc sang màn kế khi đã có sao
+  JumpToOpen.tsx      nút "Tới Mở ca" ở chân màn hình điện thoại
+  RevealGate.tsx      chế độ chiếu: che kết quả tới khi giáo viên mở
+  useRun.ts           luồng sự kiện của một lượt (§6.2) và lượt sao chạy sau lượt mẫu
+  useRunRecords.ts    ghi sao và lịch sử khi một lượt được chấm
+  useRunFocus.ts      đưa người chơi tới kết quả khi lượt xong
+  useRecordedRun.ts   lượt đã ghi (0 lời gọi AI)
+  usePreview.ts       dữ liệu hình tính sẵn và bản xem trước của tìm kiếm
+  useOpenCases.ts     ô câu nào đang mở, kể cả khi mở bằng liên kết
+  slot/               một khe: Slot (khung, đầu, ba trạng thái), Knobs (núm), StepState và FactView (khối vừa làm gì), focus (nơi "Xem ở …" đưa tới)
+  machine/            sa bàn: layout và iso (chỗ đứng, phép chiếu), Belt, Toy, Tag, Dress (thứ câu đang theo dõi để lại trên máy), beats (thứ tự ga), useFrame (chuyến chạy)
+  CaseCard.tsx, GoldTrace.tsx, Diagnosis.tsx   một câu của lượt đã xong; đường đi của đoạn đáp án; danh sách chẩn đoán
+  Confirm.tsx         nút hỏi lại trước khi làm; Escape đóng, trả tiêu điểm về nút
+  Answer.tsx, Grade.tsx, Bar.tsx, rich.tsx, facts.ts   mảnh dùng chung
 ```
 
 Tái dùng: `buttonClass`, `ChevronLeftIcon`, `IncidentBadge` (`features/zones/ui`), `ThemeToggle`, `getJson`/`ApiError` (`lib/api`; xuất thêm `API_BASE`, hiện là hằng nội bộ), `useDelayedFlag` (`lib/useSettled`). Không thêm dependency. `zustand` không cần: state sống trong một route.
@@ -396,7 +417,7 @@ Tiếng Việt, viết hoa đầu câu, nút bắt đầu bằng động từ. C
 ### 8.1 Lối vào
 | Chỗ | Chữ |
 |---|---|
-| Trang khu, mỗi màn (thay "Đang xây") | link "Vào màn" + `<span class="sr-only"> {title}</span>` → `/play/{zone.id}/{level.id}`. Màn đầu `primary`, các màn sau `secondary` (chưa lưu tiến độ, nên "màn chưa xong đầu tiên" là màn đầu); "Về khuôn viên" cuối trang hạ từ `primary` xuống `secondary` (đầu trang đã có link quay lại), để nút mạnh nhất trang trỏ vào màn chơi chứ không ra khỏi khu |
+| Trang khu, mỗi màn (thay "Đang xây") | link "Vào màn" + `<span class="sr-only"> {title}</span>` → `/play/{zone.id}/{level.id}`. Đúng một nút `primary` (sửa 2026-12-26): màn mở gần nhất khi còn thiếu sao, đủ 3 sao thì màn kế chưa đủ sao, không có gì được lưu thì màn đầu (`progress/goOn.ts`, trang chủ dùng chung luật này). Cả khu đủ sao thì không màn nào nổi, trên danh sách có nút `primary` "Sang khu kế: …". Các màn còn lại `secondary`; "Về khuôn viên" cuối trang hạ từ `primary` xuống `secondary` (đầu trang đã có link quay lại), để nút mạnh nhất trang trỏ vào màn chơi chứ không ra khỏi khu |
 | Hội thoại cô Lan, nút chính (focus đầu) | "Dạy trợ lý tra sách" → `/play/{library.zoneId}/grounded-citation` (hằng `FIRST_LIBRARY_LEVEL` trong `sites.ts`) |
 | Hội thoại, nút 2 / 3 | "Vào {library.name}" (`secondary`) / "Để sau" (`quiet`); ba nút xếp dọc (`flex-col`) ở mọi bề rộng |
 

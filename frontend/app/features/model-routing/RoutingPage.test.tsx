@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import axe from "axe-core";
 import { createElement } from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { renderLesson } from "~/features/micro/test-render";
 import { levelStars, readProgress } from "~/features/progress/progress";
@@ -171,8 +171,9 @@ describe("the routing page", () => {
     for (const knob of knobs) expect(strip.parentElement?.contains(knob)).toBe(true);
   });
 
-  it("lays open the task pressed, and moves focus to it", () => {
+  it("lays open the task pressed, and takes the reader to it", () => {
     show();
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
     choose("tu_khoa");
     expect(get("[data-mr-summary]").textContent).toContain("4 việc ghi nhầm ray.");
     const button = within(task(9)).getByRole("button", { name: /^9\. / });
@@ -180,6 +181,9 @@ describe("the routing page", () => {
     expect(button.getAttribute("aria-pressed")).toBe("true");
     expect(get("[data-mr-open]").dataset.mrOpen).toBe("9");
     expect(document.activeElement?.textContent).toBe("Mở việc 9");
+    // Its heading at the top of the screen, not on the last line of it.
+    expect(scrolled.mock.contexts).toEqual([document.activeElement]);
+    expect(scrolled.mock.lastCall).toEqual([{ block: "start" }]);
     expect(get("[data-mr-open]").textContent).toContain("Thấy chữ “phân loại” trước tiên");
   });
 

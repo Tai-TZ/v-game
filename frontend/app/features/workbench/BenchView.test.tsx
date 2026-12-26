@@ -3,22 +3,18 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { graphFromBench, setAttached, setParam, starterBench, type Bench, type Env } from "./bench";
-import {
-  BenchSection,
-  slotTargets,
-  StateChip,
-  type BenchRunView,
-  type SlotGold,
-} from "./BenchView";
-import type { BenchRun, CaseView, StepView } from "./run";
-import type { BlockType, Fact } from "./schema";
-
-type BlockTypeOrNull = BlockType | null;
-import type { EventType } from "./schema";
+import { BenchSection } from "./BenchView";
 import { STRIP_VI } from "./copy";
-import type { VizData } from "./vizData";
+import type { Preview } from "./preview";
+import type { BenchRun, BenchRunView, CaseView, SlotGold, StepView } from "./run";
+import type { BlockType, EventType } from "./schema";
+import { slotTargets } from "./slot/focus";
+import { StateChip } from "./slot/Slot";
 import { frame, readText, replay, testEnv } from "./test-fixtures";
 import { validateGraph } from "./validate";
+import type { VizData } from "./vizData";
+
+type BlockTypeOrNull = BlockType | null;
 
 const l3 = testEnv("article-number-lookup");
 
@@ -46,7 +42,7 @@ function Bench({
   highlight?: BlockType | null;
   benchRun?: BenchRun;
   view?: BenchRunView | null;
-  preview?: Readonly<Record<string, Extract<Fact, { kind: "retrieved" }>>> | null;
+  preview?: Preview | null;
   viz?: VizData | null;
   vizCase?: string | null;
 }) {

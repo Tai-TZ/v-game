@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { recordStars } from "~/features/progress/progress";
 import { recordVisit } from "~/features/progress/visit";
 import { ThemeProvider } from "~/features/theme/context";
 import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
@@ -151,6 +152,36 @@ describe("where was I", () => {
     cleanup();
     show(OPEN_LIBRARY);
     expect(chip()).not.toBeNull();
+  });
+
+  it("does not call a level with all three stars 'đang làm': the way is to the zone's list", () => {
+    recordVisit("library", "chunk-tuning");
+    recordStars("library", "chunk-tuning", 2);
+    show(OPEN_LIBRARY);
+    expect(chip()).not.toBeNull();
+    cleanup();
+    recordStars("library", "chunk-tuning", 3);
+    show(OPEN_LIBRARY);
+    expect(chip()).toBeNull();
+    const next = screen.getByRole("link", { name: "Chọn màn kế" });
+    expect(next.getAttribute("href")).toBe("/play/library");
+  });
+
+  it("tells a newcomer where to start, and opens the librarian's talk", () => {
+    show(OPEN_LIBRARY);
+    fireEvent.click(screen.getByRole("button", { name: "Bắt đầu: gặp cô Lan" }));
+    expect(hubStore.getState().dialog).toEqual({ who: "lan", lines: "first" });
+    cleanup();
+    // The talk needs no zone list: it says so itself when the list has failed.
+    show({ ok: false });
+    expect(screen.queryByRole("button", { name: "Bắt đầu: gặp cô Lan" })).not.toBeNull();
+    cleanup();
+    recordVisit("library", "chunk-tuning");
+    for (const zones of [undefined, OPEN_LIBRARY]) {
+      show(zones);
+      expect(screen.queryByRole("button", { name: "Bắt đầu: gặp cô Lan" })).toBeNull();
+      cleanup();
+    }
   });
 
   it("opens the review notebook from the zone list", () => {
