@@ -132,6 +132,8 @@ test("sends a refused variant again on Enter, not a whole shift (N16)", async ({
   api.code = "newterm2";
   await variant.click();
   await expect(field(page)).toBeFocused();
+  // The ladder is far from the field: the page goes to what it asks for.
+  await expect(field(page)).toBeInViewport({ ratio: 1 });
   // Refused, so the case is still to be met.
   expect(await met()).toBeNull();
   await field(page).fill("newterm2");
@@ -165,23 +167,25 @@ test("covers the code on the projector (lesson plan R8)", async ({ page }) => {
   await expect(field(page)).toHaveAttribute("type", "password");
 });
 
-for (const viewport of [
-  { width: 375, height: 812 },
-  { width: 1280, height: 800 },
+for (const { viewport, from, block } of [
+  { viewport: { width: 375, height: 812 }, from: "#wb-class-code", block: "center" },
+  // At the bench's title the column beside it is at its own top, and Mở ca is stuck to its foot.
+  { viewport: { width: 1280, height: 800 }, from: "#wb-bench-title", block: "start" },
 ] as const) {
   test(`fits beside Mở ca at ${viewport.width} px, asking and refusing`, async ({ page }) => {
     await page.setViewportSize(viewport);
     // A learner's real share: 3 samples, so the dock is at its tallest.
     await classApi(page, 4);
     await page.goto(L1);
-    await field(page).scrollIntoViewIfNeeded();
+    await expect(field(page)).toBeVisible();
     // Another font wraps the words elsewhere, and the button would move for that alone.
     await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await page.locator(from).evaluate((el, at) => el.scrollIntoView({ block: at }), block);
     const button = page.locator("#wb-open-button");
     const place = async () => {
       const [input, press] = [await field(page).boundingBox(), await button.boundingBox()];
       if (!input || !press) throw new Error("the field or the button is not drawn");
-      return { input, press, gap: press.y - input.y };
+      return { input, press };
     };
     const before = await place();
     expect(before.input.height).toBeGreaterThanOrEqual(44);
@@ -206,8 +210,9 @@ for (const viewport of [
       await field(page).fill(typed);
       await button.click();
       await expect(field(page)).toHaveAccessibleDescription(said);
-      // The words change under the field; the button they push must not move.
-      expect((await place()).gap).toBe(before.gap);
+      // The words change under the field and the focus goes to it; nothing moves on the screen,
+      // so a second press lands on the button and not on what is under it.
+      expect(await place()).toEqual(before);
       await clean();
     }
   });
