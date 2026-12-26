@@ -1,7 +1,7 @@
 // The pages the build writes (app/prerender.ts): each can be read before any of the app's code is
 // here, and the app then takes it over without a word on the console or a move on the screen.
 import { MICRO_LESSONS, microHref } from "../app/features/micro/registry";
-import { expect, mockWorkbenchApi, test, zoneDetail, zoneList } from "./fixtures";
+import { expect, mockWorkbenchApi, test, whole, zoneDetail, zoneList } from "./fixtures";
 
 interface Opened {
   at: string;
@@ -82,8 +82,6 @@ test.describe("opened by its address", () => {
       });
       for (const { at, title } of pages) {
         await page.goto(at);
-        // The blocks the build wrote are gone: the page is the app's own now.
-        await expect(page.getByRole("status").filter({ hasText: /^Đang (tải|mở)/ })).toHaveCount(0);
         await expect(page.getByRole("heading", { level: 1, name: title }), at).toBeVisible();
         // A hydration error and a script the page's CSP refuses both land on the console.
         expect(consoleErrors, at).toEqual([]);
@@ -151,10 +149,7 @@ test.describe("further down the page", () => {
         // The browser puts a reader back too, where it gets to it before the app does.
         history.scrollRestoration = "manual";
       }, STARS);
-      const whole = () =>
-        expect(page.getByRole("status").filter({ hasText: /^Đang (tải|mở)/ })).toHaveCount(0);
       await page.goto(at);
-      await whole();
       const y = await page.evaluate(() => {
         const { scrollHeight } = document.documentElement;
         window.scrollTo(0, Math.round((scrollHeight - window.innerHeight) * 0.7));
@@ -162,11 +157,10 @@ test.describe("further down the page", () => {
       });
       expect(y).toBeGreaterThan(100);
       await page.reload();
-      await whole();
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
       await page.goto("about:blank");
       await page.goBack();
-      await whole();
+      await whole(page);
       await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
     });
   }
@@ -179,7 +173,7 @@ for (const [at, chunk] of [
   test(`${at}: the code of its own is on its way before the app runs`, async ({ page }) => {
     await page.route("**/assets/entry.client-*.js", (route) => route.abort()); // it never does
     const own = page.waitForResponse((response) => response.url().includes(`/assets/${chunk}-`));
-    await page.goto(at);
+    await page.goto(at, { waitUntil: "load" });
     expect((await own).status()).toBe(200);
   });
 }
@@ -203,7 +197,7 @@ test.describe("on the projector, before the app is up", () => {
   ] as const) {
     test(`a page at "${query}" has its text at ${size} from the first paint`, async ({ page }) => {
       await page.route("**/assets/*.js", (route) => route.abort());
-      await page.goto(`/play/library${query}`);
+      await page.goto(`/play/library${query}`, { waitUntil: "load" });
       await expect(page.getByRole("heading", { level: 1, name: "Thư viện" })).toBeVisible();
       expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
         size,

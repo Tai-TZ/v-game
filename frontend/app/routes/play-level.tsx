@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useDeferredValue, useEffect } from "react";
 import { useRevalidator } from "react-router";
 
 import { RestoreScroll } from "~/components/RestoreScroll";
@@ -70,7 +70,9 @@ export const meta: Route.MetaFunction = ({ loaderData }) => [
 
 export default function PlayLevel({ loaderData }: Route.ComponentProps) {
   const revalidator = useRevalidator();
-  const hydrated = useHydrated();
+  // Deferred: until the station's chunk is here, React leaves the head of the page's HTML as it is.
+  // At once, it would hide that head and draw the same one again beside it.
+  const hydrated = useDeferredValue(useHydrated());
   // The place to come back to (Tiếp tục), once the level is playable; a simulation is at once.
   const sim = loaderData.kind === "simulation" ? loaderData.level : null;
   const ready = loaderData.kind === "ready" ? loaderData : null;

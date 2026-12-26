@@ -66,7 +66,8 @@ trước khi JS tải xong. `app/prerender.ts` lấy danh sách từ `public/con
   trang như build rồi hydrate nó, và gom mọi lời phàn nàn của React.
 - **Đầu trang đứng yên khi app nhận trang.** Người đọc có thể đã mở một mục hay đang đứng ở một link
   trước lúc JS tới. Ở trang khu, bàn thợ và sổ ôn chỉ khối đứng yên được thay; đầu trang giữ nguyên
-  phần tử, nên mục đã mở không tự đóng và focus không mất.
+  phần tử, nên mục đã mở không tự đóng và focus không mất. Màn mô phỏng tự vẽ cả trang: đầu trang của
+  HTML ở lại cho tới khi chunk của màn đã có (`useDeferredValue` trong `play-level.tsx`).
 - **Chế độ chiếu.** Một script nhỏ trong HTML (`ProjectorFirstPaint`) đặt cỡ chữ của phòng ngay từ lần
   vẽ đầu. Sau đó `useProjectorClass` giữ lớp này.
 - **Phần thân là chunk riêng** (màn mô phỏng, bài khởi động). `scripts/preload-pages.mjs` ghi tên chunk
@@ -81,7 +82,8 @@ trước khi JS tải xong. `app/prerender.ts` lấy danh sách từ `public/con
 - **Route mới** có `loader` thì phải có ít nhất một trang dựng sẵn; `headers` và `action` không dùng
   được với `ssr: false`.
 - **E2E.** Mở thẳng địa chỉ thì mock của API nội dung không còn tác dụng; bài nào cần đổi nội dung thì
-  vào trang bằng `goInApp` (`e2e/fixtures.ts`).
+  vào trang bằng `goInApp` (`e2e/fixtures.ts`). Tiêu đề và nút hiện ra trước khi app dùng được, nên
+  `page.goto` ở đó chỉ trả về khi app đã nhận trang; bài xét lúc trước đó thì truyền `waitUntil`.
 
 ## 2. Luồng dữ liệu
 

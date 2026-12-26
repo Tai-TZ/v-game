@@ -116,6 +116,21 @@ describe("a level's page in the HTML the build writes", () => {
     expect(asked).toEqual([]);
   });
 
+  it("keeps the one head of its HTML until the simulation is here, never a second beside it", async () => {
+    const { element, at } = await page("operations", "ops-rush-hour");
+    const stamps: number[] = [];
+    const { container } = await hydratePage(element, at, {
+      before: (html) => {
+        new MutationObserver(() => {
+          stamps.push(html.querySelectorAll("[data-sim-stamp]").length);
+        }).observe(html, { subtree: true, childList: true, attributes: true });
+      },
+    });
+    await act(() => vi.dynamicImportSettled());
+    await waitFor(() => expect(container.querySelector("[data-ops-placeholder]")).toBeNull());
+    expect(new Set(stamps)).toEqual(new Set([1]));
+  });
+
   it("writes no visit on the projector", async () => {
     const { element, at } = await page("library", "grounded-citation");
     await hydratePage(element, `${at}?chieu=1`);

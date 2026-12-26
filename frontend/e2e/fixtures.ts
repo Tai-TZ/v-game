@@ -129,7 +129,6 @@ export const serveSiteContent = (page: Page) =>
  */
 export async function goInApp(page: Page, to: string) {
   await page.goto("/play/so-on");
-  await expect(page.getByText("Đang tải sổ ôn")).toHaveCount(0); // React has the page
   await page.evaluate((path) => {
     const { __reactRouterDataRouter: router } = window as unknown as {
       __reactRouterDataRouter: { navigate: (to: string) => Promise<void> };
@@ -137,6 +136,13 @@ export async function goInApp(page: Page, to: string) {
     void router.navigate(path);
   }, to);
 }
+
+/** What a page says under its title while the HTML the build wrote is all there is of it. */
+const OPENING = /^Đang (tải|mở) (V-Game|khu|màn|bài|sổ ôn)/;
+
+/** Waits until the app has the page, and has drawn the whole of it. */
+export const whole = (page: Page) =>
+  expect(page.getByRole("status").filter({ hasText: OPENING })).toHaveCount(0);
 
 /** The browser fetches the weather from Open-Meteo itself (useSkyClock). */
 export const OPEN_METEO = "**/api.open-meteo.com/**";
@@ -191,12 +197,34 @@ export async function fulfillWeather(
  * the hub's display mode pinned to "Cố định ban ngày", so no test depends on the hour CI runs at
  * (campus v0.4 W0.5). `hubDisplay: "live"` (test.use) follows the clock instead; the
  * init script only fills an empty slot, so a choice made in the test survives a reload.
+ *
+ * `page.goto` and `page.reload` come back once the page is `whole`: in the HTML the build wrote its
+ * title is seen before the app is up, and so are buttons that do nothing yet. A test about that
+ * moment asks for it with `waitUntil`.
  */
 export const test = base.extend<{
   consoleErrors: string[];
   hubDisplay: "day" | "live";
   hubSky: undefined;
 }>({
+  page: async ({ page, javaScriptEnabled }, provide) => {
+    const goto = page.goto.bind(page);
+    const reload = page.reload.bind(page);
+    const settle = async (waitUntil?: string) => {
+      if (javaScriptEnabled && waitUntil === undefined) await whole(page);
+    };
+    page.goto = async (url, options) => {
+      const answer = await goto(url, options);
+      await settle(options?.waitUntil);
+      return answer;
+    };
+    page.reload = async (options) => {
+      const answer = await reload(options);
+      await settle(options?.waitUntil);
+      return answer;
+    };
+    await provide(page);
+  },
   hubDisplay: ["day", { option: true }],
   hubSky: [
     async ({ page, hubDisplay }, provide) => {
