@@ -62,6 +62,12 @@ export const HUD_CORNER = { width: 344, height: 76 } as const;
  * in overview.
  */
 export const VIEW_CONTROLS = { width: 158, height: 70 } as const;
+/**
+ * The next thing to do (hud/WayOn), under the top bar at the left: 24 + 203 px with its longest
+ * text and down to 76 + 44 from 1024 px on, with 8 and 4 px to spare. The overview has sky there;
+ * in a follow view labels keep out of it (scene/labels).
+ */
+export const WAY_ON = { width: 235, height: 124 } as const;
 
 const PAD = 24;
 const FOLLOW_INSET_TOP = 72;

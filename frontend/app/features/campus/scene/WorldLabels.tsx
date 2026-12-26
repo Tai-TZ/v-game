@@ -5,7 +5,7 @@ import { ZoneStatusText } from "~/features/zones/ui";
 import { NPCS, siteFor, talkSpot, type Speaker, type Vec2 } from "../layout";
 import type { SiteInfoMap } from "../sites";
 import { hubStore, useHub } from "../store";
-import { labelElements, labelWidths, type LabelId } from "./labels";
+import { labelElements, labelSizes, type LabelId } from "./labels";
 
 const ZONES = ["library", "watchtower", "market"] as const;
 const BOX = "absolute top-0 left-0 will-change-transform";
@@ -59,13 +59,14 @@ export function WorldLabels({ sites, night }: { sites: SiteInfoMap; night: strin
             .join(" "),
   ).split(" ");
 
-  // Widths for keeping labels inside the viewport, measured on show and on text change only,
-  // so the frame loop never reads layout.
+  // Sizes for keeping labels on screen and out from under the buttons, measured on show and on
+  // text change only, so the frame loop never reads layout. A hidden label measures 0.
   useEffect(() => {
     const observer = new ResizeObserver((entries) => {
       for (const { target } of entries) {
         for (const [id, element] of labelElements) {
-          if (element === target) labelWidths.set(id, element.offsetWidth);
+          if (element !== target || element.offsetWidth === 0) continue;
+          labelSizes.set(id, { width: element.offsetWidth, height: element.offsetHeight });
         }
       }
       hubStore.getState().wake();
@@ -73,11 +74,15 @@ export function WorldLabels({ sites, night }: { sites: SiteInfoMap; night: strin
     for (const element of labelElements.values()) observer.observe(element);
     return () => {
       observer.disconnect();
-      labelWidths.clear();
+      labelSizes.clear();
     };
   }, []);
   return (
-    <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+    <div
+      aria-hidden="true"
+      data-world-labels=""
+      className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+    >
       {ZONES.map((id) => (
         <div key={id} ref={register(id)} hidden className={BOX}>
           <button type="button" {...walk(siteFor(id).door)} className={LABEL}>

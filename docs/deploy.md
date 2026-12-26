@@ -167,6 +167,11 @@ flowchart LR
   `Brand isolation`. (`End-to-end tests` gộp kết quả bốn phần `Browser tests` chạy song song; đừng đổi
   tên nó.) Vercel giữ bản production lại, chỉ gắn vào tên miền khi các check đó xanh.
   Nếu gói Hobby không có mục này thì luồng vẫn chạy, chỉ là Vercel deploy song song với CI.
+  **Tới 26/12/2026 Vercel chưa chờ hai check dài.** Nó có giữ bản mới lại khi `osv-scanner` đỏ (xem
+  dưới), nhưng ở chín lần merge gần nhất nó báo deploy xong sau một tới hai phút, trước khi
+  `Frontend checks` và `End-to-end tests` trên `main` xong. Commit `c73f8bd` lên trang thật như vậy,
+  rồi nửa giờ sau `End-to-end tests` của nó mới đỏ. Cần mở lại mục Deployment Checks và xem đã chọn
+  đủ ba check chưa. Trong lúc đó chỉ merge khi PR đã xanh.
   Khi trang thật vẫn hiện bản cũ sau merge, xem trạng thái `Vercel` của commit trên `main`: nếu ghi
   "Checks for Deployment have failed" thì bản mới đang bị giữ lại. Tháng 12/2026 bốn commit liên tiếp
   bị giữ trong lúc `osv-scanner` đỏ vì lỗ hổng mới công bố ở thư viện; nâng thư viện rồi merge lại.
