@@ -1,5 +1,5 @@
 import { act, cleanup, render, waitFor } from "@testing-library/react";
-import { createElement, useEffect, useState, type ReactNode } from "react";
+import { createElement, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,7 +32,7 @@ const places = () => sent.map(({ to }) => to);
 
 describe("RestoreScroll", () => {
   /** A document opened on the entry `key` of `url`, and a page at every other address. */
-  async function open(url: string, key = "default") {
+  async function open(url: string, key = "default", after?: ReactNode) {
     if (key !== "default") window.history.replaceState({ key }, "");
     const { RestoreScroll } = await import("./RestoreScroll");
     const { pathname, hash } = new URL(url, "http://v-game.invalid");
@@ -40,6 +40,7 @@ describe("RestoreScroll", () => {
       <>
         <h2 id="bang-cau">Bảng câu</h2>
         <RestoreScroll />
+        {after}
       </>
     );
     const router = createMemoryRouter([{ path: "*", element: page }], {
@@ -67,6 +68,17 @@ describe("RestoreScroll", () => {
     await act(() => router.navigate("/play"));
     await act(() => router.navigate(-1));
     expect(places()).toEqual([1840]);
+  });
+
+  it("has the last word over React Router, which noted the place on the page while it was short", async () => {
+    keep({ k1: 1840 });
+    // Where a loader runs again as the app starts (a warm-up): its effect comes after the page's.
+    function PutBackByTheRouter() {
+      useLayoutEffect(() => window.scrollTo(0, 431), []);
+      return null;
+    }
+    await open("/play/library", "k1", <PutBackByTheRouter />);
+    expect(places().at(-1)).toBe(1840);
   });
 
   it("goes to the part the address names when no place was kept", async () => {

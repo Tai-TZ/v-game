@@ -64,6 +64,9 @@ trước khi JS tải xong. `app/prerender.ts` lấy danh sách từ `public/con
   Lúc build không có `localStorage`, `?chieu=1` hay `#neo`: phần nào đọc chúng phải chờ `useHydrated()`
   (`lib/useHydrated.ts`), nếu không React sẽ báo lệch và vẽ lại trang. `app/test-hydrate.tsx` dựng một
   trang như build rồi hydrate nó, và gom mọi lời phàn nàn của React.
+- **Đầu trang đứng yên khi app nhận trang.** Người đọc có thể đã mở một mục hay đang đứng ở một link
+  trước lúc JS tới. Ở trang khu, bàn thợ và sổ ôn chỉ khối đứng yên được thay; đầu trang giữ nguyên
+  phần tử, nên mục đã mở không tự đóng và focus không mất.
 - **Chế độ chiếu.** Một script nhỏ trong HTML (`ProjectorFirstPaint`) đặt cỡ chữ của phòng ngay từ lần
   vẽ đầu. Sau đó `useProjectorClass` giữ lớp này.
 - **Phần thân là chunk riêng** (màn mô phỏng, bài khởi động). `scripts/preload-pages.mjs` ghi tên chunk
@@ -73,7 +76,8 @@ trước khi JS tải xong. `app/prerender.ts` lấy danh sách từ `public/con
   Cột chữ `max-w-prose` rộng 44em. Đừng đo cột bằng `ch`: đơn vị này đổi theo font đang hiện.
   `e2e/type.spec.ts` đo cả hai trong trình duyệt.
 - **Chỗ đang đọc.** HTML ngắn hơn trang thật, và React Router không đặt lại chỗ cuộn cho trang nó
-  không tự vẽ. `RestoreScroll` làm việc đó một lần, sau khi cả trang hiện ra.
+  không tự vẽ. `RestoreScroll` làm việc đó một lần, sau khi cả trang hiện ra. Trang có đủ nội dung ngay
+  trong HTML (từ điển) thì script của React Router ở cuối HTML làm việc đó.
 - **Route mới** có `loader` thì phải có ít nhất một trang dựng sẵn; `headers` và `action` không dùng
   được với `ssr: false`.
 - **E2E.** Mở thẳng địa chỉ thì mock của API nội dung không còn tác dụng; bài nào cần đổi nội dung thì

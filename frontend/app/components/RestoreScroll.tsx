@@ -17,9 +17,14 @@ export function RestoreScroll() {
   useLayoutEffect(() => {
     if (placed) return;
     placed = true;
-    const y = keptPosition(location);
-    if (y !== null) window.scrollTo(0, y);
-    else document.getElementById(hashId(location.hash))?.scrollIntoView();
+    // After every effect of this commit, and still before the browser paints. Where a loader runs
+    // again as the app starts (a warm-up), React Router has noted the reader's place on the page
+    // while it was short, and an effect of its own puts them back there with the rest of the page.
+    queueMicrotask(() => {
+      const y = keptPosition(location);
+      if (y !== null) window.scrollTo(0, y);
+      else document.getElementById(hashId(location.hash))?.scrollIntoView();
+    });
   }, [location]);
   return null;
 }
