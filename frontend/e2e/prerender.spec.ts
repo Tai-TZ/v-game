@@ -70,6 +70,11 @@ test.describe("opened by its address", () => {
     }) => {
       test.slow(); // up to five pages
       await mockWorkbenchApi(page);
+      // On a fast machine the app is up before anything is drawn, and nothing is seen to move.
+      await page.route("**/assets/*.js", async (route) => {
+        await page.waitForFunction(() => performance.getEntriesByType("paint").length > 0);
+        await route.continue();
+      });
       const asked: string[] = [];
       page.on("request", (request) => {
         const { pathname } = new URL(request.url());
@@ -141,7 +146,11 @@ test.describe("further down the page", () => {
       page,
     }) => {
       await mockWorkbenchApi(page);
-      await page.addInitScript((kept) => localStorage.setItem("vg-progress-v1", kept), STARS);
+      await page.addInitScript((kept) => {
+        localStorage.setItem("vg-progress-v1", kept);
+        // The browser puts a reader back too, where it gets to it before the app does.
+        history.scrollRestoration = "manual";
+      }, STARS);
       const whole = () =>
         expect(page.getByRole("status").filter({ hasText: /^Đang (tải|mở)/ })).toHaveCount(0);
       await page.goto(at);
