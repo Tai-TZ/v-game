@@ -417,7 +417,7 @@ Tiếng Việt, viết hoa đầu câu, nút bắt đầu bằng động từ. C
 ### 8.1 Lối vào
 | Chỗ | Chữ |
 |---|---|
-| Trang khu, mỗi màn (thay "Đang xây") | link "Vào màn" + `<span class="sr-only"> {title}</span>` → `/play/{zone.id}/{level.id}`. Màn đầu `primary`, các màn sau `secondary` (chưa lưu tiến độ, nên "màn chưa xong đầu tiên" là màn đầu); "Về khuôn viên" cuối trang hạ từ `primary` xuống `secondary` (đầu trang đã có link quay lại), để nút mạnh nhất trang trỏ vào màn chơi chứ không ra khỏi khu |
+| Trang khu, mỗi màn (thay "Đang xây") | link "Vào màn" + `<span class="sr-only"> {title}</span>` → `/play/{zone.id}/{level.id}`. Đúng một nút `primary` (sửa 2026-12-26): màn mở gần nhất khi còn thiếu sao, đủ 3 sao thì màn kế chưa đủ sao, không có gì được lưu thì màn đầu (`progress/goOn.ts`, trang chủ dùng chung luật này). Cả khu đủ sao thì không màn nào nổi, trên danh sách có nút `primary` "Sang khu kế: …". Các màn còn lại `secondary`; "Về khuôn viên" cuối trang hạ từ `primary` xuống `secondary` (đầu trang đã có link quay lại), để nút mạnh nhất trang trỏ vào màn chơi chứ không ra khỏi khu |
 | Hội thoại cô Lan, nút chính (focus đầu) | "Dạy trợ lý tra sách" → `/play/{library.zoneId}/grounded-citation` (hằng `FIRST_LIBRARY_LEVEL` trong `sites.ts`) |
 | Hội thoại, nút 2 / 3 | "Vào {library.name}" (`secondary`) / "Để sau" (`quiet`); ba nút xếp dọc (`flex-col`) ở mọi bề rộng |
 

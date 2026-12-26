@@ -10,7 +10,8 @@ import { TermText, termChip } from "~/features/glossary/Term";
 import { glossaryHref } from "~/features/glossary/terms";
 import { readMicro } from "~/features/micro/lastResult";
 import { microHref, warmupsBefore } from "~/features/micro/registry";
-import { levelStars, readProgress } from "~/features/progress/progress";
+import { levelToGoOnWith } from "~/features/progress/goOn";
+import { hasAllStars, levelStars, readProgress } from "~/features/progress/progress";
 import { StarRow } from "~/features/progress/StarRow";
 import { readVisit } from "~/features/progress/visit";
 import { useProjector } from "~/features/projector/projector";
@@ -18,6 +19,7 @@ import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { SessionExport } from "~/features/session/SessionExport";
 import { useHydrated } from "~/lib/useHydrated";
 
+import { NextLink, useNextStep } from "./next";
 import type { ZonePageData } from "./page";
 import type { Zone } from "./schema";
 import { ConceptChips, IncidentBadge, zoneBar, ZoneStatusText } from "./ui";
@@ -80,17 +82,30 @@ const byOrder = (zone: Zone) => [...zone.levels].sort((a, b) => a.order - b.orde
 /** What an open zone has under its head: the levels in order, then the ways on. */
 function Levels({ zone }: { zone: Zone }) {
   const mine = useMyRecord();
-  // The level last opened in this zone is the one to go back to; with none, the first. A
-  // level that has gone back to "coming soon" since is not a place to go back to.
   const levels = byOrder(zone);
-  const visited = levels.find(
-    (level) =>
-      level.status === "open" && mine?.visit?.zone === zone.id && mine.visit.level === level.id,
+  const open = levels.filter((level) => level.status === "open");
+  // A level that has gone back to "coming soon" since is not a place to go back to.
+  const visited = open.find(
+    (level) => mine?.visit?.zone === zone.id && mine.visit.level === level.id,
   );
+  // The one button that stands out: the level to go on with, and with none left the next zone.
+  const lead = levelToGoOnWith(zone, mine?.progress ?? {}, visited?.id);
+  const last = open.at(-1);
+  const done = lead === null && last !== undefined;
+  const next = useNextStep(zone.id, last?.id ?? "", done);
   return (
     <>
+      {done && (
+        <div
+          data-zone-done=""
+          className="mt-8 flex min-h-17 flex-wrap items-center gap-x-4 gap-y-1 sm:min-h-11"
+        >
+          {next && <NextLink step={next} lead />}
+          <p className="text-sm text-fg-muted">Bạn đã đủ 3 sao ở mọi màn đang mở của khu này.</p>
+        </div>
+      )}
       <ol className="mt-10 space-y-4">
-        {levels.flatMap((level, index) => [
+        {levels.flatMap((level) => [
           // A warm-up micro lesson sits just before the level it prepares: optional, never a
           // step in the way (roadmap X18).
           ...warmupsBefore(zone.id, level.id).map((lesson) => (
@@ -145,7 +160,7 @@ function Levels({ zone }: { zone: Zone }) {
                     className="rounded-sm bg-brand-tint px-2 py-0.5 text-xs font-semibold text-brand"
                   >
                     {/* A level with all three stars is done, not in the making. */}
-                    {levelStars(mine.progress, zone.id, level.id) >= 3 ? "Lần trước" : "Đang làm"}
+                    {hasAllStars(mine.progress, zone.id, level.id) ? "Lần trước" : "Đang làm"}
                   </span>
                 )}
               </div>
@@ -161,7 +176,7 @@ function Levels({ zone }: { zone: Zone }) {
                   prefetch="intent"
                   aria-label={`Vào màn ${level.title}`}
                   className={buttonClass(
-                    (visited ? visited.id === level.id : index === 0) ? "primary" : "secondary",
+                    lead?.id === level.id ? "primary" : "secondary",
                     "w-full sm:w-auto",
                   )}
                 >

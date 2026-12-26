@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, createRoutesStub, RouterProvider } from "react-router";
 import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +11,7 @@ import { recordStars } from "~/features/progress/progress";
 import { recordVisit } from "~/features/progress/visit";
 import { ThemeProvider } from "~/features/theme/context";
 import { parseThemeIndex, parseThemeManifest } from "~/features/theme/schema";
+import { siteWithSleepingApi } from "~/test-site";
 
 import type { ZonePageData } from "./page";
 import { ZoneContentSchema, type Zone } from "./schema";
@@ -57,6 +58,7 @@ function renderPage(data: ZonePageData, onRetry = vi.fn(), entry = "/") {
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
   window.localStorage.clear();
 });
 
@@ -313,6 +315,11 @@ describe("ZonePage", () => {
       screen.getByRole("link", { name: `Vào màn ${zoneTitle(id)}` }).className;
     const zoneTitle = (id: string) =>
       zones.flatMap((z) => z.levels).find((level) => level.id === id)?.title ?? id;
+    /** The names of the links that stand out: one at most. */
+    const leading = () =>
+      [...document.querySelectorAll<HTMLElement>("main a")]
+        .filter((link) => link.classList.contains("bg-brand"))
+        .map((link) => link.getAttribute("aria-label") ?? link.textContent);
 
     it("shows the stars a level earned as icons, with the count in words", () => {
       recordStars("library", "grounded-citation", 2);
@@ -352,9 +359,47 @@ describe("ZonePage", () => {
       renderPage({ kind: "open", zone: zone("library") });
       const marked = [...document.querySelectorAll("[data-last-visited]")];
       expect(marked.map((mark) => mark.textContent)).toEqual(["Lần trước"]);
-      // Still the level to go on with; only its label is not "in the making".
       expect(row("chunk-tuning").contains(marked[0] ?? null)).toBe(true);
-      expect(isPrimary("chunk-tuning")).toContain("bg-brand");
+    });
+
+    // One button stands out, and it is what is left to do: a level with all its stars is not.
+    it("leads to the next level once the one last opened has all three stars", () => {
+      recordStars("library", "grounded-citation", 3);
+      recordVisit("library", "grounded-citation");
+      renderPage({ kind: "open", zone: zone("library") });
+      expect(leading()).toEqual(["Vào màn Lược dao chunk"]);
+    });
+
+    it("leads to the first level still short of three stars when the visit is elsewhere", () => {
+      recordStars("library", "grounded-citation", 3);
+      recordStars("library", "chunk-tuning", 3);
+      recordVisit("market", "context-packing");
+      renderPage({ kind: "open", zone: zone("library") });
+      expect(leading()).toEqual(["Vào màn Hỏi bằng số điều"]);
+    });
+
+    it("leads on to the next zone, and to no level, once every open level has its stars", async () => {
+      siteWithSleepingApi();
+      for (const { id } of zone("library").levels) recordStars("library", id, 3);
+      recordVisit("library", "library-intake");
+      renderPage({ kind: "open", zone: zone("library") });
+      const done = document.querySelector<HTMLElement>("[data-zone-done]");
+      expect(done?.textContent).toContain("Bạn đã đủ 3 sao ở mọi màn đang mở của khu này.");
+      await waitFor(() => {
+        expect(leading()).toHaveLength(1);
+      });
+      const [next] = zones
+        .slice(zones.findIndex((z) => z.id === "library") + 1)
+        .filter((z) => z.status === "open");
+      expect(next).toBeDefined();
+      expect(leading()).toEqual([`Sang khu kế: ${next?.name ?? ""}`]);
+      expect(done?.querySelector("a")?.getAttribute("href")).toBe(`/play/${next?.id ?? ""}`);
+    });
+
+    it("says nothing of a finished zone while a level of it has a star left", () => {
+      recordStars("library", "grounded-citation", 3);
+      renderPage({ kind: "open", zone: zone("library") });
+      expect(document.querySelector("[data-zone-done]")).toBeNull();
     });
 
     it("keeps 'Đang làm' for a level with two stars or fewer", () => {
@@ -395,6 +440,13 @@ describe("ZonePage", () => {
       expect(document.querySelector("[data-last-visited]")).toBeNull();
       expect(screen.queryByRole("link", { name: "Mở sổ ôn" })).toBeNull();
       expect(isPrimary("grounded-citation")).toContain("bg-brand ");
+    });
+
+    it("leads the room to the first level, whatever stars the teacher's browser holds", () => {
+      for (const { id } of zone("library").levels) recordStars("library", id, 3);
+      renderPage({ kind: "open", zone: zone("library") }, vi.fn(), "/play/library?chieu=1");
+      expect(leading()).toEqual(["Vào màn Thôi bịa điều luật"]);
+      expect(document.querySelector("[data-zone-done]")).toBeNull();
     });
   });
 });
