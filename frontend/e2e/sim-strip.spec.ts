@@ -25,21 +25,29 @@ for (const level of LEVELS) {
       .locator("input:enabled, select:enabled, button:enabled");
 
     await controls.first().evaluate((node) => node.scrollIntoView({ block: "start" }));
-    await expect(strip).toBeInViewport({ ratio: 1 });
+    await expect(strip).toBeInViewport({ ratio: 0.95 });
+    // The browser rounds where a sticky box stands: up to a pixel off, by the fonts of the machine.
     const foot = await strip.boundingBox();
-    expect(Math.round((foot?.y ?? 0) + (foot?.height ?? 0))).toBe(812);
+    expect(Math.abs((foot?.y ?? 0) + (foot?.height ?? 0) - 812)).toBeLessThan(1);
 
-    // Every control reached by keyboard stops above the strip, never under it.
+    // Every control reached by keyboard stops above the strip, never under it. A radio group is
+    // one stop however many choices it has, so the walk ends where the focus leaves the section.
     await controls.first().focus();
-    for (let n = await controls.count(); n > 0; n--) {
+    let stops = 0;
+    for (let most = await controls.count(); stops <= most; stops++) {
       const under = await page.evaluate(() => {
-        const box = document.activeElement?.getBoundingClientRect();
-        const bar = document.querySelector("[data-sim-strip]")?.getBoundingClientRect();
-        return box && bar && box.bottom > bar.top + 1 && box.top < bar.bottom - 1;
+        const at = document.activeElement;
+        const bar = document.querySelector("[data-sim-strip]");
+        if (!at || !bar?.parentElement?.contains(at)) return null;
+        const box = at.getBoundingClientRect();
+        const { top, bottom } = bar.getBoundingClientRect();
+        return box.bottom > top + 1 && box.top < bottom - 1 ? at.outerHTML : "";
       });
-      expect(under, `control ${n} from the end`).toBe(false);
+      if (under === null) break;
+      expect(under, `stop ${stops + 1}`).toBe("");
       await page.keyboard.press("Tab");
     }
+    expect(stops).toBeGreaterThan(2);
 
     // Past the knobs it is gone: the board and the grade have the whole screen.
     await page

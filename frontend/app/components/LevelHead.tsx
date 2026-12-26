@@ -40,7 +40,7 @@ export function Goals({
   children?: ReactNode;
 }): ReactElement {
   return (
-    <div data-goals="" className="mt-8 max-w-prose vg-card p-5 lg:mt-0 lg:self-start">
+    <div data-goals="" className="mt-8 max-w-prose vg-card p-4 lg:mt-0 lg:self-start">
       <h2 className="text-lg font-semibold">Mục tiêu</h2>
       <ol className="mt-3 space-y-2">
         {goals.map((goal, index) => (
