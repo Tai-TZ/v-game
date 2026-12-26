@@ -5,12 +5,12 @@ description = "V-Game backend API: campus zones, levels and (later) agent compil
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
-    "fastapi==0.165.2",
-    "uvicorn[standard]==0.55.0",
+    "fastapi==0.168.1",
+    "uvicorn[standard]==0.58.0",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
-    "langgraph==1.2.25",
-    "google-genai==3.7.0",
+    "langgraph==1.3.4",
+    "google-genai==3.11.0",
     "rank-bm25==0.2.2",
     "numpy==2.5.5",
     # engine/llm.py catches httpx errors; same version google-genai pulls in.
@@ -41,11 +41,11 @@ vgame-build-intake-cosines = "vgame.engine.intake_cosines:main"
 [dependency-groups]
 # Offline only (vgame-build-index, slow tests): e5 + jina through onnxruntime. The server
 # installs with `uv sync --no-dev` and never loads a model (engine-v0.2.md §14, 2026-10-08).
-models = ["fastembed==0.9.1"]
+models = ["fastembed==0.10.0"]
 dev = [
     { include-group = "models" },
-    "ruff==0.17.6",
-    "mypy==2.4.1",
+    "ruff==0.17.7",
+    "mypy==2.5.0",
     "pytest==9.2.0",
 ]
 
