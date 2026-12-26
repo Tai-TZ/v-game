@@ -12,7 +12,8 @@ import {
 } from "./bench";
 import { BenchSection, type BenchRunView } from "./BenchView";
 import { LEVEL_COPY, npcOf } from "./copy";
-import { beatLine, MachineMap } from "./MachineMap";
+import { beatLine } from "./machine/beats";
+import { MachineMap } from "./MachineMap";
 import { Scene } from "./Scene";
 import type { EventType } from "./schema";
 import { frame, levelFile, readText, replay, testEnv } from "./test-fixtures";
