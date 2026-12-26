@@ -41,13 +41,14 @@ Quanh các màn:
 
 ## 3. Việc tiếp theo và ai mở khoá
 
+W1, W2, W3 là ba màn của Tháp canh theo thứ tự ở mục 1. Q1 và Q3 là số câu hỏi ở [kế hoạch v0.7 §6](design/upgrade-plan-v0.7.md).
+
 | Việc | Cần gì trước | Ghi ở |
 |---|---|---|
 | Xây Tài liệu độc (W2), rồi Đổi phe (W3) | Chủ dự án trả lời sáu câu Q3 | [kế hoạch v0.7 §6](design/upgrade-plan-v0.7.md) |
-| Chốt Đêm Đỏ–Xanh | Chủ dự án đọc duyệt câu chữ năm đêm; sau đó chấm điểm Chó gác, khoảng 40 lời gọi Gemini | [watchtower §3.8](content/scenarios/watchtower.md) |
-| Pilot với một lớp | Giảng viên đọc thử giáo án; trần 500 lời gọi; đặt mã lớp; chọn nơi lưu bền hay giữ như hiện tại (Q1) | [giáo án](content/lesson-plan-library.md), [kế hoạch v0.7](design/upgrade-plan-v0.7.md) |
+| Chốt Đêm Đỏ–Xanh | Chủ dự án đọc duyệt câu chữ năm đêm; sau đó chấm sẵn điểm cho Chó gác (lớp lọc dùng model), khoảng 40 lời gọi Gemini | [watchtower §3.8](content/scenarios/watchtower.md) |
+| Pilot với một lớp | Giảng viên đọc thử giáo án; trần 500 lời gọi; chọn nơi lưu bền hay giữ như hiện tại (Q1) | [giáo án](content/lesson-plan-library.md), [kế hoạch v0.7](design/upgrade-plan-v0.7.md) |
 | Phòng chấm, khu tiếp theo đã chốt | Xong pilot đầu; hai người gắn nhãn 32 trace | [grading-room](content/scenarios/grading-room.md) |
-| Giữ API thức, chặn production khi CI đỏ | Chủ dự án làm trên UptimeRobot và Vercel | [deploy.md](deploy.md) |
 | Viết ADR thay ADR 0003 | Không chờ ai. Bản cũ ghi Claude, PostgreSQL và Redis; engine đang dùng Gemini và không có cơ sở dữ liệu | [adr/0003](adr/0003-backend-stack.md) |
 
 Đã thiết kế, chưa xây, chưa xếp lịch: [ca trực hằng ngày](content/scenarios/daily-shift.md), [dạy lại](content/scenarios/teach-back.md), [phòng ý tưởng](content/scenarios/brainstorm-room.md).
@@ -57,6 +58,7 @@ Lỗi nhỏ đã biết, chưa sửa:
 - Trên điện thoại, nút nổi "Tới Mở ca" che một dòng chữ khi cuộn tới giữa màn.
 - Phòng điều khiển ở 1280 px: hai cột đầu trang lệch nhau khoảng 175 px.
 - Trang mô phỏng: bấm Tab rất sớm, khi trang còn đang tải, có thể mất vị trí focus một lần.
+- Bàn thợ: khi hai món đang đóng đứng cạnh nhau, tên của chúng có thể lệch nhau 11 px, vì chỉ một bên có nút "Mở".
 - Địa chỉ không tồn tại hiện trang "Không tìm thấy trang" nhưng trả mã 200.
 
 ## 4. Code nằm ở đâu
