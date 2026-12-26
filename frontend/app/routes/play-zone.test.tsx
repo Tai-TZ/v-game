@@ -91,15 +91,38 @@ describe("a zone's page once React has taken it over", () => {
     expect((await hydratePage(element, `/play/${id}?chieu=1`)).complaints).toEqual([]);
   });
 
-  // The head is written twice, here and in ZonePage: any difference would make the page jump.
-  it.each(ids)("keeps the head where it was: %s", async (id, zone) => {
-    const { html, container } = await hydratePage(pageOf(await build(id)), `/play/${id}`);
-    const shell = document.createElement("div");
-    shell.innerHTML = html;
-    const parts = zone.concepts.length > 0 ? 5 : 3; // the topic chips, and the place of their cards
-    expect(topOf(container, parts)).toHaveLength(parts + 1);
-    expect(topOf(container, parts)).toEqual(topOf(shell, parts));
+  it("has a zone still to come whole in its HTML: nothing in it waits for the browser", async () => {
+    const [zone] = zones;
+    if (!zone) throw new Error("no zone");
+    const page = pageOf({ kind: "locked", zone: { ...zone, status: "coming_soon" } });
+    const { html, complaints } = await hydratePage(page, `/play/${zone.id}`);
+    expect(complaints).toEqual([]);
+    expect(html).toContain("Khu này sắp mở");
+    expect(html).not.toContain("Đang tải khu");
   });
+
+  // Drawn a second time, the lead would be the page's largest paint again, once the code is here.
+  it.each(ids)(
+    "keeps the head it was opened with, and only fills in below: %s",
+    async (id, zone) => {
+      const parts = zone.concepts.length > 0 ? 5 : 3; // the topic chips, and the place of their cards
+      const headOf = (page: HTMLElement) =>
+        [...(page.querySelector("main")?.children ?? [])].slice(0, parts);
+      let written: Element[] = [];
+      const { html, container } = await hydratePage(pageOf(await build(id)), `/play/${id}`, {
+        before: (page) => {
+          written = headOf(page);
+        },
+      });
+      expect(written).toHaveLength(parts);
+      expect(headOf(container).map((element, index) => element === written[index])).toEqual(
+        written.map(() => true),
+      );
+      const shell = document.createElement("div");
+      shell.innerHTML = html;
+      expect(topOf(container, parts)).toEqual(topOf(shell, parts));
+    },
+  );
 
   it("shows the levels and what this browser kept, and loads nothing but the API's wake-up", async () => {
     const { container } = await hydratePage(pageOf(await build("library")), "/play/library");

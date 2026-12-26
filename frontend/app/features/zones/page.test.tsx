@@ -5,37 +5,26 @@ import * as v from "valibot";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadLevelPage } from "~/features/workbench/api";
+import { siteWithSleepingApi } from "~/test-site";
 
 import { loadZoneList } from "./api";
 import { loadZonePage } from "./page";
 import { ZoneContentSchema } from "./schema";
 
-const read = (...parts: string[]) => readFileSync(path.resolve(process.cwd(), ...parts), "utf8");
-
 const { zones } = v.parse(
   ZoneContentSchema,
-  JSON.parse(read("..", "backend", "src", "vgame", "content", "data", "zones.json")),
+  JSON.parse(
+    readFileSync(
+      path.resolve(process.cwd(), "../backend/src/vgame/content/data/zones.json"),
+      "utf8",
+    ),
+  ),
 );
 
 afterEach(() => vi.unstubAllGlobals());
 
-/** The site as deployed: its committed files, and an API that never answers. Returns the API paths
- * asked. */
-function siteWithSleepingApi() {
-  const asked: string[] = [];
-  vi.stubGlobal("fetch", (url: string) => {
-    if (!url.startsWith("/content/")) {
-      asked.push(url);
-      return new Promise<Response>(() => undefined);
-    }
-    try {
-      return Promise.resolve(new Response(read("public", ...url.split("/")), { status: 200 }));
-    } catch {
-      return Promise.resolve(new Response("", { status: 404 }));
-    }
-  });
-  return asked;
-}
+/** What was asked of the API, out of all the paths `siteWithSleepingApi` saw. */
+const ofTheApi = (asked: string[]) => asked.filter((url) => !url.startsWith("/content/"));
 
 describe("the site's own content while the API sleeps", () => {
   it("lists every zone for the hub", async () => {
@@ -45,7 +34,7 @@ describe("the site's own content while the API sleeps", () => {
     expect(list.zones.map((zone) => [zone.id, zone.status, zone.level_count])).toEqual(
       zones.map((zone) => [zone.id, zone.status, zone.levels.length]),
     );
-    expect(asked).toEqual([]);
+    expect(ofTheApi(asked)).toEqual([]);
   });
 
   it.each(zones.map((zone) => [zone.id, zone] as const))("shows zone %s", async (id, zone) => {
@@ -54,7 +43,7 @@ describe("the site's own content while the API sleeps", () => {
       kind: zone.status === "open" ? "open" : "locked",
       zone,
     });
-    expect(asked).toEqual([]);
+    expect(ofTheApi(asked)).toEqual([]);
   });
 
   it.each(
@@ -71,14 +60,14 @@ describe("the site's own content while the API sleeps", () => {
           ? "simulation"
           : "ready";
     expect(page.kind).toBe(kind);
-    expect(asked).toEqual([]);
+    expect(ofTheApi(asked)).toEqual([]);
   });
 
   it("says at once that a zone or a level does not exist", async () => {
     const asked = siteWithSleepingApi();
     expect(await loadZonePage("khong-co")).toEqual({ kind: "not-found" });
     expect((await loadLevelPage("library", "khong-co")).kind).toBe("not-found");
-    expect(asked).toEqual([]);
+    expect(ofTheApi(asked)).toEqual([]);
   });
 });
 

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "react-router";
 
 import { PageFrame } from "~/components/PageFrame";
+import { RestoreScroll } from "~/components/RestoreScroll";
 import { buttonClass } from "~/components/ui/button";
 import { LoadError } from "~/components/ui/LoadError";
 import { CheckIcon } from "~/components/ui/icons";
@@ -15,6 +16,7 @@ import { readVisit } from "~/features/progress/visit";
 import { useProjector } from "~/features/projector/projector";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { SessionExport } from "~/features/session/SessionExport";
+import { useHydrated } from "~/lib/useHydrated";
 
 import type { ZonePageData } from "./page";
 import type { Zone } from "./schema";
@@ -75,133 +77,157 @@ function useMyRecord() {
 
 const byOrder = (zone: Zone) => [...zone.levels].sort((a, b) => a.order - b.order);
 
+/** What an open zone has under its head: the levels in order, then the ways on. */
+function Levels({ zone }: { zone: Zone }) {
+  const mine = useMyRecord();
+  // The level last opened in this zone is the one to go back to; with none, the first. A
+  // level that has gone back to "coming soon" since is not a place to go back to.
+  const levels = byOrder(zone);
+  const visited = levels.find(
+    (level) =>
+      level.status === "open" && mine?.visit?.zone === zone.id && mine.visit.level === level.id,
+  );
+  return (
+    <>
+      <ol className="mt-10 space-y-4">
+        {levels.flatMap((level, index) => [
+          // A warm-up micro lesson sits just before the level it prepares: optional, never a
+          // step in the way (roadmap X18).
+          ...warmupsBefore(zone.id, level.id).map((lesson) => (
+            <li
+              key={`vi-mo-${lesson.id}`}
+              data-warmup-row=""
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 vg-card px-5 py-3"
+            >
+              <p className="text-sm">
+                <span className="font-semibold">Khởi động 2 phút</span>
+                <span className="text-fg-muted"> · {lesson.title} · không tính sao</span>
+              </p>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <WarmupDone lessonId={lesson.id} />
+                {/* On a line of its own (a phone) its text starts where the row's text does;
+                    at the end of a wide row `mr-2` ends it where "Vào màn" ends its own. */}
+                <ProjectorLink
+                  to={microHref(lesson)}
+                  prefetch="intent"
+                  aria-label={`Làm bài khởi động ${lesson.title}`}
+                  className={buttonClass("inline", "mr-2")}
+                >
+                  Làm bài khởi động
+                </ProjectorLink>
+              </div>
+            </li>
+          )),
+          <li
+            key={level.id}
+            data-level={level.id}
+            data-level-status={level.status}
+            data-look={level.status === "open" ? "open" : "coming"}
+            className={`grid grid-cols-[2rem_1fr] gap-x-4 p-5 sm:grid-cols-[2rem_1fr_auto] ${
+              level.status === "open"
+                ? "vg-card"
+                : "rounded-md border border-dashed border-fg-muted bg-subtle text-fg-muted"
+            }`}
+          >
+            <span aria-hidden="true" className="text-2xl font-bold text-fg-muted tabular-nums">
+              {level.order}
+            </span>
+            <div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="text-lg font-semibold">{level.title}</h2>
+                {level.kind === "incident" && <IncidentBadge />}
+                {level.status === "open" && mine && (
+                  <StarRow stars={levelStars(mine.progress, zone.id, level.id)} />
+                )}
+                {visited?.id === level.id && mine && (
+                  <span
+                    data-last-visited=""
+                    className="rounded-sm bg-brand-tint px-2 py-0.5 text-xs font-semibold text-brand"
+                  >
+                    {/* A level with all three stars is done, not in the making. */}
+                    {levelStars(mine.progress, zone.id, level.id) >= 3 ? "Lần trước" : "Đang làm"}
+                  </span>
+                )}
+              </div>
+              <p className="mt-1 text-fg-muted">{level.brief}</p>
+              <ConceptChips concepts={level.concepts} className="mt-3" renderConcept={termChip} />
+            </div>
+            <div className="col-span-2 mt-4 sm:col-span-1 sm:mt-0">
+              {level.status !== "open" ? (
+                <ZoneStatusText status={level.status} className="text-sm" />
+              ) : (
+                <ProjectorLink
+                  to={`/play/${zone.id}/${level.id}`}
+                  prefetch="intent"
+                  aria-label={`Vào màn ${level.title}`}
+                  className={buttonClass(
+                    (visited ? visited.id === level.id : index === 0) ? "primary" : "secondary",
+                    "w-full sm:w-auto",
+                  )}
+                >
+                  Vào màn
+                </ProjectorLink>
+              )}
+            </div>
+          </li>,
+        ])}
+      </ol>
+      <SessionExport />
+      <div data-zone-exits="" className="mt-10 flex flex-wrap gap-3">
+        <ProjectorLink to={hubAt(zone)} className={buttonClass("secondary")}>
+          {BACK_LABEL}
+        </ProjectorLink>
+        <ProjectorLink to={glossaryHref()} prefetch="intent" className={buttonClass("trailing")}>
+          Mở từ điển
+        </ProjectorLink>
+        {mine && (
+          <Link to="/play/so-on" prefetch="intent" className={buttonClass("trailing")}>
+            Mở sổ ôn
+          </Link>
+        )}
+      </div>
+    </>
+  );
+}
+
+/**
+ * The same place in the HTML the build writes, which cannot know what the levels show of this
+ * browser: still blocks (no shimmer, art §9.4). A screen tall at least, so the footer is not seen
+ * moving when the levels arrive.
+ */
+function LevelBlocks({ count }: { count: number }) {
+  return (
+    <>
+      <div aria-hidden="true" className="mt-10 min-h-dvh space-y-4">
+        {Array.from({ length: count }, (_, row) => (
+          <div key={row} className="h-28 rounded-md bg-subtle" />
+        ))}
+      </div>
+      <p role="status" className="sr-only">
+        Đang tải khu
+      </p>
+    </>
+  );
+}
+
 /** `/play/:zoneId`: an open zone with its levels, or the locked / not found / error state. */
 export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () => void }) {
-  const mine = useMyRecord();
+  const hydrated = useHydrated();
   switch (data.kind) {
-    case "open": {
-      // The level last opened in this zone is the one to go back to; with none, the first. A
-      // level that has gone back to "coming soon" since is not a place to go back to.
-      const levels = byOrder(data.zone);
-      const visited = levels.find(
-        (level) =>
-          level.status === "open" &&
-          mine?.visit?.zone === data.zone.id &&
-          mine.visit.level === level.id,
-      );
+    case "open":
       return (
         <Frame back={hubAt(data.zone)}>
           <ZoneHeader zone={data.zone} />
-          <ol className="mt-10 space-y-4">
-            {levels.flatMap((level, index) => [
-              // A warm-up micro lesson sits just before the level it prepares: optional, never a
-              // step in the way (roadmap X18).
-              ...warmupsBefore(data.zone.id, level.id).map((lesson) => (
-                <li
-                  key={`vi-mo-${lesson.id}`}
-                  data-warmup-row=""
-                  className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 vg-card px-5 py-3"
-                >
-                  <p className="text-sm">
-                    <span className="font-semibold">Khởi động 2 phút</span>
-                    <span className="text-fg-muted"> · {lesson.title} · không tính sao</span>
-                  </p>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                    <WarmupDone lessonId={lesson.id} />
-                    {/* On a line of its own (a phone) its text starts where the row's text does;
-                        at the end of a wide row `mr-2` ends it where "Vào màn" ends its own. */}
-                    <ProjectorLink
-                      to={microHref(lesson)}
-                      prefetch="intent"
-                      aria-label={`Làm bài khởi động ${lesson.title}`}
-                      className={buttonClass("inline", "mr-2")}
-                    >
-                      Làm bài khởi động
-                    </ProjectorLink>
-                  </div>
-                </li>
-              )),
-              <li
-                key={level.id}
-                data-level={level.id}
-                data-level-status={level.status}
-                data-look={level.status === "open" ? "open" : "coming"}
-                className={`grid grid-cols-[2rem_1fr] gap-x-4 p-5 sm:grid-cols-[2rem_1fr_auto] ${
-                  level.status === "open"
-                    ? "vg-card"
-                    : "rounded-md border border-dashed border-fg-muted bg-subtle text-fg-muted"
-                }`}
-              >
-                <span aria-hidden="true" className="text-2xl font-bold text-fg-muted tabular-nums">
-                  {level.order}
-                </span>
-                <div>
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                    <h2 className="text-lg font-semibold">{level.title}</h2>
-                    {level.kind === "incident" && <IncidentBadge />}
-                    {level.status === "open" && mine && (
-                      <StarRow stars={levelStars(mine.progress, data.zone.id, level.id)} />
-                    )}
-                    {visited?.id === level.id && mine && (
-                      <span
-                        data-last-visited=""
-                        className="rounded-sm bg-brand-tint px-2 py-0.5 text-xs font-semibold text-brand"
-                      >
-                        {/* A level with all three stars is done, not in the making. */}
-                        {levelStars(mine.progress, data.zone.id, level.id) >= 3
-                          ? "Lần trước"
-                          : "Đang làm"}
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1 text-fg-muted">{level.brief}</p>
-                  <ConceptChips
-                    concepts={level.concepts}
-                    className="mt-3"
-                    renderConcept={termChip}
-                  />
-                </div>
-                <div className="col-span-2 mt-4 sm:col-span-1 sm:mt-0">
-                  {level.status !== "open" ? (
-                    <ZoneStatusText status={level.status} className="text-sm" />
-                  ) : (
-                    <ProjectorLink
-                      to={`/play/${data.zone.id}/${level.id}`}
-                      prefetch="intent"
-                      aria-label={`Vào màn ${level.title}`}
-                      className={buttonClass(
-                        (visited ? visited.id === level.id : index === 0) ? "primary" : "secondary",
-                        "w-full sm:w-auto",
-                      )}
-                    >
-                      Vào màn
-                    </ProjectorLink>
-                  )}
-                </div>
-              </li>,
-            ])}
-          </ol>
-          <SessionExport />
-          <div data-zone-exits="" className="mt-10 flex flex-wrap gap-3">
-            <ProjectorLink to={hubAt(data.zone)} className={buttonClass("secondary")}>
-              {BACK_LABEL}
-            </ProjectorLink>
-            <ProjectorLink
-              to={glossaryHref()}
-              prefetch="intent"
-              className={buttonClass("trailing")}
-            >
-              Mở từ điển
-            </ProjectorLink>
-            {mine && (
-              <Link to="/play/so-on" prefetch="intent" className={buttonClass("trailing")}>
-                Mở sổ ôn
-              </Link>
-            )}
-          </div>
+          {hydrated ? (
+            <>
+              <Levels zone={data.zone} />
+              <RestoreScroll />
+            </>
+          ) : (
+            <LevelBlocks count={data.zone.levels.length} />
+          )}
         </Frame>
       );
-    }
 
     case "locked":
       return (
@@ -247,27 +273,4 @@ export function ZonePage({ data, onRetry }: { data: ZonePageData; onRetry: () =>
         </Frame>
       );
   }
-}
-
-/** Static loading frame (no shimmer), shaped like the open zone page (art §9.4). */
-export function ZonePageSkeleton() {
-  const block = "bg-subtle rounded-sm";
-  return (
-    <Frame back={hubAt(null)}>
-      <div aria-hidden="true">
-        <div className={`h-[5px] w-12 ${block}`} />
-        <div className={`mt-4 h-9 w-56 ${block}`} />
-        <div className={`mt-4 h-4 w-full ${block}`} />
-        <div className={`mt-2 h-4 w-2/3 ${block}`} />
-        <div className="mt-10 space-y-4">
-          {[0, 1, 2].map((row) => (
-            <div key={row} className="h-28 rounded-md bg-subtle" />
-          ))}
-        </div>
-      </div>
-      <p role="status" className="sr-only">
-        Đang tải khu
-      </p>
-    </Frame>
-  );
 }
