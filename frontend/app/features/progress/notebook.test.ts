@@ -115,7 +115,7 @@ describe("buildNotebook", () => {
 
   it("skips levels and zones that are not open yet", () => {
     recordStars("watchtower", "poisoned-documents", 1);
-    recordStars("market", "model-routing", 2);
+    recordStars("watchtower", "turncoat-agent", 2);
     expect(build()).toEqual([]);
   });
 

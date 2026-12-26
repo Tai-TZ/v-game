@@ -1,4 +1,4 @@
-> **Trạng thái:** đang xây (2026-12-24). Đây là M2 của [phác thảo Chợ](other-levels-outline.md), dựng thành màn mô phỏng 0 lời gọi thay cho màn engine. Chủ dự án đã giao builder tự chọn, nên các điểm ở §10 là quyết định của builder; chủ dự án có thể đổi.
+> **Trạng thái:** đã xây 2026-12-24. Đây là M2 của [phác thảo Chợ](other-levels-outline.md), dựng thành màn mô phỏng 0 lời gọi thay cho màn engine. Chủ dự án đã giao builder tự chọn, nên các điểm ở §10 là quyết định của builder; chủ dự án có thể đổi.
 > **Nguồn:** Ngày 1 và Ngày 3 của khoá (giá token, định tuyến, vòng ReAct); tài liệu công khai ở §9.
 > **Liên quan:** [Đóng thùng context](context-packing.md) (màn 2 của khu, cùng khung) · [Giờ cao điểm](rush-hour.md) (model dự phòng khi model chính nghẽn)
 
@@ -60,6 +60,8 @@ Trên 3 kệ ẩn, chỉ hiện tổng. Sao 2 và 3 chỉ tính khi có sao 1.
 | 2 | Trung bình mỗi việc không quá 55 xu |
 | 3 | Không việc nào quá hạn chờ |
 
+Khi thiếu sao, cô chủ quầy nói tối đa ba nguyên nhân, nguyên nhân của sao 1 trước. Việc bị ghi nhầm rồi sai chỉ tính là lỗi của cách ghi khi ray đúng loại của nó, theo cách chỉnh hiện tại, cho kết quả khác; nếu ray đó cũng sai y như vậy (chưa có dụng cụ, hoặc cỡ còn nhỏ) thì lỗi thuộc về ray. Nhờ vậy số việc trong lời chẩn đoán cộng lại đúng bằng số việc sai ở sao 1; riêng dòng về từ khoá đếm mọi việc đi nhầm ray, kể cả việc vẫn ra đúng.
+
 ## 7. Cổng hiệu chỉnh
 
 Lời giải mẫu: model nhỏ ghi, phải chắc từ 75 %; Phân loại Nhỏ, Tóm tắt Vừa, Tra và tính Vừa có dụng cụ, Còn lại Lớn có dụng cụ. Số đo ở bản thử ngày 2026-12-24 (kệ ẩn 7, 18, 25; 36 việc):
@@ -82,16 +84,26 @@ Lời giải mẫu: model nhỏ ghi, phải chắc từ 75 %; Phân loại Nhỏ
 
 ## 8. Gợi ý và biến thể
 
-Dùng chung thang gợi ý của các màn mô phỏng. Biến thể: model nhỏ ra bản mới, đủ sức việc cỡ Vừa, giá như cũ; hạn tiền hạ xuống. Chép y lời giải mẫu thì trượt sao 2.
+Dùng chung thang gợi ý của các màn mô phỏng. Biến thể: model nhỏ ra bản mới, đủ sức việc cỡ Vừa, giá như cũ; kệ có đủ 20 việc (hạt giống 5); sao 2 hạ xuống 45 xu mỗi việc, sao 1 và 3 giữ nguyên.
+
+Con số 45 được chọn bằng cách chạy hết 14.262 cách chỉnh. Không ghi hay ghi theo từ khoá thì không cách nào đạt sao 2; model ghi thì có 52 cách đạt, 34 trong số đó đủ 3 sao.
+
+| Cách chỉnh trên kệ biến thể | Xu mỗi việc | Sao |
+|---|---|---|
+| Chép y lời giải mẫu | 55,7 | 1 và 3 |
+| Đổi Tóm tắt sang Nhỏ | 43,3 | 1, 2 và 3 |
+| Đổi Tra và tính sang Nhỏ | 41,9 | 1, 2 và 3 |
+| Đổi cả hai sang Nhỏ | 29,5 | 1, 2 và 3 |
+| Đổi thêm Còn lại sang Nhỏ | rẻ hơn nữa | không có sao 1: việc khó vẫn cần Lớn |
 
 ## 9. Lật mặt sau và nguồn (đọc 2026-12-24)
 
 - [Claude, pricing](https://platform.claude.com/docs/en/about-claude/pricing): mỗi triệu token đọc vào và viết ra: Opus 5.6 4 và 20 USD, Sonnet 5.6 2 và 10 USD, Haiku 5.5 0,10 và 0,50 USD (prompt tới 100.000 token). Yêu cầu có dụng cụ trả thêm token cho phần mô tả dụng cụ và cho lời dặn dùng dụng cụ của hệ thống (285 token ở Opus 5.6 và Sonnet 5.6, 286 ở Haiku 5.5).
-- [Claude, choosing a model](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model): hai cách bắt đầu, từ model rẻ rồi nâng khi thấy thiếu sức, hoặc từ model mạnh rồi hạ dần; có bộ câu hỏi thử tốt là bước quan trọng nhất.
+- [Claude, choosing a model](https://platform.claude.com/docs/en/about-claude/models/choosing-a-model): hai cách bắt đầu, từ model rẻ rồi nâng khi thấy thiếu sức, hoặc từ model mạnh rồi hạ dần; có bộ câu hỏi thử tốt là bước quan trọng nhất; chỉnh `effort` thường hiệu quả hơn đổi model.
 - [Claude, effort](https://platform.claude.com/docs/en/build-with-claude/effort): `effort` chỉnh số token một model dùng để trả lời, đánh đổi giữa kỹ và tiết kiệm.
 - [Anthropic, Building effective agents](https://www.anthropic.com/engineering/building-effective-agents): định tuyến hợp khi các loại việc tách bạch và phân loại được chính xác, bằng model hay bằng bộ phân loại truyền thống.
 - [Ong và cộng sự 2024, RouteLLM](https://arxiv.org/abs/2406.18665): học cách chọn giữa một model mạnh và một model yếu; giảm chi phí hơn hai lần ở một số trường hợp mà không giảm chất lượng trả lời.
-- [Chen và cộng sự 2023, FrugalGPT](https://arxiv.org/abs/2305.05176): gọi model theo bậc thang, rẻ trước, chưa đạt mới gọi model đắt hơn.
+- [Chen và cộng sự 2023, FrugalGPT](https://arxiv.org/abs/2305.05176): hỏi lần lượt từng model trong một danh sách, câu trả lời đủ tin thì dừng; danh sách và mức "đủ tin" được học từ dữ liệu, nên không nhất thiết là rẻ trước đắt sau (đọc toàn văn, §3).
 
 ## 10. Quyết định của builder
 

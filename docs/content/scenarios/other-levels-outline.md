@@ -33,6 +33,8 @@ Chị Hạnh là chủ quầy chợ phiên cuối tuần trong khuôn viên: nó
 
 ### M2 · `model-routing` · Ghi ray
 
+> Đã xây 2026-12-24 thành màn mô phỏng, thứ tự 3 của khu Chợ: [model-routing.md](model-routing.md) (§10 ghi chỗ khác với phác thảo gốc dưới đây).
+
 - **Mồi:** ba loại đơn (phân loại, tóm tắt, suy luận) dồn ứ; đơn tính tiền sai vì quầy đoán số liệu đơn hàng.
 - **Đồ chơi → khối:**
   - Ghi ray → `router{method tu_khoa|llm, nhãn phan_loai/tom_tat/suy_luan/khac}`;

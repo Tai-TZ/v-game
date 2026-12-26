@@ -16,6 +16,7 @@
 | [brainstorm-room.md](brainstorm-room.md) | Phòng ý tưởng: luồng, mẫu thẻ ý tưởng, 8 câu Socratic, nhận xét của giáo viên, 2 thẻ mẫu, thẻ quyết định "Prompt, RAG, tool hay fine-tune?" |
 | [history-compaction.md](history-compaction.md) | Chợ model · Lịch sử phình to: nén lịch sử hội thoại (đã xây 2026-12-24, 0 lời gọi) |
 | [context-packing.md](context-packing.md) | Chợ model · Đóng thùng context: lọc tờ hết hiệu lực, cỡ mảnh, chỗ cho câu trả lời (đã xây 2026-12-24, 0 lời gọi) |
+| [model-routing.md](model-routing.md) | Chợ model · Ghi ray: chia việc cho đúng cỡ model, dụng cụ tra cứu, độ chắc của model ghi (đã xây 2026-12-24, 0 lời gọi) |
 | [intake-gate.md](intake-gate.md) | Thư viện · màn 4 Cổng nạp liệu: data pipeline, cổng chất lượng, upsert (kịch bản, đã xây 2026-12-03, 0 lời gọi) |
 | [grading-room.md](grading-room.md) | Khu 4 Phòng chấm: Sổ lỗi, Giám khảo cũng phải thi (kịch bản), Đấu mù (phác thảo) |
 | [rush-hour.md](rush-hour.md) | Trạm vận hành (khu `operations`, ~~ứng viên khu 5~~ sửa 2026-12-02): Giờ cao điểm (mô phỏng, đã xây 2026-12-02), [Phòng điều khiển](control-room.md) (mô phỏng, đã xây 2026-12-02) |

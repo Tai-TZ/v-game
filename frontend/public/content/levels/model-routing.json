@@ -1,0 +1,1 @@
+{"id": "model-routing", "zone": "market", "kind": "simulation", "title": "Ghi ray", "brief": "Cả quầy đã đổi sang model đắt nhất mà trợ lý vẫn báo sai tiền hoàn cho khách. Ghi từng việc vào đúng ray, chọn cỡ model cho mỗi ray, và chỉ gắn dụng cụ tra cứu ở nơi cần.", "concepts": ["Định tuyến model", "Chọn cỡ model", "Dụng cụ tra cứu (tool)", "Chi phí và độ trễ"]}

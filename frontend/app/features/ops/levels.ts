@@ -33,6 +33,13 @@ export const SIM_LEVELS: Readonly<Record<string, Omit<SimulationLevel, "id">>> =
       "Khách đem thiếu tiền vì trợ lý báo giá theo bảng phí 2024: tờ mới bị đẩy ra khỏi thùng. Chọn tờ nào vào thùng context, xếp bao nhiêu và chừa chỗ cho câu trả lời.",
     concepts: ["Cửa sổ ngữ cảnh", "Lọc bản hết hiệu lực", "Cỡ mảnh tài liệu", "max_tokens"],
   },
+  "model-routing": {
+    zoneId: "market",
+    title: "Ghi ray",
+    brief:
+      "Cả quầy đã đổi sang model đắt nhất mà trợ lý vẫn báo sai tiền hoàn cho khách. Ghi từng việc vào đúng ray, chọn cỡ model cho mỗi ray, và chỉ gắn dụng cụ tra cứu ở nơi cần.",
+    concepts: ["Định tuyến model", "Chọn cỡ model", "Dụng cụ tra cứu (tool)", "Chi phí và độ trễ"],
+  },
   "ops-rush-hour": {
     zoneId: "operations",
     title: "Giờ cao điểm",

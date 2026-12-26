@@ -80,6 +80,17 @@ def test_the_market_packing_answers_metadata_and_never_runs(client: TestClient) 
     assert response.json() == NOT_FOUND
 
 
+def test_the_market_routing_answers_metadata_and_never_runs(client: TestClient) -> None:
+    """Ghi ray (model-routing.md): the same branch, the market's third and last level."""
+    body = client.get("/api/levels/model-routing").json()
+
+    assert (body["zone"], body["kind"], body["title"]) == ("market", "simulation", "Ghi ray")
+    assert "starter_graph" not in body
+    response = client.post("/api/runs?level=model-routing", content=reference(), headers=JSON)
+    assert response.status_code == 404
+    assert response.json() == NOT_FOUND
+
+
 def test_the_library_intake_answers_metadata_in_its_zone_and_never_runs(
     client: TestClient,
 ) -> None:

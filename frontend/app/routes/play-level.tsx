@@ -15,6 +15,7 @@ const SIM_CHUNKS = {
   "library-intake": () => import("~/features/library-intake/IntakePage"),
   "history-compaction": () => import("~/features/history-compaction/HistoryPage"),
   "context-packing": () => import("~/features/context-packing/PackingPage"),
+  "model-routing": () => import("~/features/model-routing/RoutingPage"),
   "ops-rush-hour": () => import("~/features/ops/OpsLevelPage"),
   "ops-control-room": () => import("~/features/ops/control/ControlRoomPage"),
 } as const;
@@ -23,6 +24,7 @@ const SIM_PAGES: Readonly<Record<string, typeof OpsLevelPage>> = {
   "library-intake": lazy(SIM_CHUNKS["library-intake"]),
   "history-compaction": lazy(SIM_CHUNKS["history-compaction"]),
   "context-packing": lazy(SIM_CHUNKS["context-packing"]),
+  "model-routing": lazy(SIM_CHUNKS["model-routing"]),
   "ops-rush-hour": OpsLevelPage,
   "ops-control-room": lazy(SIM_CHUNKS["ops-control-room"]),
 };
