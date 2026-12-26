@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 
 import { previewRetrieval } from "./api";
-import type { Fact, PublicLevel } from "./schema";
+import type { Preview } from "./preview";
+import type { PublicLevel } from "./schema";
 import { parseViz, vizUrl, type VizData } from "./vizData";
 
 /**
@@ -47,15 +48,12 @@ export function usePreview(
   caseId: string | null,
   body: string,
   wanted: boolean,
-): Readonly<Record<string, Extract<Fact, { kind: "retrieved" }>>> | null {
+): Preview | null {
   // Stored with the bench and case it describes, so a result can never outlive them. Held as
   // free-floating state, it went on being drawn after the knob moved: the dome kept the old
   // pull and printed its cosines beside a slot already reading the new value -- a quarter of a
   // second on a warm API, and the 33 s of a cold Render free instance.
-  const [got, setGot] = useState<{
-    key: string;
-    nodes: Readonly<Record<string, Extract<Fact, { kind: "retrieved" }>>>;
-  } | null>(null);
+  const [got, setGot] = useState<{ key: string; nodes: Preview } | null>(null);
   const key = `${caseId ?? ""} ${body}`;
   useEffect(() => {
     if (!wanted || !caseId) return;

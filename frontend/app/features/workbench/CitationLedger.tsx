@@ -2,12 +2,11 @@ import type { ReactElement } from "react";
 
 import { AlertIcon, StarIcon } from "~/components/ui/icons";
 
-import type { SlotGold } from "./BenchView";
 import { LEDGER_VI, STAMP_VI } from "./copy";
+import type { Passage } from "./facts";
 import { citationLedger, type LedgerRow } from "./ledger";
-import type { CaseRole, Fact } from "./schema";
-
-type Item = Extract<Fact, { kind: "retrieved" }>["items"][number];
+import type { SlotGold } from "./run";
+import type { CaseRole } from "./schema";
 
 // Not focusable: a chip does nothing when activated, and a tab stop that leads nowhere is
 // worse than none. The table itself is what a screen reader navigates, row by row.
@@ -68,7 +67,7 @@ export function CitationLedger({
 }: {
   /** Named caseRole, not role: a prop called `role` is linted as the ARIA attribute. */
   caseRole: CaseRole | null;
-  ranked: readonly Item[];
+  ranked: readonly Passage[];
   included: readonly string[];
   cited: readonly string[];
   gold: SlotGold | null;

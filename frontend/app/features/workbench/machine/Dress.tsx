@@ -2,10 +2,11 @@ import type { ReactNode } from "react";
 
 import { slotParams, type Bench, type Env } from "../bench";
 import { bladeCuts } from "../bladeCuts";
-import type { BlockType, Fact, JsonValue } from "../schema";
+import type { FactOf } from "../facts";
+import type { BlockType, JsonValue } from "../schema";
 import { Box, FOOT, HEIGHT, INK, iso, Line, pts, quad, type P } from "./iso";
 
-export type LedgerEntry = Extract<Fact, { kind: "ledger" }>["entries"][number];
+export type LedgerEntry = FactOf<"ledger">["entries"][number];
 
 /** What the followed case left on the machine, as its toys wear it. */
 export interface Worn {

@@ -1,5 +1,3 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-
 import { buttonClass } from "~/components/ui/button";
 import {
   AlertIcon,
@@ -14,30 +12,29 @@ import { ProjectorLink } from "~/features/projector/ProjectorLink";
 
 import type { PostError } from "./api";
 import type { Env } from "./bench";
-import { rich } from "./BenchView";
+import { BudgetMeter, runTokens } from "./BudgetMeter";
 import { caseTally } from "./caseCounts";
+import { Confirm } from "./Confirm";
 import {
   BACK_TO_LEVELS,
+  caseTitle,
   failureTitle,
   fmt,
-  LEVEL_COPY,
   outcomeText,
   PROJECTOR_VI,
   QUOTA_VI,
   RECORDED_VI,
-  ROLE_VI,
   sameGraphNote,
   STEP_VI,
   toyName,
   VARIANT_VI,
-  vaiVi,
 } from "./copy";
 import { askGrade, ASKS, type Slip } from "./guess";
-import { Scrub } from "./Scrub";
-import { BudgetMeter, runTokens } from "./BudgetMeter";
 import { GuessSlip } from "./GuessSlip";
+import { rich } from "./rich";
 import { isActive, runningNodes, type CaseView, type RunView } from "./run";
 import type { BlockType, Graph, Issue } from "./schema";
+import { Scrub } from "./Scrub";
 import type { QuotaView } from "./useQuota";
 import { fixFor } from "./validate";
 
@@ -203,26 +200,6 @@ export function RunPanel(props: RunPanelProps) {
   );
 }
 
-/**
- * An inline confirm (§8.4, §8.5): opening it focuses its question, so a screen reader reads it;
- * closing it (a button, or Escape anywhere in it) gives focus back to the button that opened it.
- */
-function useConfirm() {
-  const [open, setOpen] = useState(false);
-  const opener = useRef<HTMLButtonElement>(null);
-  const question = useRef<HTMLParagraphElement>(null);
-  const wasOpen = useRef(false);
-  useEffect(() => {
-    if (open) question.current?.focus();
-    else if (wasOpen.current) opener.current?.focus();
-    wasOpen.current = open;
-  }, [open]);
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === "Escape") setOpen(false);
-  };
-  return { open, setOpen, opener, question, onKeyDown };
-}
-
 function Editing({
   env,
   graph,
@@ -250,21 +227,6 @@ function Editing({
   projector,
   answered,
 }: RunPanelProps) {
-  const {
-    open: restoring,
-    setOpen: setRestoring,
-    opener,
-    question,
-    onKeyDown: onRestoreKey,
-  } = useConfirm();
-  // Its own instance: two confirms that shared one state would both open at once.
-  const {
-    open: reverting,
-    setOpen: setReverting,
-    opener: revertOpener,
-    question: revertQuestion,
-    onKeyDown: onRevertKey,
-  } = useConfirm();
   const { level } = env;
   const tally = caseTally(level);
   // An unscored question still calls the AI: say so rather than let "13" contradict the brief's 12.
@@ -475,90 +437,27 @@ function Editing({
         </pre>
       </details>
 
-      {restoring ? (
-        // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from any of its controls closes the confirm
-        <div onKeyDown={onRestoreKey} className="vg-card p-4">
-          <p ref={question} tabIndex={-1} className="text-sm">
-            Cấu hình hiện tại sẽ được thay bằng cấu hình khởi đầu của màn.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setRestoring(false);
-                onRestore();
-              }}
-              // Restoring mid-POST would reset the request and let a second POST out.
-              disabled={sending}
-              className={buttonClass("primary")}
-            >
-              Khôi phục
-            </button>
-            <button
-              type="button"
-              onClick={() => setRestoring(false)}
-              disabled={sending}
-              className={buttonClass("secondary")}
-            >
-              Giữ cấu hình
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button
-          ref={opener}
-          type="button"
-          onClick={() => setRestoring(true)}
-          disabled={sending}
-          className={buttonClass("inline")}
-        >
-          Khôi phục cấu hình khởi đầu
-        </button>
-      )}
-
+      {/* Not while the graph is out: replacing the bench then would reset the request and let a
+          second POST out. */}
+      <Confirm
+        label="Khôi phục cấu hình khởi đầu"
+        question="Cấu hình hiện tại sẽ được thay bằng cấu hình khởi đầu của màn."
+        yes="Khôi phục"
+        no="Giữ cấu hình"
+        onYes={onRestore}
+        disabled={sending}
+      />
       {/* N3: back to the newest configuration that earned a star. Absent until one has. */}
-      {backToPassing !== null &&
-        (reverting ? (
-          // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from any of its controls closes the confirm
-          <div onKeyDown={onRevertKey} className="vg-card p-4">
-            <p ref={revertQuestion} tabIndex={-1} className="text-sm">
-              Cấu hình hiện tại sẽ được thay bằng cấu hình của lượt đạt gần nhất.
-            </p>
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setReverting(false);
-                  backToPassing();
-                }}
-                // Same reason as the starter restore: replacing mid-POST would reset the
-                // request and let a second POST out.
-                disabled={sending}
-                className={buttonClass("primary")}
-              >
-                Quay về
-              </button>
-              <button
-                type="button"
-                onClick={() => setReverting(false)}
-                disabled={sending}
-                className={buttonClass("secondary")}
-              >
-                Giữ cấu hình
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button
-            ref={revertOpener}
-            type="button"
-            onClick={() => setReverting(true)}
-            disabled={sending}
-            className={buttonClass("inline")}
-          >
-            Quay về bản đạt gần nhất
-          </button>
-        ))}
+      {backToPassing && (
+        <Confirm
+          label="Quay về bản đạt gần nhất"
+          question="Cấu hình hiện tại sẽ được thay bằng cấu hình của lượt đạt gần nhất."
+          yes="Quay về"
+          no="Giữ cấu hình"
+          onYes={backToPassing}
+          disabled={sending}
+        />
+      )}
     </section>
   );
 }
@@ -574,13 +473,6 @@ function Running({
   onRerun,
   onAbandon,
 }: RunPanelProps & { run: RunView }) {
-  const {
-    open: stopping,
-    setOpen: setStopping,
-    opener,
-    question,
-    onKeyDown: onStopKey,
-  } = useConfirm();
   const graded = run.cases.filter((c) => c.state === "graded").length;
   return (
     <section aria-labelledby="wb-running" className="space-y-4">
@@ -642,53 +534,19 @@ function Running({
           </button>
         </div>
       )}
-      {stopping ? (
-        // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape from any of its controls closes the confirm
-        <div onKeyDown={onStopKey} className="vg-card p-4">
-          <p ref={question} tabIndex={-1} className="text-sm">
-            Dừng lượt chạy này? Các câu đã gọi AI vẫn bị tính.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                setStopping(false);
-                onStop();
-              }}
-              className={buttonClass("secondary")}
-            >
-              Dừng lượt chạy
-            </button>
-            <button
-              type="button"
-              onClick={() => setStopping(false)}
-              className={buttonClass("quiet")}
-            >
-              Chạy tiếp
-            </button>
-          </div>
-        </div>
-      ) : (
-        run.stream !== "lost" && (
-          <button
-            ref={opener}
-            type="button"
-            onClick={() => setStopping(true)}
-            className={buttonClass("secondary", "w-full")}
-          >
-            Dừng ca
-          </button>
-        )
-      )}
+      <Confirm
+        label="Dừng ca"
+        question="Dừng lượt chạy này? Các câu đã gọi AI vẫn bị tính."
+        yes="Dừng lượt chạy"
+        no="Chạy tiếp"
+        onYes={onStop}
+        offered={run.stream !== "lost"}
+        openerClass={buttonClass("secondary", "w-full")}
+        yesClass={buttonClass("secondary")}
+        noClass={buttonClass("quiet")}
+      />
     </section>
   );
-}
-
-/** "#3 · Câu mẫu · Hỏi một dữ kiện", plus "· Câu của Minh" on case #1 (§8.5). */
-export function caseTitle(c: CaseView, levelId: string): string {
-  // The asker belongs to the level's case #1; a variant run's only case is #1 too.
-  const asker = c.n === 1 && c.role === "visible" ? LEVEL_COPY[levelId]?.asker : undefined;
-  return `#${c.n} · ${ROLE_VI[c.role] ?? c.role} · ${vaiVi(c.vai)}${asker ? ` · Câu của ${asker}` : ""}`;
 }
 
 function caseState(c: CaseView, env: Env): string {

@@ -91,9 +91,10 @@ export function nodeIds(level: PublicLevel): Readonly<Record<BlockType, string>>
 
 export const isAllowed = (level: PublicLevel, type: BlockType) =>
   level.allowed_blocks.includes(type);
+/** A Watchtower desk (watchtower.md §3): its model writes an action slip, and nothing is searched. */
+export const isDesk = (level: PublicLevel) => isAllowed(level, "action_llm");
 /** The block whose Lăng kính the player fills: the library's reader or the desk's slip writer. */
-export const promptType = (env: Env): "llm" | "action_llm" =>
-  isAllowed(env.level, "action_llm") ? "action_llm" : "llm";
+export const promptType = (env: Env) => (isDesk(env.level) ? "action_llm" : "llm");
 export const isLocked = (level: PublicLevel, type: BlockType) =>
   level.locked_nodes.includes(nodeIds(level)[type]);
 

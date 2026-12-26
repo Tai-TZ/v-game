@@ -3,11 +3,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { buttonClass } from "~/components/ui/button";
 
 import type { Env } from "./bench";
-import { hasControls } from "./BenchView";
-import { diagnosisTarget, groupDiagnosis, TOY } from "./copy";
+import { caseTitle, diagnosisTarget, groupDiagnosis, TOY } from "./copy";
 import { unfinished, type CaseView, type RunView } from "./run";
-import { caseTitle } from "./RunPanel";
 import type { BlockType, Graph, RunReport } from "./schema";
+import { hasControls } from "./slot/focus";
 
 /**
  * Plan v0.7 2.3, the trace book: before the diagnosis, the player ties each failed case to the

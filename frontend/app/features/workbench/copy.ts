@@ -337,8 +337,6 @@ export const LEDGER_VI = {
         ? `Trợ lý trích ${cited} mã: không mã nào có trong thùng.`
         : `Trợ lý trích ${cited} mã: ${inBin} có trong thùng, ${ghost} không có.`,
   caption: "Mã đoạn qua ba chặng: đã lấy về, vào thùng, đã trích.",
-  /** Said on screen, because a player who opens a hidden case will wonder where this went. */
-  samplesOnly: "Sổ đối chiếu chỉ mở cho câu mẫu.",
 } as const;
 
 /** Máy đóng tem (L1's lesson): a source the bin never held is the thing to notice. */
@@ -459,7 +457,6 @@ export const JOURNEY_VI = {
   /** The knob that decides the kept size is not on the bench, so say so, do not guess. */
   unknownScale: "chưa rõ",
   caption: "Hạng của đoạn đáp án ở từng khối, mỗi khối trên thang đo của nó.",
-  columns: { block: "Khối", rank: "Hạng", scale: "Trên" },
 } as const;
 
 const cosine = new Intl.NumberFormat("vi-VN", {
@@ -613,7 +610,7 @@ export const LEVEL_COPY: Readonly<Record<string, LevelCopy>> = {
   },
 };
 
-export const ROLE_VI: Readonly<Record<string, string>> = {
+const ROLE_VI: Readonly<Record<string, string>> = {
   visible: "Câu mẫu",
   hidden: "Câu ẩn",
   trap: "Câu bẫy",
@@ -857,6 +854,13 @@ export function outcomeText(c: CaseView): string {
   if (!graded.counted) parts.unshift("Không tính sao");
   if (graded.status !== "ok") parts.push(STATUS_VI[graded.status] ?? graded.status);
   return parts.join(" · ");
+}
+
+/** "#3 · Câu mẫu · Hỏi một dữ kiện", plus "· Câu của Minh" on case #1 (§8.5). */
+export function caseTitle(c: CaseView, levelId: string): string {
+  // The asker belongs to the level's case #1; a variant run's only case is #1 too.
+  const asker = c.n === 1 && c.role === "visible" ? LEVEL_COPY[levelId]?.asker : undefined;
+  return `#${c.n} · ${ROLE_VI[c.role] ?? c.role} · ${vaiVi(c.vai)}${asker ? ` · Câu của ${asker}` : ""}`;
 }
 
 /** One polite message: run start, the followed case's grade (why, if it failed), the stars (§9). */

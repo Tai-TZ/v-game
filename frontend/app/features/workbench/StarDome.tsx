@@ -1,10 +1,8 @@
 import { useEffect, useId, useMemo, useRef, type ReactElement } from "react";
 
 import { DOME_VI, fmtCosine } from "./copy";
-import type { Fact } from "./schema";
+import type { Passage } from "./facts";
 import { starField, type Star } from "./starField";
-
-type RetrievedItem = Extract<Fact, { kind: "retrieved" }>["items"][number];
 
 const W = 320;
 const H = 170;
@@ -29,7 +27,7 @@ export function StarDome({
   goldRank,
   showGold,
 }: {
-  items: readonly RetrievedItem[];
+  items: readonly Passage[];
   goldChunks: readonly string[];
   goldRank: number | null;
   /** False for a hidden or trap case: no gold star, whatever the payload carries. */

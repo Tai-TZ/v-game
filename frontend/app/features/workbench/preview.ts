@@ -1,6 +1,10 @@
-import { isAllowed } from "./bench";
+import { isDesk } from "./bench";
+import type { FactOf } from "./facts";
 import type { BenchRun } from "./run";
 import type { PublicLevel } from "./schema";
+
+/** Retrieved facts by node id, from the deterministic preview rather than from a run. */
+export type Preview = Readonly<Record<string, FactOf<"retrieved">>>;
 
 /**
  * Whether the dome should show a preview of the bench as it stands, rather than the facts of
@@ -16,10 +20,9 @@ export const shouldPreview = (bench: BenchRun): boolean => bench === "none" || b
 /**
  * Whether the level has an index for the preview to read. A Watchtower desk retrieves nothing
  * (watchtower.md §3), so `POST /api/preview/retrieval` answers it 404 -- a failed request in
- * the player's network log and console for a picture that was never going to exist. The desk is
- * the level that allows the `action_llm` block, as everywhere else on the bench.
+ * the player's network log and console for a picture that was never going to exist.
  */
-export const hasIndex = (level: PublicLevel): boolean => !isAllowed(level, "action_llm");
+export const hasIndex = (level: PublicLevel): boolean => !isDesk(level);
 
 /**
  * The case the dome should preview: the sample the player follows, or the level's first sample.

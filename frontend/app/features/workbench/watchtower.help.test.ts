@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { slotTargets } from "./BenchView";
+import { slotTargets } from "./slot/focus";
 import { blockedPhrase, diagnosisTarget } from "./copy";
 import { askGrade, ASKS, EMPTY_SLIP, isEmptySlip, type Slip } from "./guess";
 import { hintFor, hintTarget, loadHints, type TargetKey } from "./hints";

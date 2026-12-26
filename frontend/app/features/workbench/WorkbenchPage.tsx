@@ -21,7 +21,7 @@ import { useHydrated } from "~/lib/useHydrated";
 
 import { cancelRun, newKey, postRun } from "./api";
 import { benchFromGraph, graphFromBench, sameJson, type Bench, type Env } from "./bench";
-import { BenchSection, slotTargets } from "./BenchView";
+import { BenchSection } from "./BenchView";
 import { Brief } from "./Brief";
 import { caseTally } from "./caseCounts";
 import { FIRST_TOUCH_VI, liveMessage, RECORDED_VI } from "./copy";
@@ -39,6 +39,7 @@ import { lastPassing } from "./runHistory";
 import { RunPanel, type RequestState, type StopState, type Summary } from "./RunPanel";
 import { SampleResult } from "./SampleResult";
 import { GraphSchema, type BlockType, type Graph, type Issue } from "./schema";
+import { slotTargets } from "./slot/focus";
 import {
   loadHistory,
   loadSaved,
@@ -412,12 +413,16 @@ function Workbench({
     focusLater("#wb-running");
   }
 
+  /** Whether this bench can be sent; if not, what is wrong with it is said and focused. */
+  function canOpen(): boolean {
+    if (errorsOf(issues).length === 0) return true;
+    if (!serverIssues) setSummary({ kind: "client" });
+    focusLater("#wb-issues");
+    return false;
+  }
+
   function openShift(before?: Promise<unknown>) {
-    if (errorsOf(issues).length > 0) {
-      if (!serverIssues) setSummary({ kind: "client" });
-      focusLater("#wb-issues");
-      return;
-    }
+    if (!canOpen()) return;
     // The sample step first (N2). `useStarRunAfterSample` starts the star run behind it, unless
     // the day's pool only covers the samples (§5.1).
     setSamplesOnly(quota.mode === "sample");
@@ -459,11 +464,7 @@ function Workbench({
    */
   function runVariant() {
     if (!hints.target) return;
-    if (errorsOf(issues).length > 0) {
-      if (!serverIssues) setSummary({ kind: "client" });
-      focusLater("#wb-issues");
-      return;
-    }
+    if (!canOpen()) return;
     const caseId = pickVariant(level.id, hints.target.key, loadSeen(level.id));
     if (caseId === null) return;
     markSeen(level.id, caseId);

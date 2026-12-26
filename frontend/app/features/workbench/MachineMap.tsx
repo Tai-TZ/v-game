@@ -3,15 +3,14 @@ import { useId, useState, type ReactElement } from "react";
 import { Tip, TIP_HOST } from "~/components/ui/Tip";
 
 import { isOptional, nodeIds, setAttached, type Bench, type Env } from "./bench";
-import type { BenchRunView } from "./BenchView";
 import {
   beatLine,
   beatName,
   beatOf,
   beats,
-  factOf,
   isSearch,
   narrate,
+  reported,
   stopper,
 } from "./machine/beats";
 import { Belt, Slab } from "./machine/Belt";
@@ -21,7 +20,7 @@ import { FORK_REACH, FORK_TAIL, forkGap, layout, REACH, TAIL } from "./machine/l
 import { Tag, type Stand } from "./machine/Tag";
 import { Toy } from "./machine/Toy";
 import { useFrame, useRide } from "./machine/useFrame";
-import type { BlockState } from "./run";
+import type { BenchRunView, BlockState } from "./run";
 import type { BlockType } from "./schema";
 
 /**
@@ -109,8 +108,8 @@ export function MachineMap({
   const ids = nodeIds(env.level);
   const worn: Worn = {
     answer,
-    packed: view ? (factOf(view, ids.context_packer, "pack")?.included.length ?? 0) : 0,
-    entries: view ? (factOf(view, ids.action_llm, "ledger")?.entries ?? []) : [],
+    packed: reported(view, ids.context_packer, "pack")?.included.length ?? 0,
+    entries: reported(view, ids.action_llm, "ledger")?.entries ?? [],
     stopped: stopper(env, view),
   };
 

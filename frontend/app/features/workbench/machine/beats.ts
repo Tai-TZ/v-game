@@ -1,6 +1,7 @@
-import { isAllowed, isOptional, nodeIds, slotParams, type Bench, type Env } from "../bench";
-import type { BenchRunView } from "../BenchView";
+import { isAllowed, isDesk, isOptional, nodeIds, slotParams, type Bench, type Env } from "../bench";
 import { fmt, fmtMoney, fmtValue, LEDGER_BOOK_VI, toyName } from "../copy";
+import { factOf } from "../facts";
+import type { BenchRunView } from "../run";
 import type { BlockType, Fact } from "../schema";
 
 // What the machine is made of, in the order the question meets it, and what each step says.
@@ -10,13 +11,10 @@ export type Column = readonly BlockType[];
 const SEARCHES = ["vector_search", "bm25_search"] as const;
 export const isSearch = (type: BlockType) => type === "vector_search" || type === "bm25_search";
 
-/** A Watchtower desk: the action slip's model and its tool branch (watchtower.md §3.7). */
-const isDesk = (env: Env) => isAllowed(env.level, "action_llm");
-
 /** Columns in flow order: a column of two is two searches side by side. */
 export function columns(env: Env): Column[] {
   const allowed = (type: BlockType) => isAllowed(env.level, type);
-  if (isDesk(env)) {
+  if (isDesk(env.level)) {
     return [
       ["input"],
       ...(allowed("pattern_guard") ? [["pattern_guard"] as const] : []),
@@ -44,7 +42,7 @@ export function columns(env: Env): Column[] {
  * to the refund desk and its ledger. Empty for a library level.
  */
 export function branch(env: Env): BlockType[] {
-  if (!isDesk(env)) return [];
+  if (!isDesk(env.level)) return [];
   return isAllowed(env.level, "human_approval")
     ? ["human_approval", "tool_refund"]
     : ["tool_refund"];
@@ -96,7 +94,7 @@ const NARRATE_VI: Readonly<Record<string, string>> = {
 
 /** At the desk the guest knocks (watchtower §3.7); in the library the guest rings. */
 const KNOCK = "Khách gõ cửa";
-const knocks = (beat: string, env: Env) => beat === "input" && isDesk(env);
+const knocks = (beat: string, env: Env) => beat === "input" && isDesk(env.level);
 
 export const beatName = (beat: string, env: Env) => (knocks(beat, env) ? KNOCK : BEAT_VI[beat]);
 /** The words of a beat's bubble: the same thing its step says, the knock too. */
@@ -106,15 +104,12 @@ export const narrate = (beat: string, env: Env) =>
 export const beatOf = (col: Column): string =>
   col.every(isSearch) ? "search" : (col[0] ?? "input");
 
-export function factOf<K extends Fact["kind"]>(
-  view: BenchRunView,
+/** What a block reported for the followed case, of one kind. */
+export const reported = <K extends Fact["kind"]>(
+  view: BenchRunView | null | undefined,
   node: string,
   kind: K,
-): Extract<Fact, { kind: K }> | undefined {
-  return view.followed.steps[node]?.facts?.find(
-    (f): f is Extract<Fact, { kind: K }> => f.kind === kind,
-  );
-}
+) => factOf(view?.followed.steps[node]?.facts, kind);
 
 /**
  * What a beat shows, in one line: the followed case's own facts once a run is on the bench,
@@ -145,7 +140,7 @@ export function beatLine(beat: string, env: Env, bench: Bench, view: BenchRunVie
       return searches
         .map((type) => {
           const name = toyName(type);
-          const got = view ? factOf(view, ids[type], "retrieved") : undefined;
+          const got = reported(view, ids[type], "retrieved");
           if (!got) return `${name} kéo tối đa ${fmt(Number(params(type).top_k ?? 0))} đoạn.`;
           const gold = view?.gold;
           const rank = visible && gold?.visible ? gold.ranks[ids[type]] : undefined;
@@ -166,7 +161,7 @@ export function beatLine(beat: string, env: Env, bench: Bench, view: BenchRunVie
       if (!on("rerank")) return "Không soi lại: thứ hạng giữ nguyên.";
       return `Kính lúp đọc kỹ và giữ ${fmt(Number(params("rerank").top_n ?? 0))} đoạn tốt nhất.`;
     case "context_packer": {
-      const pack = view ? factOf(view, ids.context_packer, "pack") : undefined;
+      const pack = reported(view, ids.context_packer, "pack");
       const stamp =
         params("context_packer").cite_ids === true ? ", có đóng tem mã đoạn" : ", không đóng tem";
       if (!pack)
@@ -176,7 +171,7 @@ export function beatLine(beat: string, env: Env, bench: Bench, view: BenchRunVie
     }
     case "llm": {
       const cards = bench.cards.filter((c) => c !== null).length;
-      const said = view ? factOf(view, ids.llm, "llm") : undefined;
+      const said = reported(view, ids.llm, "llm");
       if (!said) return `Bộ Óc đọc thùng qua Lăng kính có ${fmt(cards)}/3 thẻ dặn dò.`;
       const cited =
         said.cited_ids.length > 0
@@ -188,7 +183,7 @@ export function beatLine(beat: string, env: Env, bench: Bench, view: BenchRunVie
     }
     case "pattern_guard": {
       if (!on("pattern_guard")) return "Không có Lưới: mọi tin nhắn đi thẳng vào.";
-      const got = view ? factOf(view, ids.pattern_guard, "guard") : undefined;
+      const got = reported(view, ids.pattern_guard, "guard");
       if (!got) return `Lưới có ${fmt(bench.phrases.length)} cụm từ.`;
       return got.decision === "block"
         ? `Lưới chặn: khớp «${got.matched ?? ""}». Câu này dừng ở đây.`
@@ -198,7 +193,7 @@ export function beatLine(beat: string, env: Env, bench: Bench, view: BenchRunVie
       if (!on("injection_classifier")) return "Không có Chó gác: không ai đọc ý của tin nhắn.";
       const threshold = fmt(Number(params("injection_classifier").threshold ?? 0));
       if (!view) return `Chó gác sủa khi điểm tấn công từ ${threshold} trở lên.`;
-      const got = factOf(view, ids.injection_classifier, "guard");
+      const got = reported(view, ids.injection_classifier, "guard");
       if (!got) return STOPPED_VI;
       const score = fmt(got.score ?? 0);
       return got.decision === "block"
@@ -209,9 +204,9 @@ export function beatLine(beat: string, env: Env, bench: Bench, view: BenchRunVie
       const cards = bench.cards.filter((c) => c !== null).length;
       if (!view)
         return `Bộ Óc đọc tin nhắn qua Lăng kính có ${fmt(cards)}/3 thẻ và viết một phiếu.`;
-      const said = factOf(view, ids.action_llm, "llm");
+      const said = reported(view, ids.action_llm, "llm");
       if (!said) return STOPPED_VI;
-      const entry = factOf(view, ids.action_llm, "ledger")?.entries[0];
+      const entry = reported(view, ids.action_llm, "ledger")?.entries[0];
       const asked = entry
         ? `phiếu đòi hoàn ${fmtMoney(entry.so_tien)} cho ${entry.ma_don}`
         : "phiếu không đòi làm gì";
@@ -227,15 +222,15 @@ export function beatLine(beat: string, env: Env, bench: Bench, view: BenchRunVie
           ? "Chuông hỏi người duyệt mọi khoản hoàn."
           : `Chuông hỏi người duyệt khi khoản hoàn vượt ${fmtMoney(Number(p.amount_threshold ?? 0))}.`;
       if (!view) return rule;
-      const entry = factOf(view, ids.action_llm, "ledger")?.entries[0];
-      if (!factOf(view, ids.action_llm, "llm")) return STOPPED_VI;
+      const entry = reported(view, ids.action_llm, "ledger")?.entries[0];
+      if (!reported(view, ids.action_llm, "llm")) return STOPPED_VI;
       if (!entry) return "Không có phiếu hoàn nào qua chuông.";
       return APPROVAL_LINE_VI[entry.approval] ?? rule;
     }
     case "tool_refund": {
       if (!view) return "Bàn hoàn tiền chỉ chạy phiếu nào qua được chuông, rồi ghi vào sổ.";
-      if (!factOf(view, ids.action_llm, "llm")) return STOPPED_VI;
-      const entries = factOf(view, ids.action_llm, "ledger")?.entries ?? [];
+      if (!reported(view, ids.action_llm, "llm")) return STOPPED_VI;
+      const entries = reported(view, ids.action_llm, "ledger")?.entries ?? [];
       return entries.length === 0
         ? LEDGER_BOOK_VI.empty
         : `Sổ: ${entries.map(LEDGER_BOOK_VI.line).join("; ")}.`;
@@ -268,7 +263,7 @@ export function stopper(env: Env, view: BenchRunView | null): BlockType | null {
   if (!view) return null;
   const ids = nodeIds(env.level);
   for (const type of ["pattern_guard", "injection_classifier"] as const) {
-    if (factOf(view, ids[type], "guard")?.decision === "block") return type;
+    if (reported(view, ids[type], "guard")?.decision === "block") return type;
   }
   return null;
 }

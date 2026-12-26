@@ -15,8 +15,7 @@ import { beatLine, columns } from "./machine/beats";
 import { INK } from "./machine/iso";
 import { DASH, TONE } from "./machine/Toy";
 import { MachineMap } from "./MachineMap";
-import type { BenchRunView } from "./BenchView";
-import type { BlockState } from "./run";
+import type { BenchRunView, BlockState } from "./run";
 import type { BlockType, EventType } from "./schema";
 import { frame, parseSse, readText, replay, testEnv } from "./test-fixtures";
 

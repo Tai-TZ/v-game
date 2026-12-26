@@ -6,6 +6,8 @@ import { ZoneSchema } from "~/features/zones/schema";
 
 import { starterBench, type Bench, type Env } from "./bench";
 import { fmt } from "./copy";
+import type { FactOf } from "./facts";
+import type { Preview } from "./preview";
 import { parseQuota, type ServerQuota } from "./quota";
 import {
   BlocksResponseSchema,
@@ -15,7 +17,6 @@ import {
   PostRunResponseSchema,
   type BlockSpec,
   type BlockType,
-  type Fact,
   type Issue,
 } from "./schema";
 
@@ -268,18 +269,12 @@ export async function postRun(
   return { ok: false, error: describePostError(response.status, json, response.headers) };
 }
 
-/**
- * Never rejects. True when nothing is left running: 202 ends the stream with
- * run.failed{cancelled}; 404 (gone) and 409 (already over) need nothing.
- */
 const PreviewSchema = v.object({
   case: v.string(),
   nodes: v.record(v.string(), FactSchema),
 });
 
-export type PreviewResult =
-  | { ok: true; nodes: Readonly<Record<string, Extract<Fact, { kind: "retrieved" }>>> }
-  | { ok: false };
+export type PreviewResult = { ok: true; nodes: Preview } | { ok: false };
 
 /**
  * What the bench would pull right now, from the shipped index alone (backend README,
@@ -312,13 +307,17 @@ export async function previewRetrieval(
   const json: unknown = await response.json().catch(() => null);
   const parsed = v.safeParse(PreviewSchema, json);
   if (!parsed.success) return { ok: false };
-  const nodes: Record<string, Extract<Fact, { kind: "retrieved" }>> = {};
+  const nodes: Record<string, FactOf<"retrieved">> = {};
   for (const [node, fact] of Object.entries(parsed.output.nodes)) {
     if (fact.kind === "retrieved") nodes[node] = fact;
   }
   return { ok: true, nodes };
 }
 
+/**
+ * Never rejects. True when nothing is left running: 202 ends the stream with
+ * run.failed{cancelled}; 404 (gone) and 409 (already over) need nothing.
+ */
 export function cancelRun(runId: string, options: { keepalive?: boolean } = {}): Promise<boolean> {
   return fetch(`${API_BASE}/api/runs/${runId}/cancel`, {
     method: "POST",

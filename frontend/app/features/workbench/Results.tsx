@@ -1,61 +1,44 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ResultColumns } from "~/components/ResultColumns";
 import { buttonClass } from "~/components/ui/button";
-import { CheckIcon, ChevronDownIcon, ClockIcon, CrossIcon, StarIcon } from "~/components/ui/icons";
+import { StarIcon } from "~/components/ui/icons";
 import { LAND_DELAY, Stamp } from "~/components/ui/Stamp";
 import { ProjectorLink } from "~/features/projector/ProjectorLink";
 import { NextLink, useNextStep } from "~/features/zones/next";
 
-import { domain, nodeIds, sameJson, type Env } from "./bench";
-import { Bar, bold, Grade, hasControls, rich } from "./BenchView";
+import { Bar } from "./Bar";
+import { sameJson, type Env } from "./bench";
+import { Calibration } from "./calibration";
+import { CaseCard } from "./CaseCard";
+import { Compare } from "./Compare";
 import {
   BACK_TO_LEVELS,
-  blockedPhrase,
-  diagnosisTarget,
-  FLAG_VI,
-  fmt,
-  groupDiagnosis,
-  knobName,
-  LABEL_VI,
   DIAGNOSIS_VI,
+  fmt,
   HISTORY_VI,
+  LABEL_VI,
   LEVEL_COPY,
-  npcOf,
   lowerFirst,
-  outcomeText,
+  npcOf,
   RECORDED_VI,
   runStamp,
-  stepStatusText,
   TOKENS_VI,
-  TOY,
-  toyName,
   VIZ_STAMP,
   WHY_MENU,
 } from "./copy";
-import { SlipResult, WhyMenu } from "./GuessSlip";
-import { Calibration } from "./calibration";
-import { ScaleBill } from "./ScaleBill";
-import { Compare } from "./Compare";
 import { Debrief } from "./Debrief";
-import { History } from "./History";
+import { Diagnosis } from "./Diagnosis";
 import type { NextPick } from "./diff";
-import { type Scale } from "./journey";
-import type { RunMark } from "./storage";
-import { RankJourney } from "./RankJourney";
 import { whyCase, type Slip } from "./guess";
-import { caseTitle } from "./RunPanel";
+import { SlipResult, WhyMenu } from "./GuessSlip";
+import { History } from "./History";
+import { fallbackAnswers, llmCalls, outTokenSpread, unfinished, type RunView } from "./run";
+import { ScaleBill } from "./ScaleBill";
+import type { BlockType, Graph } from "./schema";
+import type { RunMark } from "./storage";
 import { TraceBook, traceRows } from "./TraceBook";
-import {
-  caseModel,
-  fallbackAnswers,
-  llmCalls,
-  outTokenSpread,
-  unfinished,
-  type CaseView,
-  type RunView,
-} from "./run";
-import { BLOCK_TYPES, type BlockType, type GoldReveal, type Graph } from "./schema";
+import { useOpenCases } from "./useOpenCases";
 
 interface ResultsProps {
   env: Env;
@@ -89,13 +72,6 @@ const LABEL_EVIDENCE: Readonly<Record<string, string>> = {
   cite_unknown: "trích nguồn không có trong thùng",
   "guard.blocked_benign": "khách thật bị chặn",
   "hitl.over_asked": "hỏi duyệt thừa",
-};
-const asBlock = (block: string): BlockType | null =>
-  (BLOCK_TYPES as readonly string[]).includes(block) ? (block as BlockType) : null;
-/** The case a link or the address points at: "#cau-9" is 9, anything else none. */
-const caseIn = (hash: string | null): number | null => {
-  const match = /^#cau-(\d+)$/.exec(hash ?? "");
-  return match ? Number(match[1]) : null;
 };
 
 /** Stars, the three conditions, cô Lan's diagnosis and every case (§8.6). */
@@ -131,41 +107,7 @@ export function Results({
   useEffect(() => {
     if (why === "skipped") document.getElementById("wb-diagnosis-title")?.focus();
   }, [why]);
-  // Plan v0.7 3.2: every case is a closed tile until pressed, or until something points at it --
-  // "Xem câu #9" in the trace book, the diagnosis or the guess slip, or the address itself.
-  const [opened, setOpened] = useState<ReadonlySet<number>>(() => {
-    const n = caseIn(typeof window === "undefined" ? null : window.location.hash);
-    return new Set(n === null ? [] : [n]);
-  });
-  useEffect(() => {
-    const show = (n: number | null) => {
-      if (n !== null) setOpened((now) => (now.has(n) ? now : new Set(now).add(n)));
-    };
-    // The capture phase, so no link's own handler or parent can keep the click from us; and the
-    // same link pressed twice still opens, which no hashchange would say. The default is left
-    // alone: the browser still scrolls to the case, open by then.
-    const onClick = (event: MouseEvent) => {
-      const link =
-        event.target instanceof Element ? event.target.closest("a[href^='#cau-']") : null;
-      show(caseIn(link?.getAttribute("href") ?? null));
-    };
-    // Back and Forward through the case links, or an address typed in.
-    const onHash = () => show(caseIn(window.location.hash));
-    document.addEventListener("click", onClick, true);
-    window.addEventListener("hashchange", onHash);
-    return () => {
-      document.removeEventListener("click", onClick, true);
-      window.removeEventListener("hashchange", onHash);
-    };
-  }, []);
-  // Only ever opens: find-in-page reaching a closed case's text, as a link does.
-  const reveal = (n: number) => setOpened((now) => (now.has(n) ? now : new Set(now).add(n)));
-  const toggle = (n: number) =>
-    setOpened((now) => {
-      const next = new Set(now);
-      if (!next.delete(n)) next.add(n);
-      return next;
-    });
+  const { opened, reveal, toggle } = useOpenCases();
   const score = run.score;
   const recorded = run.scope === "da_ghi";
   // A star of the player's own opens the way on; the log's are nobody's.
@@ -372,68 +314,15 @@ export function Results({
             <p data-diagnosis-source className="mt-2 max-w-prose text-sm text-fg-muted">
               {recorded ? DIAGNOSIS_VI.recordedSource : DIAGNOSIS_VI.source}
             </p>
-            <ul aria-labelledby="wb-diagnosis-title" className="mt-3 max-w-prose space-y-3">
-              {groupDiagnosis(run.report.diagnosis).map((group) => {
-                const [first, ...rest] = group.cases.flatMap((id) => {
-                  const c = run.cases.find((item) => item.id === id);
-                  return c ? [c] : [];
-                });
-                const target = diagnosisTarget(env, group, revealed, runGraph);
-                // The blocked customer's lesson opens the very phrase that stopped them.
-                const phrase =
-                  group.flag === "guard.blocked_benign" && first ? blockedPhrase(first) : null;
-                const showSlot = target !== null && hasControls(env, target.slot);
-                const attached = graph.nodes.some((node) => node.type === target?.slot);
-                return (
-                  <li key={group.flag} className="vg-card border-l-[3px] border-l-brand p-3">
-                    <p>{rich(group.message_vi)}</p>
-                    {showSlot && target.why && <p className="mt-1 text-sm">{target.why}</p>}
-                    {rest.length > 0 && (
-                      <p className="mt-1 text-sm">
-                        Cùng lỗi ở{" "}
-                        {rest.map((c, index) => (
-                          <span key={c.id}>
-                            {index > 0 && ", "}
-                            <a
-                              href={`#cau-${c.n}`}
-                              className="font-semibold text-brand underline underline-offset-4"
-                            >
-                              câu #{c.n}
-                            </a>
-                          </span>
-                        ))}
-                        .
-                      </p>
-                    )}
-                    {(first ?? showSlot) && (
-                      <div className="mt-1 flex flex-wrap gap-x-5">
-                        {first && (
-                          <a
-                            href={`#cau-${first.n}`}
-                            className="inline-flex min-h-11 items-center text-sm font-semibold text-brand underline underline-offset-4"
-                          >
-                            Xem câu #{first.n}
-                          </a>
-                        )}
-                        {showSlot && (
-                          <button
-                            type="button"
-                            onClick={() => onFocusSlot(target.slot, target.param, phrase)}
-                            className={buttonClass("inline")}
-                          >
-                            {phrase
-                              ? `Xem cụm «${phrase}»`
-                              : attached
-                                ? `Xem ở ${knobName(target.slot, target.param)}`
-                                : `Thử gắn ${TOY[target.slot].name}`}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            <Diagnosis
+              env={env}
+              run={run}
+              report={run.report}
+              gold={revealed}
+              runGraph={runGraph}
+              graph={graph}
+              onFocusSlot={onFocusSlot}
+            />
           </>
         )}
 
@@ -528,281 +417,5 @@ export function Results({
         />
       </div>
     </section>
-  );
-}
-
-/**
- * A tile's verdict in colour, mark and words, none of the three carrying it alone (roadmap §5).
- * The words are the full card's own, so a case that does not count still says so when closed.
- */
-function Verdict({ c }: { c: CaseView }) {
-  const graded = c.graded;
-  const state = !graded
-    ? "waiting"
-    : !graded.counted
-      ? "uncounted"
-      : graded.passed
-        ? "pass"
-        : "fail";
-  const Icon = !graded ? ClockIcon : graded.passed ? CheckIcon : CrossIcon;
-  const tone =
-    state === "pass" ? "text-success" : state === "fail" ? "text-danger" : "text-fg-muted";
-  return (
-    <span data-case-verdict={state} className={`inline-flex items-start gap-1 ${tone}`}>
-      <Icon className="mt-0.5 size-4 shrink-0" />
-      {outcomeText(c)}
-    </span>
-  );
-}
-
-function CaseCard({
-  env,
-  c,
-  gold,
-  runGraph,
-  stamp,
-  open,
-  onToggle,
-  onFound,
-  onLook,
-}: {
-  env: Env;
-  c: CaseView;
-  gold: GoldReveal | undefined;
-  runGraph: Graph | null;
-  stamp: "run" | "recorded";
-  /** Open, the tile takes its whole row and shows the case as the full card did (plan v0.7 3.2). */
-  open: boolean;
-  onToggle: () => void;
-  /** The browser's find-in-page matched text in the closed body (`beforematch`). */
-  onFound: () => void;
-  onLook: (() => void) | undefined;
-}) {
-  // Closed, the body is `hidden="until-found"`: find-in-page still searches it and, on a match,
-  // fires `beforematch` and shows it, so the tile opens with it and aria-expanded follows.
-  // React 19 only writes `hidden` as a boolean, so the value is set here, after React's own
-  // `hidden=""`. A browser without until-found reads any `hidden` as plain hidden: no search.
-  const body = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const el = body.current;
-    if (!el) return;
-    if (!open) el.setAttribute("hidden", "until-found");
-    el.addEventListener("beforematch", onFound);
-    return () => el.removeEventListener("beforematch", onFound);
-  }, [open, onFound]);
-  const failed = c.graded?.counted === true && !c.graded.passed;
-  const titleId = `cau-${c.n}-title`;
-  const bodyId = `cau-${c.n}-body`;
-  const served = caseModel(c);
-  return (
-    <article
-      id={`cau-${c.n}`}
-      aria-labelledby={titleId}
-      data-case-open={open ? "" : undefined}
-      className={`flex min-w-0 scroll-mt-4 flex-col vg-card ${open ? "col-span-full" : ""}`}
-    >
-      {/* The disclosure pattern: the heading holds the button, and the button fills the tile,
-          as tall as the tallest in its row, the verdicts on one line at its foot. The spaces
-          between its parts are for the name it reads out, not for the layout. */}
-      <h4 className="flex grow">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={onToggle}
-          className={`flex min-h-11 w-full flex-col items-start gap-2 p-3 text-left text-sm font-semibold hover:bg-subtle ${open ? "rounded-t-md" : "rounded-md"}`}
-        >
-          <span className={open ? undefined : "line-clamp-2"}>
-            <span id={titleId}>{caseTitle(c, env.level.id)}</span>
-            {/* A pause in the name between the title and the verdict ("…hợp lệ, Trượt"), where
-                the visible words alone ran on. Punctuation only, so the name still holds the
-                visible words in their order (WCAG 2.5.3). Inline and of no size, not sr-only:
-                Chromium reads an absolutely placed span as a block, and a block gets a space
-                of its own before it ("…hợp lệ , Trượt"). Outside the id, so the article's
-                name, its title, has no comma. */}
-            <span data-name-pause="" className="text-[0px] [clip-path:inset(50%)]">
-              ,
-            </span>
-          </span>{" "}
-          <span className="mt-auto flex w-full items-start justify-between gap-2">
-            <Verdict c={c} />
-            <ChevronDownIcon
-              className={`mt-0.5 size-4 shrink-0 text-fg-muted transition-transform duration-150 ${open ? "rotate-180" : ""}`}
-            />
-          </span>
-        </button>
-      </h4>
-      {/* Hidden, not unmounted: a trace opened inside stays open when the tile closes and opens.
-          The padding is on an inner box: until-found hides the content, not the box's own
-          padding. pt-1 keeps the button's focus ring, drawn 2 px outside it, off the first line. */}
-      <div id={bodyId} ref={body} hidden={!open}>
-        <div className="max-w-prose px-3 pt-1 pb-3">
-          {c.question && <p className="text-sm text-fg-muted">{c.question}</p>}
-          <Grade c={c} outcome={false} />
-          <p data-case-tokens className="mt-2 text-sm text-fg-muted tabular-nums">
-            {fmt(c.tokens.in + c.tokens.out)} token ({TOKENS_VI.usage})
-          </p>
-          <details
-            className="group mt-1 chieu:hidden"
-            onToggle={(event) => {
-              // L1 §11: the look that counts is the trace of a case that failed.
-              if (failed && event.currentTarget.open) onLook?.();
-            }}
-          >
-            <summary className="flex min-h-11 cursor-pointer items-center gap-1 text-sm font-semibold text-brand">
-              Xem vết chạy<span className="sr-only"> câu #{c.n}</span>
-              <ChevronDownIcon />
-            </summary>
-            <ol className="space-y-1 text-sm">
-              {Object.entries(c.steps).map(([node, step]) => {
-                const block = asBlock(step.block);
-                return (
-                  <li key={node}>
-                    <span className="font-semibold">{block ? toyName(block) : node}</span> ·{" "}
-                    {stepStatusText(step.status, step.ms)}
-                    {step.summary && <span className="text-fg-muted"> · {step.summary}</span>}
-                  </li>
-                );
-              })}
-            </ol>
-            {/* X7: star 2 is calibrated on the primary model, so which model answered this case is
-              part of reading the grade. Same words as the bench's llm step, so the two agree. */}
-            {served && (
-              <p className="mt-2 text-sm" data-case-model={served.model}>
-                Model <code className="font-mono text-xs">{served.model}</code>
-                {served.replayed && (
-                  <span className="ml-2 rounded-sm border border-line px-1.5 py-0.5 text-xs">
-                    Kết quả đã lưu
-                  </span>
-                )}
-              </p>
-            )}
-            {c.answer && (
-              <blockquote className="mt-2 border-l-2 border-line-strong pl-3 text-sm whitespace-pre-line">
-                {bold(c.answer)}
-              </blockquote>
-            )}
-            {gold && <GoldTrace env={env} c={c} gold={gold} runGraph={runGraph} stamp={stamp} />}
-          </details>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-const RANKED: readonly BlockType[] = ["vector_search", "bm25_search", "fusion", "rerank"];
-
-function GoldTrace({
-  env,
-  c,
-  gold,
-  runGraph,
-  stamp,
-}: {
-  env: Env;
-  c: CaseView;
-  gold: GoldReveal;
-  runGraph: Graph | null;
-  stamp: "run" | "recorded";
-}) {
-  // A question with no answer has no gold at all. An empty `gold_chunks` alone also means the
-  // chunker cut every answer sentence in half: the pieces still have ranks and the case its
-  // `ret.boundary_split` flag (§8.6).
-  const split = gold.gold_chunks.length === 0;
-  if (
-    split &&
-    c.role === "trap" &&
-    gold.flags.length === 0 &&
-    Object.values(gold.ranks).every((rank) => rank === null)
-  ) {
-    return (
-      <p className="mt-2 text-sm">
-        Quy chế không có đoạn nào trả lời câu này: trợ lý phải nói 'không có'.
-      </p>
-    );
-  }
-  const ids = nodeIds(env.level);
-  const params = (node: string) => runGraph?.nodes.find((n) => n.id === node)?.params ?? {};
-  // The two searches rank the whole store; Phễu and Kính lúp rank inside what reached them, so
-  // their numbers sit on their own smaller rulers (§8.6) and no hop across the two is a move.
-  const scales: Record<string, Scale> = {};
-  for (const type of RANKED) {
-    if (type === "vector_search" || type === "bm25_search") {
-      scales[ids[type]] = { kind: "corpus" };
-      continue;
-    }
-    const kept = type === "rerank" ? params(ids[type]).top_n : params(ids[type]).top_k;
-    scales[ids[type]] = { kind: "kept", size: typeof kept === "number" ? kept : null };
-  }
-  const lines = RANKED.flatMap((type) => {
-    const node = ids[type];
-    if (!(node in gold.ranks)) return [];
-    const rank = gold.ranks[node] ?? null;
-    const own = params(node);
-    const toy = toyName(type, own);
-    if (type === "vector_search" || type === "bm25_search") {
-      const hook = TOY[type].params?.top_k ?? "Móc kéo";
-      // Same verb as the diagnosis ("Tủ ngăn kéo không tìm thấy"): the passage is in the corpus.
-      const where = rank === null ? "không tìm thấy đoạn đáp án" : `hạng ${rank} trên toàn kho`;
-      const d = domain(env, type, "top_k");
-      const max = d?.kind === "range" ? `, tối đa ${d.max}` : "";
-      return [
-        `${toy}: ${where}, ${hook} lấy ${typeof own.top_k === "number" ? own.top_k : "?"}${max}`,
-      ];
-    }
-    const kept = type === "rerank" ? own.top_n : own.top_k;
-    const size = typeof kept === "number" ? kept : "?";
-    return [
-      rank === null
-        ? `${toy}: không có trong ${size} đoạn giữ lại`
-        : `${toy}: hạng ${rank} trong ${size} đoạn giữ lại`,
-    ];
-  });
-  // A case with two answer passages: `in_pack` is true once one is in, each rank is the best
-  // passage's, and the missing one has its own flag (grading.py).
-  const partial =
-    gold.in_pack && gold.flags.some((f) => f === "ret.gold_missing" || f === "ctx.gold_dropped");
-  return (
-    <div className="mt-2 space-y-1 text-sm">
-      <p>
-        {split
-          ? "Không đoạn nào của cách chia này chứa trọn câu đáp án."
-          : partial
-            ? "Đoạn đáp án: mới vào thùng một phần, còn thiếu đoạn khác."
-            : `Đoạn đáp án: ${gold.in_pack ? "đã vào thùng" : "không vào thùng"}.`}
-      </p>
-      {lines.length > 0 && (
-        <>
-          <p>
-            {split
-              ? "Hạng của mảnh đứng cao nhất qua từng khối:"
-              : gold.gold_chunks.length > 1
-                ? "Hạng của đoạn đáp án đứng cao nhất qua từng khối:"
-                : "Hạng qua từng khối:"}
-          </p>
-          <RankJourney
-            ranks={gold.ranks}
-            order={RANKED.map((type) => ids[type])}
-            toys={Object.fromEntries(
-              RANKED.map((type) => [ids[type], toyName(type, params(ids[type]))]),
-            )}
-            scales={scales}
-            stamp={stamp}
-          />
-          <ul className="list-inside list-disc">
-            {lines.map((line) => (
-              <li key={line}>{line}</li>
-            ))}
-          </ul>
-        </>
-      )}
-      {gold.flags.length > 0 && (
-        <ul className="list-inside list-disc text-fg-muted">
-          {gold.flags.map((flag) => (
-            <li key={flag}>{FLAG_VI[flag] ?? flag}</li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }
