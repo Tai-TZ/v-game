@@ -143,8 +143,9 @@ export function BenchSection({ locked, saved, discarded, machineHost, ...context
           ([slots, from]) =>
             slots.length > 0 && (
               <Fragment key={slots[0]}>
+                {/* Two closed slots are as tall as each other; an open one does not stretch the other. */}
                 <div
-                  className={`grid grid-cols-1 gap-3 sm:items-start ${slots.length > 1 ? "sm:grid-cols-2" : ""}`}
+                  className={`grid grid-cols-1 gap-3 sm:has-data-[slot-open=true]:items-start ${slots.length > 1 ? "sm:grid-cols-2" : ""}`}
                 >
                   {slots.map((type) => (
                     <Slot

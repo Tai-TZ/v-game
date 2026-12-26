@@ -1347,6 +1347,23 @@ test.describe("a way to Mở ca on a phone (plan v0.7 3.1)", () => {
   });
 });
 
+test("two closed slots side by side are as tall as each other, and an open one stretches neither", async ({
+  page,
+}) => {
+  await mockWorkbenchApi(page);
+  await page.goto(L3);
+  const height = async (toy: string) =>
+    Math.round(
+      (await page.getByRole("region", { name: toy, exact: true }).boundingBox())?.height ?? 0,
+    );
+  // L3 opens on its first passage search still closed, beside the empty socket of the second.
+  expect(await height("Vòm Sao")).toBe(await height("Tủ ngăn kéo"));
+  const socket = await height("Tủ ngăn kéo");
+  await page.getByRole("button", { name: /^Mở Vòm Sao/ }).click();
+  await expect.poll(() => height("Vòm Sao")).toBeGreaterThan(2 * socket);
+  expect(await height("Tủ ngăn kéo")).toBe(socket);
+});
+
 // The open slip is taller than the column, and the column scrolls on its own: at this size Mở ca used
 // to sit 355 px under its fold, with nothing on screen to say so (level-identity §2.7).
 test.describe("Mở ca on a laptop", () => {
@@ -1382,9 +1399,12 @@ test.describe("Mở ca on a laptop", () => {
     expect(chips.filter((clear) => !clear)).toEqual([]);
     await expect(open).toBeInViewport({ ratio: 1 });
 
-    const sent = page.waitForRequest((request) => request.method() === "POST");
+    // Asked for by name: the bench's preview is a POST too, and may go out in the same moment.
+    const sent = page.waitForRequest(
+      (request) => request.method() === "POST" && new URL(request.url()).pathname === "/api/runs",
+    );
     await open.click();
-    expect(new URL((await sent).url()).pathname).toBe("/api/runs");
+    await sent;
   });
 });
 

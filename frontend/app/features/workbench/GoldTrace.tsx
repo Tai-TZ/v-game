@@ -98,7 +98,7 @@ export function GoldTrace({
             scales={scales}
             stamp={stamp}
           />
-          <ul className="list-inside list-disc">
+          <ul className="list-disc pl-5">
             {lines.map((line) => (
               <li key={line}>{line}</li>
             ))}
@@ -106,7 +106,7 @@ export function GoldTrace({
         </>
       )}
       {gold.flags.length > 0 && (
-        <ul className="list-inside list-disc text-fg-muted">
+        <ul className="list-disc pl-5 text-fg-muted">
           {gold.flags.map((flag) => (
             <li key={flag}>{FLAG_VI[flag] ?? flag}</li>
           ))}
