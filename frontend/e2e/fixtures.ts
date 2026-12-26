@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { test as base, expect, type Page, type Request, type Route } from "@playwright/test";
+import {
+  test as base,
+  expect,
+  type Locator,
+  type Page,
+  type Request,
+  type Route,
+} from "@playwright/test";
 
 import type { NpcId } from "../app/features/campus/layout";
 import { BRIEF_JSON, RESULT_JSON } from "../app/features/redblue/test-fixtures";
@@ -77,6 +84,15 @@ export const closed = (id: string) => ({
       : seedDetail(asked);
   },
 });
+
+/** Where an element's words start and how many lines they take, whatever its padding. */
+export const textBox = (locator: Locator) =>
+  locator.evaluate((element) => {
+    const text = document.createRange();
+    text.selectNodeContents(element);
+    const { left, height } = text.getBoundingClientRect();
+    return { left, lines: Math.round(height / parseFloat(getComputedStyle(element).lineHeight)) };
+  });
 
 /**
  * Mocks the zones API. `list` and `detail` may be a fixed reply or a function, so a test can

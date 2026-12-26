@@ -355,8 +355,8 @@ describe("the beats on a recorded run", () => {
 describe("the machine as a figure to play with", () => {
   it("captions the figure with the level it belongs to", () => {
     draw(l1, starter(l1));
-    expect(document.querySelector("[data-machine-figure] figcaption")?.textContent).toContain(
-      l1.level.title,
+    expect(document.querySelector("[data-machine-figure] figcaption")?.textContent).toBe(
+      `Hình · Cỗ máy trợ lý: ${l1.level.title}`,
     );
   });
 

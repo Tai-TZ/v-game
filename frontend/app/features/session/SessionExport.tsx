@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { buttonClass } from "~/components/ui/button";
+import { ChevronDownIcon } from "~/components/ui/icons";
 
 import { sessionCode, sessionRows, toCsv } from "./export";
 
@@ -9,6 +10,9 @@ import { sessionCode, sessionRows, toCsv } from "./export";
  * tests. The code is shown before anything is made, so it can be copied onto the test first.
  * Never on the projector: it is one browser's history and hints, and its code ties that
  * browser to a paper test (lesson plan R3, R8).
+ *
+ * Folded, with no card of its own: few players are ever asked for it, and the levels above are
+ * what the page is for.
  */
 export function SessionExport() {
   const [code, setCode] = useState<string | null>(null);
@@ -28,25 +32,29 @@ export function SessionExport() {
     <section
       aria-labelledby="session-export"
       data-session-export=""
-      className="mt-10 vg-card p-5 chieu:hidden"
+      className="mt-6 max-w-prose text-sm chieu:hidden"
     >
-      <h2 id="session-export" className="text-lg font-semibold">
-        Dữ liệu buổi học của bạn
-      </h2>
-      <p className="mt-1 max-w-prose text-sm text-fg-muted">
-        Chỉ khi giảng viên yêu cầu. Tệp gồm số sao, số token, số câu đạt và các gợi ý đã mở của
-        trình duyệt này, kèm một mã ngẫu nhiên; không có tên, cấu hình hay câu hỏi. Không gửi gì lên
-        máy chủ: bạn tự tải tệp về.
-      </p>
+      <details className="group">
+        <summary className="flex min-h-11 cursor-pointer items-center gap-1 font-semibold text-brand">
+          <h2 id="session-export">Dữ liệu buổi học của bạn</h2>
+          <ChevronDownIcon />
+        </summary>
+        <p className="text-fg-muted">
+          Chỉ khi giảng viên yêu cầu. Tệp gồm số sao, số token, số câu đạt và các gợi ý đã mở của
+          trình duyệt này, kèm một mã ngẫu nhiên; không có tên, cấu hình hay câu hỏi. Không gửi gì
+          lên máy chủ: bạn tự tải tệp về.
+        </p>
+        <button type="button" onClick={download} className={buttonClass("secondary", "mt-3")}>
+          Tải dữ liệu buổi học
+        </button>
+      </details>
+      {/* Outside the <details>: the code is copied by hand, so folding must not take it away. */}
       {code && (
-        <p className="mt-3 text-sm">
+        <p className="mt-3">
           Mã của bạn: <span className="font-mono text-base font-semibold">{code}</span>. Chép mã này
           lên phiếu kiểm tra.
         </p>
       )}
-      <button type="button" onClick={download} className={buttonClass("secondary", "mt-3")}>
-        Tải dữ liệu buổi học
-      </button>
     </section>
   );
 }

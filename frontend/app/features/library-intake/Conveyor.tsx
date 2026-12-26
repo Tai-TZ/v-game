@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactElement } from "react";
 
 import { buttonClass } from "~/components/ui/button";
 
+import { Choice, Slider, Toy } from "../ops/SimKnobs";
 import {
   FIELDS,
   MIN_WORDS,
@@ -134,7 +135,7 @@ function StationCard({
         <span>{name}</span>
       </legend>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
+        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm">
           <input
             type="checkbox"
             data-intake-on={station.kind}
@@ -177,7 +178,7 @@ function StationCard({
       </p>
       <Knob station={station} onEdit={onEdit} />
       {dropped !== null && station.on && (
-        <p data-intake-dropped={station.kind} className="mt-2 text-sm font-medium tabular-nums">
+        <p data-intake-dropped={station.kind} className="mt-2 text-sm font-semibold tabular-nums">
           {CONVEYOR_VI.dropped(dropped)}
         </p>
       )}
@@ -201,7 +202,7 @@ function Knob({
         onEdit({ fields: FIELDS.filter((f) => (f === field ? on : chosen.includes(f))) });
       return (
         <fieldset className="mt-3 min-w-0">
-          <legend className="text-sm font-medium">{CONVEYOR_VI.fields}</legend>
+          <legend className="text-sm">{CONVEYOR_VI.fields}</legend>
           <div className="mt-1 flex flex-wrap gap-x-5">
             {FIELDS.map((field) => (
               <label
@@ -225,33 +226,17 @@ function Knob({
     }
     case "min_words": {
       const min = station.min ?? 0;
-      const text = CONVEYOR_VI.words(min);
       return (
         <div className="mt-3">
-          <div className="flex items-baseline justify-between gap-3">
-            <label htmlFor={`${id}-min`} className="text-sm font-medium">
-              {CONVEYOR_VI.minWords}
-            </label>
-            {/* Not an <output>: that is a live region, and aria-valuetext already speaks it. */}
-            <span
-              aria-hidden="true"
-              data-intake-min=""
-              className="shrink-0 text-sm font-semibold tabular-nums"
-            >
-              {text}
-            </span>
-          </div>
-          <input
-            id={`${id}-min`}
-            type="range"
+          <Slider
             data-intake-field="min"
+            label={CONVEYOR_VI.minWords}
+            text={CONVEYOR_VI.words(min)}
             min={MIN_WORDS.min}
             max={MIN_WORDS.max}
             step={MIN_WORDS.step}
             value={min}
-            aria-valuetext={text}
-            onChange={(event) => onEdit({ min: Number(event.currentTarget.value) })}
-            className="h-11 w-full cursor-pointer accent-brand"
+            onChange={(value) => onEdit({ min: value })}
           />
         </div>
       );
@@ -259,7 +244,7 @@ function Knob({
     case "pii":
       return (
         <div className="mt-3 sm:max-w-xs">
-          <label htmlFor={`${id}-mode`} className="text-sm font-medium">
+          <label htmlFor={`${id}-mode`} className="text-sm">
             {CONVEYOR_VI.piiMode}
           </label>
           <select
@@ -292,30 +277,23 @@ function Upsert({
 }): ReactElement {
   const id = useId();
   return (
-    <fieldset data-intake-upsert="" className="mt-4 min-w-0 vg-card px-4 pt-1 pb-3">
-      <legend className="px-1 text-sm font-semibold">{CONVEYOR_VI.upsertHeading}</legend>
-      <div className="grid gap-x-6 sm:grid-cols-2">
-        {UPSERT_MODES.map((m) => (
-          <div key={m} className="min-w-0">
-            <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 text-sm font-medium">
-              <input
-                type="radio"
-                name={`${id}-upsert`}
-                value={m}
-                data-intake-upsert-mode={m}
-                checked={mode === m}
-                aria-describedby={`${id}-${m}`}
-                onChange={() => onChange(m)}
-                className={CHECK}
-              />
-              {UPSERT_VI[m]}
-            </label>
-            <p id={`${id}-${m}`} className="text-sm text-fg-muted">
-              {CONVEYOR_VI.upsertNote[m]}
-            </p>
-          </div>
-        ))}
-      </div>
-    </fieldset>
+    <div className="mt-4">
+      <Toy legend={CONVEYOR_VI.upsertHeading}>
+        <div className="grid gap-x-6 sm:grid-cols-2">
+          {UPSERT_MODES.map((m) => (
+            <Choice
+              key={m}
+              type="radio"
+              name={`${id}-upsert`}
+              data-intake-upsert-mode={m}
+              label={UPSERT_VI[m]}
+              note={CONVEYOR_VI.upsertNote[m]}
+              checked={mode === m}
+              onChange={() => onChange(m)}
+            />
+          ))}
+        </div>
+      </Toy>
+    </div>
   );
 }

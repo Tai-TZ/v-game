@@ -70,7 +70,7 @@ export function DayTable({
       <tbody>
         {rows.map((row) => (
           <tr key={row.day} data-cr-day={row.day + 1} className="border-b border-line">
-            <th scope="row" className="py-1.5 pr-1 text-left font-medium whitespace-nowrap">
+            <th scope="row" className="py-1.5 pr-1 text-left font-normal whitespace-nowrap">
               {row.day + 1} <span className="font-normal text-fg-muted">{weekdayOf(row.day)}</span>
             </th>
             {DAY_COLUMNS.map((column) => (

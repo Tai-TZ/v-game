@@ -36,7 +36,7 @@ describe("the level route when the station's chunk fails to load", () => {
     );
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Giờ cao điểm");
     expect(screen.getByRole("alert").textContent).toContain("Màn chưa mở được");
-    expect(container.querySelector("[data-ops-page]")).toBeNull();
+    expect(container.querySelector("[data-sim-page]")).toBeNull();
     const reload = vi.fn();
     vi.stubGlobal("location", { reload });
     fireEvent.click(screen.getByRole("button", { name: "Tải lại trang" }));

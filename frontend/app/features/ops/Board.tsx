@@ -59,7 +59,7 @@ export function Board({
       <tbody>
         {result.perMinute.map((row) => (
           <tr key={row.minute} data-ops-minute={row.minute} className="border-b border-line">
-            <th scope="row" className="py-1.5 pr-1 text-left font-medium">
+            <th scope="row" className="py-1.5 pr-1 text-left font-normal">
               {minuteLabel(row.minute)}
             </th>
             {BOARD_COLUMNS.map((column) => (

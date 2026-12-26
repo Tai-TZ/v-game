@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 
+import { BacksideText, SimBackside } from "../ops/SimBackside";
 import { BACKSIDE_VI as B } from "./copy";
 
 /**
@@ -8,31 +9,20 @@ import { BACKSIDE_VI as B } from "./copy";
  * Thư viện's real index takes its data in. The V-Game lines are read from the repository, not
  * guessed (`copy.ts`, task-4 report); `Backside.test` pins each one to the code.
  */
-export function Backside({ id }: { id: string }): ReactElement {
-  const sections: { heading: string; lines: readonly string[]; tag: string }[] = [
-    { heading: B.lineageHeading, lines: [B.lineage], tag: "lineage" },
-    { heading: B.qualityHeading, lines: B.quality, tag: "quality" },
-    { heading: B.rerunHeading, lines: [B.rerun], tag: "rerun" },
-    { heading: B.unicodeHeading, lines: [B.unicode], tag: "unicode" },
-    { heading: B.piiHeading, lines: [B.pii], tag: "pii" },
-  ];
+export function Backside(): ReactElement {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} data-intake-backside="" className="mt-4">
-      <h2 id={`${id}-heading`} className="text-lg font-semibold">
-        {B.heading}
-      </h2>
+    <SimBackside>
       <p className="mt-1 max-w-prose text-sm">{B.lede}</p>
 
-      {sections.map(({ heading, lines, tag }) => (
-        <div key={tag} data-intake-back={tag}>
-          <h3 className="mt-6 font-semibold">{heading}</h3>
-          {lines.map((line) => (
-            <p key={line} className="mt-2 max-w-prose text-sm">
-              {line}
-            </p>
-          ))}
-        </div>
-      ))}
+      <BacksideText
+        sections={[
+          { title: B.lineageHeading, lines: [B.lineage] },
+          { title: B.qualityHeading, lines: B.quality },
+          { title: B.rerunHeading, lines: [B.rerun] },
+          { title: B.unicodeHeading, lines: [B.unicode] },
+          { title: B.piiHeading, lines: [B.pii] },
+        ]}
+      />
 
       <h3 className="mt-6 font-semibold">{B.vgameHeading}</h3>
       <ul data-intake-vgame="" className="mt-2 max-w-prose list-disc space-y-2 pl-5 text-sm">
@@ -40,6 +30,6 @@ export function Backside({ id }: { id: string }): ReactElement {
           <li key={line}>{line}</li>
         ))}
       </ul>
-    </section>
+    </SimBackside>
   );
 }

@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 
+import { SimBackside } from "../SimBackside";
 import { CONTROL_BACKSIDE_VI as B } from "./copy";
 
 /**
@@ -8,12 +9,9 @@ import { CONTROL_BACKSIDE_VI as B } from "./copy";
  * and how V-Game itself is watched today. The V-Game lines are read from the repository, not
  * guessed (`copy.ts`, task-4 report); `Backside.test` pins them to the docs.
  */
-export function Backside({ id }: { id: string }): ReactElement {
+export function Backside(): ReactElement {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} data-cr-backside="" className="mt-4">
-      <h2 id={`${id}-heading`} className="text-lg font-semibold">
-        {B.heading}
-      </h2>
+    <SimBackside>
       <p className="mt-1 max-w-prose text-sm">{B.lede}</p>
 
       <h3 className="mt-6 font-semibold">{B.burnHeading}</h3>
@@ -41,6 +39,6 @@ export function Backside({ id }: { id: string }): ReactElement {
           <li key={line}>{line}</li>
         ))}
       </ul>
-    </section>
+    </SimBackside>
   );
 }

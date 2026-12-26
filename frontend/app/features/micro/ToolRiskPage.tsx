@@ -3,7 +3,14 @@ import { useId, useState } from "react";
 import { CHIP } from "~/components/ui/chip";
 import { TermText } from "~/features/glossary/Term";
 
-import { CheckRow, GradeBox, MicroFrame, useStartOver, VerdictLine } from "./MicroFrame";
+import {
+  CheckRow,
+  GradeBox,
+  MicroFrame,
+  MissingLine,
+  useLessonControls,
+  VerdictLine,
+} from "./MicroFrame";
 import {
   CARDS,
   gradeLadder,
@@ -16,12 +23,13 @@ import {
 } from "./toolRisk";
 
 /**
- * On top of the shared chip: a full-width cell holding number, label and marks, and the picked
- * lane kept at full strength once the ladder is checked (the fieldset locks; a dimmed pick read
- * as unselected next to its verdict).
+ * On top of the shared chip: a full-width cell with the step (number and marks) over its label,
+ * so the four steps line up whatever their labels' length, and the picked lane kept at full
+ * strength once the ladder is checked (the fieldset locks; a dimmed pick read as unselected next
+ * to its verdict).
  */
 const LANE_CHIP =
-  "h-auto min-h-11 w-full flex-wrap justify-start gap-x-2 gap-y-1 py-2 text-left peer-checked:peer-disabled:opacity-100";
+  "h-auto min-h-11 w-full flex-col items-start justify-start gap-1 py-2 text-left text-balance peer-checked:peer-disabled:opacity-100";
 
 const laneLabel = (id: LaneId) => LANES.find((l) => l.id === id)?.label ?? id;
 
@@ -40,9 +48,9 @@ export function ToolRiskPage() {
   const id = useId();
   const [picks, setPicks] = useState<Partial<Record<string, LaneId>>>({});
   const [grade, setGrade] = useState<LadderGrade | null>(null);
-  const { controls, startOver } = useStartOver<HTMLOListElement>();
+  const { controls, asked, goTo, startOver } = useLessonControls<HTMLOListElement>();
 
-  const ready = gradeLadder(picks) !== null;
+  const left = CARDS.filter((card) => picks[card.id] === undefined);
   const verdictOf = (cardId: string) => grade?.cards.find((c) => c.id === cardId)?.verdict;
 
   return (
@@ -54,9 +62,13 @@ export function ToolRiskPage() {
       <ol ref={controls} className="mt-8 space-y-4">
         {CARDS.map((card, index) => {
           const verdict = verdictOf(card.id);
+          const missing = asked && left.includes(card);
           return (
             <li key={card.id} data-card={card.id} data-verdict={verdict} className="vg-card p-4">
-              <fieldset disabled={grade !== null}>
+              <fieldset
+                disabled={grade !== null}
+                aria-describedby={missing ? `${id}-${card.id}-missing` : undefined}
+              >
                 <legend className="font-semibold">
                   <span className="text-fg-muted tabular-nums">{index + 1}.</span> {card.text}
                 </legend>
@@ -74,23 +86,28 @@ export function ToolRiskPage() {
                         className="peer sr-only"
                       />
                       <span data-step={index + 1} className={`${CHIP} ${LANE_CHIP}`}>
-                        <span aria-hidden="true" className="font-semibold tabular-nums">
-                          {index + 1}
+                        <span aria-hidden="true" className="flex items-center gap-2">
+                          <span className="font-semibold tabular-nums">{index + 1}</span>
+                          <span className="flex gap-0.5">
+                            {LANES.map((_, mark) =>
+                              mark <= index ? (
+                                <span key={mark} data-mark-on="" className="size-1.5 bg-current" />
+                              ) : (
+                                <span key={mark} className="size-1.5 bg-current opacity-30" />
+                              ),
+                            )}
+                          </span>
                         </span>
                         {lane.label}
-                        <span aria-hidden="true" className="flex gap-0.5">
-                          {LANES.map((_, mark) =>
-                            mark <= index ? (
-                              <span key={mark} data-mark-on="" className="size-1.5 bg-current" />
-                            ) : (
-                              <span key={mark} className="size-1.5 bg-line" />
-                            ),
-                          )}
-                        </span>
                       </span>
                     </label>
                   ))}
                 </div>
+                {missing && (
+                  <MissingLine id={`${id}-${card.id}-missing`}>
+                    Chưa chọn mức cho việc này.
+                  </MissingLine>
+                )}
               </fieldset>
               {verdict && (
                 <VerdictLine right={verdict === "right"}>
@@ -139,10 +156,9 @@ export function ToolRiskPage() {
       ) : (
         <CheckRow
           lesson={TOOL_RISK}
-          left={
-            ready ? null : `Còn ${CARDS.length - Object.keys(picks).length} việc chưa chọn mức.`
-          }
+          left={left.length > 0 ? `Còn ${left.length} việc chưa chọn mức.` : null}
           onCheck={() => setGrade(gradeLadder(picks))}
+          onEarly={() => goTo(`[data-card="${left[0]?.id}"] input`)}
         />
       )}
     </MicroFrame>

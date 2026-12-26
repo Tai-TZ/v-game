@@ -12,6 +12,9 @@ import {
   type RuleKind,
   type WindowMin,
 } from "./config";
+import type { StarNo } from "../ladder";
+import type { SimGradeCopy } from "../SimGrading";
+import type { ControlTotals } from "./controlNights";
 import { STAR_RULES } from "./grade";
 
 /** A whole number with Vietnamese thousands dots: 9044 → "9.044". */
@@ -161,11 +164,11 @@ export const weekdayOf = (day: number): string => WEEKDAY_VI[day % 7] ?? "";
  */
 export const CONTROL_PAGE_VI = {
   stampNote: "0 lời gọi AI: mọi con số đến từ một mô phỏng có seed chạy ngay trong trình duyệt.",
-  sceneHeading: "Hiện trường",
   story:
     "Sáng thứ Hai, cô trực trạm vận hành đặt lên bàn một xấp in: 14 ngày số liệu giám sát của trợ lý tra cứu quy chế. Trong 14 ngày đó có ba chuyện không ai báo kịp: độ trễ phình dần, trợ lý bỗng từ chối nhiều sau một lần nạp quy chế mới, và hoá đơn giám sát cuối tháng tăng gấp mấy lần.",
   npcRole: "Cô trực trạm vận hành",
   npcLine: "Máy không hỏng lúc nó sập. Máy hỏng từ lúc nó bắt đầu chậm mà không ai biết.",
+  gradedOn: "3 đêm ẩn, khác đêm mẫu",
   rulesHeading: "Bộ dựng luật",
   rulesLede:
     "Sửa một luật là 14 ngày của đêm mẫu được phát lại ngay, 0 lời gọi. Mỗi luật kêu riêng; tối đa 4 luật.",
@@ -246,7 +249,7 @@ export const STRIPS_VI = {
 const CAPS = STAR_RULES.s2MaxTtdMinutes;
 const MEAN = STAR_RULES.s2MaxMeanTtdMinutes;
 const GRACE = STAR_RULES.graceBuckets * BUCKET_MIN;
-const scope = (nights: number) => (nights > 1 ? `${nights} đêm ẩn` : "Đêm biến thể");
+const INCIDENT_ORDER: readonly IncidentId[] = ["A", "B", "C", "D"];
 
 /** The incidents of the sample, listed for the table's reader once the bands are drawn. */
 export const INCIDENTS_VI = {
@@ -261,60 +264,22 @@ export const INCIDENTS_VI = {
  * star tests every night. The operator speaks by role; her name is the theme pack's.
  */
 export const CONTROL_GRADE_VI = {
-  heading: "Chấm sao",
   lede: "Sao chấm trên 3 đêm ẩn, không phải đêm mẫu. Ở mỗi đêm ẩn, sự cố rơi vào giờ khác, lớn nhỏ khác, và mức P95 thường cũng khác, nên bộ luật phải đứng được trên cả ba. Chấm bao nhiêu lần cũng được, 0 lời gọi.",
   button: "Chấm trên 3 đêm ẩn",
   resultHeading: "Kết quả trên 3 đêm ẩn",
   note: "Sao chỉ tính khi đạt ở cả 3 đêm. Ở đây chỉ hiện tổng của 3 đêm, và số chậm nhất hay nhiều nhất của một đêm bất kỳ, không nói là đêm nào.",
-  stars: (n: number) => `${n}/3 sao`,
-  star: (n: number) => `Sao ${n}`,
-  pass: "Đạt",
-  fail: "Chưa đạt",
   rules: [
-    "Ở mỗi đêm, cả ba sự cố A, B, C đều bị bắt: một luật trên đúng metric của sự cố bắt đầu kêu trong lúc nó diễn ra.",
+    "Ở mỗi đêm, bắt được cả ba sự cố: độ trễ phình dần (A), trợ lý bỗng từ chối nhiều (B) và hoá đơn giám sát tăng gấp mấy lần (C). Bắt được nghĩa là một luật trên đúng metric của sự cố bắt đầu kêu trong lúc nó diễn ra.",
     `Ở mỗi đêm, thời gian phát hiện trung bình không quá ${duration(MEAN)}, và từng sự cố trong hạn riêng: A ${duration(CAPS.A)}, B ${duration(CAPS.B)}, C ${duration(CAPS.C)}.`,
     `Ở mỗi đêm, không quá ${STAR_RULES.s3MaxFalse} báo động giả: một đợt không bắt đầu trong sự cố cùng metric, hay trong ${duration(GRACE)} sau khi sự cố đó hết.`,
   ],
-  evidence1: (nights: number, caught: number, total: number, missed: readonly IncidentId[]) =>
-    `${scope(nights)}: bắt được ${caught}/${total} sự cố.` +
-    (missed.length === 0
-      ? ""
-      : nights > 1
-        ? ` Chưa bắt được ở ít nhất một đêm: ${missed.join(", ")}.`
-        : ` Chưa bắt được: ${missed.join(", ")}.`),
-  evidence2: (
-    nights: number,
-    parts: readonly { id: IncidentId; ttd: number | null }[],
-    mean: number | null,
-  ) => {
-    const items = parts
-      .map((p) =>
-        p.ttd === null
-          ? `${p.id} chưa bắt được`
-          : `${p.id} ${duration(p.ttd)} (hạn ${duration(CAPS[p.id])})`,
-      )
-      .join("; ");
-    const head = nights > 1 ? `${scope(nights)}, đêm chậm nhất của từng sự cố` : scope(nights);
-    const tail =
-      mean === null
-        ? ""
-        : ` Trung bình${nights > 1 ? " của đêm chậm nhất" : ""}: ${duration(mean)} (hạn ${duration(MEAN)}).`;
-    return `${head}: ${items}.${tail}`;
-  },
-  evidence3: (nights: number, sum: number, worst: number) =>
-    nights > 1 && sum > 0
-      ? `${scope(nights)}: ${integer(sum)} đợt báo động giả cộng lại; đêm nhiều nhất có ${integer(worst)}.`
-      : `${scope(nights)}: ${integer(sum)} đợt báo động giả.`,
-  needsS1: "Chỉ tính khi có sao 1.",
-  metNeedsS1: "Điều kiện đã đạt, nhưng sao này chỉ tính khi có sao 1.",
   sampleOnly: (stars: string) =>
     `${stars} đạt trên đêm mẫu, nhưng các đêm ẩn thì chưa: sự cố rơi vào giờ khác, lớn nhỏ khác, và mỗi đêm có mức P95 thường của riêng nó.`,
   stale: "Kết quả của bộ luật trước khi bạn sửa. Chấm lại để xem bộ luật mới.",
   regrade:
     "Bộ luật này đã chấm rồi (thứ tự các luật không tính): cùng bộ luật thì cùng kết quả, và lần chấm lại không được đếm cho gợi ý 3.",
-  projector: "Chế độ chiếu: kết quả chỉ hiện trên màn này, không lưu sao và không lưu lần chấm.",
-  speaker: "Cô trực trạm vận hành",
-  diagnosisHeading: "Cô trực trạm vận hành xem lại đêm mẫu",
+  speaker: CONTROL_PAGE_VI.npcRole,
+  diagnosisHeading: `${CONTROL_PAGE_VI.npcRole} xem lại đêm mẫu`,
   /**
    * Rule 9: the praise names a skill read off the facts. Every 3-star grade caught each incident
    * on its own metric within its cap and kept each night to at most one false alarm (the first
@@ -330,15 +295,42 @@ export const CONTROL_GRADE_VI = {
       : "Em canh đủ ba tín hiệu: độ trễ, tỉ lệ từ chối và số chuỗi metric."),
   quiet:
     "Đêm mẫu không có chỗ nào cô phải nhắc. Đêm ẩn khác đêm mẫu, nên em thử đổi một luật rồi chấm lại.",
-} as const;
+} as const satisfies SimGradeCopy & Record<"win" | "quiet", unknown>;
+
+/** One star's evidence, from totals only (§5: "chỉ hiện tổng"). */
+export function evidence(totals: ControlTotals, star: StarNo): string {
+  const { nights, missed, worstTtd, worstMeanTtd, falseAlarms } = totals;
+  const hidden = nights > 1;
+  const scope = hidden ? `${nights} đêm ẩn` : "Đêm biến thể";
+  switch (star) {
+    case 1: {
+      const caught = `${scope}: bắt được ${totals.caught}/${totals.incidents} sự cố.`;
+      if (missed.length === 0) return caught;
+      const where = hidden ? "Chưa bắt được ở ít nhất một đêm" : "Chưa bắt được";
+      return `${caught} ${where}: ${missed.join(", ")}.`;
+    }
+    case 2: {
+      const each = INCIDENT_ORDER.filter((id) => id in worstTtd).map((id) => {
+        const ttd = worstTtd[id] ?? null;
+        return ttd === null
+          ? `${id} chưa bắt được`
+          : `${id} ${duration(ttd)} (hạn ${duration(CAPS[id])})`;
+      });
+      const head = `${scope}${hidden ? ", đêm chậm nhất của từng sự cố" : ""}: ${each.join("; ")}.`;
+      // A night's mean over the caught incidents only says little while one is missed.
+      if (missed.length > 0 || worstMeanTtd === null) return head;
+      const mean = hidden ? "Trung bình của đêm chậm nhất" : "Trung bình";
+      return `${head} ${mean}: ${duration(worstMeanTtd)} (hạn ${duration(MEAN)}).`;
+    }
+    case 3:
+      return hidden && falseAlarms > 0
+        ? `${scope}: ${integer(falseAlarms)} đợt báo động giả cộng lại; đêm nhiều nhất có ${integer(totals.worstFalse)}.`
+        : `${scope}: ${integer(falseAlarms)} đợt báo động giả.`;
+  }
+}
 
 /** The hint ladder (control-room.md §6, N16) and its gate (overview §4 rule 5). */
 export const CONTROL_HINTS_VI = {
-  heading: "Gợi ý",
-  lede: (star: number) => `Gợi ý cho sao ${star}, mở từng nấc khi bạn cần.`,
-  done: "Lần chấm gần nhất đủ 3 sao: không cần gợi ý nữa.",
-  open: (n: number) => `Mở gợi ý ${n}`,
-  label: (n: number) => (n === 3 ? "Gợi ý 3 (lời giải mẫu)" : `Gợi ý ${n}`),
   texts: [
     "Sự cố nào người dùng thấy mà máy chủ không báo lỗi?",
     "Trên bảng 14 ngày, xem hai cột đã tô đậm: Từ chối lớn nhất và Số chuỗi lớn nhất. Ngày nào chúng nhảy khỏi mức thường, và ngày đó cột 5xx có nhảy theo không?",
@@ -357,7 +349,6 @@ export const CONTROL_VARIANT_VI = {
   button: "Chạy đêm biến thể",
   pass: (star: number) => `Đạt sao ${star} trên đêm biến thể.`,
   fail: (star: number) => `Chưa đạt sao ${star} trên đêm biến thể. Sửa luật rồi chạy lại.`,
-  passedBefore: "Bạn đã qua bài biến thể.",
 } as const;
 
 /**
@@ -367,9 +358,6 @@ export const CONTROL_VARIANT_VI = {
  * backend/src, which imports no metrics or alerting library.
  */
 export const CONTROL_BACKSIDE_VI = {
-  open: "Lật mặt sau",
-  close: "Gập mặt sau",
-  heading: "Mặt sau: ngoài đời thật",
   lede: "Menu của màn này cố ý nhỏ để vừa 10 phút. Ngoài đời, người trực dựng báo động theo mấy ý dưới đây.",
   burnHeading: "Báo động theo tốc độ đốt ngân sách lỗi",
   burn: [

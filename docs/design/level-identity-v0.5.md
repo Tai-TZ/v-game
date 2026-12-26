@@ -64,7 +64,7 @@ Phản hồi của chủ dự án: màn chơi còn quá nhiều chữ, "khác g�
 
 Chủ dự án lấy các hình isometric bấm được ở april-zhu.com/colorfigures-demo làm mẫu (máy giặt, máy pha cà phê, máy bán hàng...). Đã lấy:
 
-- **Chú thích hình** chữ đơn cách ở đầu: "Hình · Cỗ máy trợ lý — <tên level>".
+- **Chú thích hình** chữ đơn cách ở đầu: "Hình · Cỗ máy trợ lý: <tên level>".
 - **Nhãn callout**: thẻ chữ in hoa đóng khung trên đường dẫn tới từng món, hai hàng so le để không đè nhau; món phía trước của cặp tìm kiếm treo nhãn bên dưới. Ở chế độ Nhìn xuyên, nhãn đổi sang tên khối thật.
 - **Nhìn xuyên thật**: vỏ các món thành kính, lộ thứ bên trong: tờ câu hỏi, các trang sách, các mảnh do Lược dao cắt (số mảnh = số vết cắt + 1), sao trong Vòm Sao (sao được kéo sáng lên, đúng `top_k`), phiếu trong Tủ ngăn kéo, thẻ trong Lăng kính.
 - **Bong bóng tường thuật** ở dải phía trên cỗ máy ("Đang kéo đoạn…") và **tờ câu hỏi** trượt dọc băng chuyền tới món của bước vừa bấm, một lần rồi dừng. Trên màn hẹp, khung tự cuộn tới món đó.
@@ -77,7 +77,7 @@ Không lấy: chế độ "Turntable" (xoay liên tục, trái §1.2.6 cấm vò
 
 - Cỗ máy nằm trên cả hai cột (bàn thợ và cột Mở ca), rộng khoảng 1.070 px ở 1280×800 thay vì khoảng 700 px. Ở 100 % đã đọc được nhãn và chi tiết; nút phóng to vẫn còn.
 - Bàn thợ vẽ cỗ máy qua một portal vào vùng phía trên lưới hai cột, nên trạng thái (món đang mở, focus) vẫn nằm trong bàn thợ. Không có vùng đó thì cỗ máy vẽ tại chỗ như trước.
-- **Đánh đổi đã chấp nhận:** [workbench-v0.1](workbench-v0.1.md) §2.1 hứa nút Mở ca lên màn đầu ở 1280×800. Điều đó không còn đúng: Mở ca cách một lần cuộn, rồi cột bên phải dính lại khi cuộn nên nó luôn trong tầm mắt.
+- **Đánh đổi đã chấp nhận:** [workbench-v0.1](workbench-v0.1.md) §2.1 hứa nút Mở ca lên màn đầu ở 1280×800. Điều đó không còn đúng: Mở ca cách một lần cuộn, rồi cột bên phải dính lại khi cuộn nên nó luôn trong tầm mắt. Phiếu đoán mở sẵn (plan v0.7 Q2) dài hơn cột, nên nút dính ở đáy cột ([workbench-v0.1](workbench-v0.1.md) §19.1).
 
 ### 2.8 Cờ thế giới trên hiện trường
 

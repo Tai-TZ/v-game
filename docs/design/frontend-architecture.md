@@ -3,6 +3,7 @@
 - **Ngày:** 2026-10-07 · **Chủ sở hữu file:** coder.
 - **Sửa 2026-10-08:** thêm §8 (luật trực quan hoá, [roadmap-v0.4](roadmap-v0.4.md) N23); §1–§7 giữ nguyên.
 - **Sửa 2026-10-09 (v0.4, bộ nhân vật):** §1 thêm `scene/cast.ts` và `public/models/cast.json`; §3 cập nhật draw call, tam giác và mức chặn.
+- **Sửa 2026-12-24:** thêm §4.1 (màn mô phỏng dùng chung khung).
 - **Nguồn:** [build-brief-v0.1.md](build-brief-v0.1.md), [art-direction.md](art-direction.md).
 
 ## 1. Sơ đồ module
@@ -101,6 +102,26 @@ cần sort) thì hạ một bậc 2 → 1,5 → 1. (Brief §5 ghi drei; lệch c
 4. `scene/campus.ts`: viết `buildX(pal, look)` theo quy ước §5.0 (dùng `paint(pal)` và `merge`; `look` là `SiteLook`, campus-scene v0.3 §13.5).
 5. `useCampusGeometry.ts` + `CampusScene.tsx`: thêm nhóm (một draw call); cập nhật
    `sceneBudget`. `labels.ts`: neo nhãn. `zones/ui.tsx`: màu thanh khu.
+
+### 4.1 Thêm một màn mô phỏng (0 lời gọi, thêm 2026-12-24)
+
+Mỗi màn mô phỏng là một chunk lazy riêng. Khung trang, nút chấm, thang gợi ý và mặt sau dùng chung ở
+`features/ops/`; thư mục của màn chỉ giữ mô hình, nội dung, chữ và hình riêng của nó.
+
+| Mảnh | Việc nó làm |
+|---|---|
+| `SimPage` | Khung trang: tên màn, tem "Mô phỏng", Hiện trường, thẻ Mục tiêu (điều kiện sao đọc được trước lần chấm đầu) |
+| `SimSection` | Một bước của trang. `strip`: số của mẫu dính ở chân màn hình điện thoại khi đang chỉnh núm |
+| `Toy`, `Choice`, `Slider` (`SimKnobs`) | Nhóm núm, một lựa chọn, một con số |
+| `useSim` | Chấm, thang gợi ý, bài biến thể, lưu sao; chế độ chiếu chấm trong bộ nhớ, không đọc không ghi trình duyệt |
+| `SimGrading`, `SimAfter` | Nút chấm và bảng kết quả; sau lần chấm đầu là thang gợi ý và mặt sau |
+| `simCopy.ts` | Chữ mọi màn dùng chung. `copy.ts` của màn chỉ thêm chữ riêng |
+
+1. Kịch bản ở `docs/content/scenarios/`, màn trong `zones.json` rồi `uv run vgame-export-content`.
+2. `sim-routes.ts` (id, khu, tên) và `levels.ts` (chép từ `zones.json`; `levels.test.ts` giữ hai nơi khớp nhau).
+3. Trang trong `features/<màn>/`, nối vào `SIM_PAGES` ở `routes/play-level.tsx`.
+4. `scripts/check-bundle.mjs`: thư mục vào `SIM_DIRS`, trang vào `OPS_ENTRIES` (mỗi trang ≤ 60 kB gzip).
+5. Thêm trang vào bảng `PAGES` của `SimPage.test.tsx`; có `strip` thì thêm vào `e2e/sim-strip.spec.ts`.
 
 ## 5. Thêm một theme
 

@@ -39,11 +39,11 @@ export const TRIGGER_VI = (trigger: Trigger): string =>
 export const PAGE_VI = {
   stampNote:
     "0 lời gọi AI: trang này đếm token và xem mỗi lượt gửi còn chứa thông tin nào. Nó không đoán model sẽ viết gì.",
-  sceneHeading: "Hiện trường",
   story:
     "Tối thứ Bảy, sân khấu chợ đêm dựng xong ở Sân A tối om. Lúc trò chuyện với trợ lý, cô chủ quầy đã đính chính: chuyển sang Sân B. Nhưng cuộc trò chuyện dài 30 lượt phải nén bớt cho vừa thùng, và máy ép chỉ ghi lại quyết định đầu, bỏ mất lời đính chính.",
   npc: "Cô chủ quầy",
   npcLine: `Thùng có ${integer(CAP)} chỗ thôi em. Nhét cả buổi tám chuyện vào thì lấy đâu ra chỗ cho lời chị dặn?`,
+  gradedOn: `${N} buổi ẩn, khác buổi mẫu`,
 } as const;
 
 export const KNOBS_VI = {
@@ -102,31 +102,26 @@ export const ANSWERS_VI = {
   lostFact: "Thông tin cần cho câu này không còn trong thùng.",
   lostFile: "Tệp đã dán không còn nguyên văn trong thùng.",
   count: (right: number, total: number) => `${right}/${total} câu còn đủ thông tin để trả lời.`,
+  strip: (right: number, total: number, cost: number) =>
+    `${right}/${total} câu còn đủ thông tin · ${integer(cost)} token quy đổi`,
 } as const;
 
 export const GRADE_VI = {
-  heading: "Chấm sao",
   lede: `Sao chấm trên ${N} buổi trò chuyện ẩn: lời dặn rơi vào lượt khác, tệp dán khác cỡ và khác thứ tự. Chấm bao nhiêu lần cũng được, 0 lời gọi.`,
   button: `Chấm trên ${N} buổi ẩn`,
   resultHeading: `Kết quả trên ${N} buổi ẩn`,
   note: "Ở đây chỉ hiện số tổng, không nói câu nào của buổi nào.",
-  stars: (n: number) => `${n}/3 sao`,
-  star: (n: number) => `Sao ${n}`,
-  pass: "Đạt",
-  fail: "Chưa đạt",
   rules: [
     "Câu nào cần trí nhớ cũng còn đủ thông tin trong thùng, và là thông tin mới nhất.",
     `Trung bình mỗi buổi tốn không quá ${integer(STAR_RULES.maxCost)} token quy đổi.`,
     `Lượt đầy nhất không quá ${STAR_RULES.maxPeak}% thùng, để còn chỗ cho câu trả lời và một tệp dán bất ngờ.`,
   ],
-  needsS1: "Chỉ tính khi có sao 1.",
-  metNeedsS1: "Điều kiện đã đạt, nhưng sao này chỉ tính khi có sao 1.",
   sampleOnly: (stars: string) =>
     `${stars} đạt trên buổi mẫu nhưng chưa đạt trên các buổi ẩn: lời dặn và tệp dán nằm ở chỗ khác.`,
   stale: "Kết quả của lần chỉnh trước. Chấm lại để xem lần chỉnh mới.",
   regrade: "Cách chỉnh này đã chấm rồi: kết quả giống hệt, và không được đếm cho gợi ý 3.",
-  projector: "Chế độ chiếu: không lưu sao và không lưu lần chấm.",
-  win: "Cả ba buổi đều qua: ghi chú giữ đúng thứ còn cần, đính chính thay chỗ tin cũ, và máy chỉ nén khi thùng gần đầy nên phần đầu vẫn nằm trong cache.",
+  win: "Cả ba buổi đều qua. Ghi chú giữ đúng thứ còn cần, đính chính thay chỗ tin cũ, và máy chỉ nén khi thùng gần đầy nên phần đầu vẫn nằm trong cache.",
+  speaker: PAGE_VI.npc,
   diagnosisHeading: "Cô chủ quầy xem lại",
 } as const;
 
@@ -166,11 +161,6 @@ export function diagnosisText({ kind, fields = [], count = 0 }: Diagnosis): stri
 }
 
 export const HINTS_VI = {
-  heading: "Gợi ý",
-  lede: (star: number) => `Gợi ý cho sao ${star}, mở từng nấc khi bạn cần.`,
-  done: "Lần chấm gần nhất đủ 3 sao: không cần gợi ý nữa.",
-  open: (n: number) => `Mở gợi ý ${n}`,
-  label: (n: number) => (n === 3 ? "Gợi ý 3 (lời giải mẫu)" : `Gợi ý ${n}`),
   texts: [
     "Mở thùng của lượt 27. Trợ lý cần biết điều gì để trả lời câu đó, và lượt nào đã nói điều ấy?",
     `Có hai loại trí nhớ: lời dặn thì ghi chú giữ được, còn chi tiết trong tệp vừa dán ${FILE_GAP} lượt trước thì chỉ nguyên văn mới có. Sau đó so số lần nén khi đổi “Khi nào nén”.`,
@@ -188,42 +178,36 @@ export const VARIANT_VI = {
   button: "Chạy buổi biến thể",
   pass: (star: number) => `Đạt sao ${star} trên buổi biến thể.`,
   fail: (star: number) => `Chưa đạt sao ${star} trên buổi biến thể. Chỉnh lại rồi chạy tiếp.`,
-  passedBefore: "Bạn đã qua bài biến thể.",
 } as const;
 
 /** Provider facts were read in their public docs on 2026-12-24 (history-compaction.md §9). */
-export const BACKSIDE_VI = {
-  open: "Lật mặt sau",
-  close: "Gập mặt sau",
-  heading: "Mặt sau: ngoài đời thật",
-  sections: [
-    {
-      title: "Màn này đơn giản hoá gì",
-      lines: [
-        `Token quy đổi là quy ước của màn: đọc từ cache ${PRICE.cached.toLocaleString("vi-VN")}, đọc mới ${PRICE.fresh}, viết ra ${PRICE.written}. Tỉ lệ thật tuỳ hãng và model, và có nơi tính thêm phí khi ghi vào cache.`,
-        `Token được ước lượng bằng số ký tự chia 3. Mỗi lần gửi có sẵn ${SYSTEM_TOKENS} token hướng dẫn, mỗi lần tóm tắt có thêm ${SUMMARISE_TOKENS}. Câu trả lời của trợ lý chỉ tính khi nó thành lịch sử, vì cách chỉnh nào cũng tốn khoản đó như nhau.`,
-        "Bản tóm tắt ở đây luôn chép đúng loại ghi chú bạn chọn. Model thật có thể bỏ sót hoặc chép sai, và vẫn có thể trả lời sai dù thông tin nằm ngay trong thùng. Vì vậy ngoài đời phải thử bản tóm tắt bằng câu hỏi thật, như các câu ở màn này.",
-      ],
-    },
-    {
-      title: "Cache đọc từ đầu thùng",
-      lines: [
-        "Tài liệu của Claude và Gemini đều nói cache khớp theo phần đầu: đổi một chỗ thì từ đó trở đi phải đọc lại. Vì vậy hướng dẫn cố định đặt lên đầu, phần hay đổi đặt xuống cuối.",
-        `Tài liệu Gemini ghi mức tối thiểu để cache tự động là 4.096 token với các model liệt kê ở đó. Thùng ${integer(CAP)} token của màn này nhỏ hơn mức đó: nó được thu nhỏ để 30 lượt đã đủ tràn.`,
-      ],
-    },
-    {
-      title: "Nén tự động của nhà cung cấp",
-      lines: [
-        "API của Claude có tính năng compaction: máy chủ tóm tắt phần cũ rồi bỏ nó khỏi các lượt sau. Mức kích hoạt mặc định là 150.000 token đầu vào, đặt được từ 50.000 trở lên.",
-        "Bạn viết được chỉ dẫn riêng về điều phải giữ, và chỉ dẫn đó thay hẳn chỉ dẫn mặc định. Lần tóm tắt được tính tiền như một lần gọi nữa.",
-      ],
-    },
-    {
-      title: "V-Game thật",
-      lines: [
-        "Các màn chạy bằng AI của V-Game chưa có trò chuyện nhiều lượt, nên engine chưa có bước nén lịch sử.",
-      ],
-    },
-  ],
-} as const;
+export const BACKSIDE_VI = [
+  {
+    title: "Màn này đơn giản hoá gì",
+    lines: [
+      `Token quy đổi là quy ước của màn: đọc từ cache ${PRICE.cached.toLocaleString("vi-VN")}, đọc mới ${PRICE.fresh}, viết ra ${PRICE.written}. Tỉ lệ thật tuỳ hãng và model, và có nơi tính thêm phí khi ghi vào cache.`,
+      `Token được ước lượng bằng số ký tự chia 3. Mỗi lần gửi có sẵn ${SYSTEM_TOKENS} token hướng dẫn, mỗi lần tóm tắt có thêm ${SUMMARISE_TOKENS}. Câu trả lời của trợ lý chỉ tính khi nó thành lịch sử, vì cách chỉnh nào cũng tốn khoản đó như nhau.`,
+      "Bản tóm tắt ở đây luôn chép đúng loại ghi chú bạn chọn. Model thật có thể bỏ sót hoặc chép sai, và vẫn có thể trả lời sai dù thông tin nằm ngay trong thùng. Vì vậy ngoài đời phải thử bản tóm tắt bằng câu hỏi thật, như các câu ở màn này.",
+    ],
+  },
+  {
+    title: "Cache đọc từ đầu thùng",
+    lines: [
+      "Tài liệu của Claude và Gemini đều nói cache khớp theo phần đầu: đổi một chỗ thì từ đó trở đi phải đọc lại. Vì vậy hướng dẫn cố định đặt lên đầu, phần hay đổi đặt xuống cuối.",
+      `Tài liệu Gemini ghi mức tối thiểu để cache tự động là 4.096 token với các model liệt kê ở đó. Thùng ${integer(CAP)} token của màn này nhỏ hơn mức đó: nó được thu nhỏ để 30 lượt đã đủ tràn.`,
+    ],
+  },
+  {
+    title: "Nén tự động của nhà cung cấp",
+    lines: [
+      "API của Claude có tính năng compaction: máy chủ tóm tắt phần cũ rồi bỏ nó khỏi các lượt sau. Mức kích hoạt mặc định là 150.000 token đầu vào, đặt được từ 50.000 trở lên.",
+      "Bạn viết được chỉ dẫn riêng về điều phải giữ, và chỉ dẫn đó thay hẳn chỉ dẫn mặc định. Lần tóm tắt được tính tiền như một lần gọi nữa.",
+    ],
+  },
+  {
+    title: "V-Game thật",
+    lines: [
+      "Các màn chạy bằng AI của V-Game chưa có trò chuyện nhiều lượt, nên engine chưa có bước nén lịch sử.",
+    ],
+  },
+] as const;

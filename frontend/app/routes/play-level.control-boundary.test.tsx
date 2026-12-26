@@ -36,7 +36,7 @@ describe("the level route when the control room's chunk fails to load", () => {
     );
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Phòng điều khiển");
     expect(screen.getByRole("button", { name: "Tải lại trang" })).toBeTruthy();
-    expect(container.querySelector("[data-ops-control-page]")).toBeNull();
+    expect(container.querySelector("[data-sim-page]")).toBeNull();
     expect(quiet).toHaveBeenCalled();
   });
 });

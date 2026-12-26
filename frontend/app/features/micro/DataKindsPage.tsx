@@ -14,7 +14,14 @@ import {
   type SortGrade,
   type Verdict,
 } from "./dataKinds";
-import { CheckRow, GradeBox, MicroFrame, useStartOver, VerdictLine } from "./MicroFrame";
+import {
+  CheckRow,
+  GradeBox,
+  MicroFrame,
+  MissingLine,
+  useLessonControls,
+  VerdictLine,
+} from "./MicroFrame";
 
 /**
  * On top of the shared chip: a full-width cell, the place's name over its hint, left-aligned;
@@ -61,9 +68,9 @@ export function DataKindsPage() {
   const id = useId();
   const [picks, setPicks] = useState<Partial<Record<string, PlaceId>>>({});
   const [grade, setGrade] = useState<SortGrade | null>(null);
-  const { controls, startOver } = useStartOver<HTMLOListElement>();
+  const { controls, asked, goTo, startOver } = useLessonControls<HTMLOListElement>();
 
-  const ready = gradeSort(picks) !== null;
+  const left = CARDS.filter((card) => picks[card.id] === undefined);
   const gradeOf = (cardId: string) => grade?.cards.find((c) => c.id === cardId);
 
   return (
@@ -86,6 +93,7 @@ export function DataKindsPage() {
       <ol ref={controls} className="mt-8 space-y-4">
         {CARDS.map((card, index) => {
           const graded = gradeOf(card.id);
+          const missing = asked && left.includes(card);
           return (
             <li
               key={card.id}
@@ -93,7 +101,10 @@ export function DataKindsPage() {
               data-verdict={graded?.verdict}
               className="vg-card p-4"
             >
-              <fieldset disabled={grade !== null}>
+              <fieldset
+                disabled={grade !== null}
+                aria-describedby={missing ? `${id}-${card.id}-missing` : undefined}
+              >
                 <legend className="font-semibold">
                   <span className="text-fg-muted tabular-nums">{index + 1}.</span> {card.text}
                 </legend>
@@ -120,6 +131,11 @@ export function DataKindsPage() {
                     </label>
                   ))}
                 </div>
+                {missing && (
+                  <MissingLine id={`${id}-${card.id}-missing`}>
+                    Chưa chọn nơi cho thẻ này.
+                  </MissingLine>
+                )}
               </fieldset>
               {graded && (
                 <VerdictLine right={graded.verdict === "right"}>
@@ -181,8 +197,9 @@ export function DataKindsPage() {
       ) : (
         <CheckRow
           lesson={DATA_KINDS}
-          left={ready ? null : `Còn ${CARDS.length - Object.keys(picks).length} thẻ chưa xếp.`}
+          left={left.length > 0 ? `Còn ${left.length} thẻ chưa xếp.` : null}
           onCheck={() => setGrade(gradeSort(picks))}
+          onEarly={() => goTo(`[data-card="${left[0]?.id}"] input`)}
         />
       )}
     </MicroFrame>

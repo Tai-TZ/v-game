@@ -59,11 +59,18 @@ jobs:
       - run: uv run mypy src tests
       - run: uv run pytest -q
 
-  e2e:
-    name: End-to-end tests
+  # The suite is 90 minutes of browser time and one runner took 24 of its 30 minutes, so it runs
+  # in four parts at once: 7 minutes for the longest.
+  e2e-part:
+    name: Browser tests (${{ matrix.part }} of 4)
     needs: frontend
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      # A failure in one part does not hide what the others would say.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: frontend
@@ -79,17 +86,33 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run build
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/4
       # `uses` steps ignore defaults.run, so paths are relative to the repo root.
       - if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: |
             frontend/playwright-report/
             frontend/test-results/
           retention-days: 14
           if-no-files-found: ignore
+
+  # Vercel holds production until a check with this exact name is green (docs/deploy.md). It runs
+  # even when a part failed or was cancelled: a skipped check would read as a passed one.
+  e2e:
+    name: End-to-end tests
+    needs: e2e-part
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Every part passed
+        env:
+          RESULT: ${{ needs.e2e-part.result }}
+        run: |
+          echo "Browser tests: $RESULT"
+          test "$RESULT" = success
 
   brand-isolation:
     name: Brand isolation

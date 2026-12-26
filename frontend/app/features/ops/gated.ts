@@ -19,7 +19,7 @@ export function gated(s1: boolean, raw: GatedGrade["raw"]): GatedGrade {
   return { stars: (Number(s1) + Number(s2) + Number(s3)) as GatedGrade["stars"], s1, s2, s3, raw };
 }
 
-export const starOf = (grade: GatedGrade, star: StarNo): boolean =>
+export const starOf = (grade: Pick<GatedGrade, "s1" | "s2" | "s3">, star: StarNo): boolean =>
   star === 1 ? grade.s1 : star === 2 ? grade.s2 : grade.s3;
 
 /** A star's own condition, whether or not star 1 lets it count. */

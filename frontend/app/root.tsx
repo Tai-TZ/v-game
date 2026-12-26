@@ -1,5 +1,6 @@
 import {
   isRouteErrorResponse,
+  Link,
   Links,
   Meta,
   Outlet,
@@ -11,6 +12,7 @@ import {
 import type { Route } from "./+types/root";
 import "./app.css";
 import { LoadingMaquette } from "./components/LoadingMaquette";
+import { buttonClass } from "./components/ui/button";
 import { themeBootstrapScript } from "./features/theme/bootstrap";
 import { loadThemeCatalog } from "./features/theme/catalog.server";
 import { ThemeProvider } from "./features/theme/context";
@@ -28,12 +30,25 @@ export async function loader() {
   };
 }
 
-export const meta: Route.MetaFunction = () => [
-  { title: "V-Game — Học AI thực chiến bằng cách chơi" },
+/**
+ * That data never changes while the app runs. Saying so keeps a prefetching link from asking for
+ * "<page>.data" as well, which no level has: production answers it with the whole fallback page.
+ */
+export const shouldRevalidate = () => false;
+
+const isNotFound = (error: unknown) => isRouteErrorResponse(error) && error.status === 404;
+const errorTitle = (error: unknown) =>
+  isNotFound(error) ? "Không tìm thấy trang" : "Đã có lỗi xảy ra";
+
+// `error` is what the ErrorBoundary below shows, if it shows: the tab then carries its heading.
+export const meta: Route.MetaFunction = ({ error }) => [
+  {
+    title: error ? `${errorTitle(error)} · V-Game` : "V-Game · Học AI thực chiến bằng cách chơi",
+  },
   {
     name: "description",
     content:
-      "Trò chơi học tập cho người học AI: lắp agent, chạy thật trên câu hỏi của người dùng và lần theo dấu vết để hiểu vì sao nó đúng hay sai.",
+      "Trò chơi học AI trên trình duyệt: lắp agent và chạy thật trên câu hỏi của NPC, hoặc chỉnh một hệ thống mô phỏng, rồi tìm ra vì sao nó đúng hay sai.",
   },
 ];
 
@@ -116,22 +131,29 @@ export function HydrateFallback() {
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  const notFound = isRouteErrorResponse(error) && error.status === 404;
-  const title = notFound ? "Không tìm thấy trang" : "Đã có lỗi xảy ra";
+  const notFound = isNotFound(error);
   const detail = notFound
     ? "Đường dẫn này không tồn tại hoặc đã được đổi."
     : "Trang không tải được. Tải lại trang hoặc quay về trang chủ.";
 
   return (
     <main className="mx-auto grid min-h-dvh max-w-xl content-center gap-4 px-6">
-      <h1 className="font-display text-3xl font-bold">{title}</h1>
+      <h1 className="vg-page-title">{errorTitle(error)}</h1>
       <p className="text-fg-muted">{detail}</p>
       {import.meta.env.DEV && error instanceof Error && (
         <pre className="overflow-x-auto rounded-sm bg-subtle p-4 text-xs">{error.stack}</pre>
       )}
-      <a href="/" className="font-semibold text-brand underline underline-offset-4">
-        Về trang chủ
-      </a>
+      <div className="mt-2 flex flex-wrap gap-3">
+        {notFound && (
+          <Link to="/play" prefetch="intent" className={buttonClass()}>
+            Vào khuôn viên
+          </Link>
+        )}
+        {/* A plain link: after a failed load the page needs a fresh copy of the app. */}
+        <a href="/" className={buttonClass(notFound ? "secondary" : "primary")}>
+          Về trang chủ
+        </a>
+      </div>
     </main>
   );
 }

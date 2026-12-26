@@ -301,7 +301,7 @@ function Editing({
                 Chạy lại
               </button>
             )}
-            <button type="button" onClick={onEdit} className={buttonClass("quiet")}>
+            <button type="button" onClick={onEdit} className={buttonClass("trailing")}>
               Chỉnh cấu hình
             </button>
           </div>
@@ -375,7 +375,7 @@ function Editing({
                 </button>
               )}
               {request.error.backLink && (
-                <ProjectorLink to={backTo} className={buttonClass("quiet")}>
+                <ProjectorLink to={backTo} className={buttonClass("trailing")}>
                   {BACK_TO_LEVELS}
                 </ProjectorLink>
               )}
@@ -387,10 +387,9 @@ function Editing({
       {/* Open by default (plan v0.7 Q2): predicting before a run is the step the evidence backs
           (Mayer & Johnson 2010; Crouch 2004), still optional and one tap to fold away. It was
           collapsed to keep Mở ca on the first screen at 1280x800 (§2.1), which the full-width
-          machine already gave up (level-identity §2.7); once the aside sticks, Mở ca is still in
-          view at 1280x800 with the slip open, W1's included. Locked while the graph is out:
-          the slip leaves with this run. On the projector the room guesses by show of hands
-          instead (R4): HandRaise. */}
+          machine already gave up (level-identity §2.7); the dock below keeps it in view once the
+          aside sticks. Locked while the graph is out: the slip leaves with this run. On the
+          projector the room guesses by show of hands instead (R4): HandRaise. */}
       <details open className="min-w-0 chieu:hidden">
         <summary className="min-h-11 cursor-pointer list-none text-sm font-semibold underline underline-offset-4">
           Đoán trước khi mở ca
@@ -407,24 +406,32 @@ function Editing({
           <p className="mt-1 text-sm">{PROJECTOR_VI.wakingNote}</p>
         </div>
       )}
-      <QuotaLines quota={quota} />
-
-      <button
-        id="wb-open-button"
-        type="button"
-        onClick={quota.mode === "recorded" ? onRecorded : onOpen}
-        disabled={sending}
-        aria-busy={sending}
-        className={buttonClass("primary", "w-full")}
+      {/* At the foot of the column from lg, where the column scrolls on its own: the open slip is
+          taller than it, and Mở ca sat 355 px under the fold of a 1280x800 laptop. It reaches over
+          the column's 4 px padding, so the slip and its focus rings never show around it. */}
+      <div
+        data-open-dock=""
+        className="space-y-4 lg:sticky lg:-bottom-1 lg:z-10 lg:-mx-1 lg:border-t lg:border-line lg:bg-canvas lg:px-1 lg:py-3 chieu:lg:static chieu:lg:border-0 chieu:lg:py-0"
       >
-        {sending
-          ? "Đang gửi cấu hình…"
-          : quota.mode === "shift"
-            ? "Mở ca"
-            : quota.mode === "sample"
-              ? QUOTA_VI.sampleButton
-              : RECORDED_VI.open}
-      </button>
+        <QuotaLines quota={quota} />
+
+        <button
+          id="wb-open-button"
+          type="button"
+          onClick={quota.mode === "recorded" ? onRecorded : onOpen}
+          disabled={sending}
+          aria-busy={sending}
+          className={buttonClass("primary", "w-full")}
+        >
+          {sending
+            ? "Đang gửi cấu hình…"
+            : quota.mode === "shift"
+              ? "Mở ca"
+              : quota.mode === "sample"
+                ? QUOTA_VI.sampleButton
+                : RECORDED_VI.open}
+        </button>
+      </div>
 
       {/* Only before the player's own first run: after that the bench has something truer to
           show than the starter's log, and a second "watch a run" button competes with it. With

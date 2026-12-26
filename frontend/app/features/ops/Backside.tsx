@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 
 import { LATENCY, type OpsConfig } from "./config";
 import { BACKSIDE_VI, seconds } from "./copy";
+import { SimBackside } from "./SimBackside";
 
 type Row = keyof typeof BACKSIDE_VI.rows;
 const ROWS: readonly Row[] = ["warmup", "fallback", "retry", "limits", "limit", "breaker", "queue"];
@@ -46,13 +47,10 @@ export function yours(config: OpsConfig, row: Row): string {
  * The learner's column, not the reference solution: the backside opens after the first grade,
  * and the reference is hint 3's, behind its gate.
  */
-export function Backside({ id, config }: { id: string; config: OpsConfig }): ReactElement {
+export function Backside({ config }: { config: OpsConfig }): ReactElement {
   const s = (ms: number) => seconds(ms).replace(/,0$/, "");
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} data-ops-backside="" className="mt-4">
-      <h2 id={`${id}-heading`} className="text-lg font-semibold">
-        {BACKSIDE_VI.heading}
-      </h2>
+    <SimBackside>
       <p className="mt-1 max-w-prose text-sm">{BACKSIDE_VI.lede}</p>
 
       <table className="mt-4 w-full max-w-4xl table-fixed border-collapse text-sm">
@@ -73,7 +71,7 @@ export function Backside({ id, config }: { id: string; config: OpsConfig }): Rea
         <tbody>
           {ROWS.map((row) => (
             <tr key={row} data-ops-backside-row={row} className="border-b border-line align-top">
-              <th scope="row" className="py-2 pr-2 text-left font-medium break-words">
+              <th scope="row" className="py-2 pr-2 text-left font-semibold break-words">
                 {BACKSIDE_VI.rows[row].name}
               </th>
               <td className="px-2 py-2 break-words">{yours(config, row)}</td>
@@ -104,6 +102,6 @@ export function Backside({ id, config }: { id: string; config: OpsConfig }): Rea
           s(LATENCY.fallback.maxMs),
         )}
       </p>
-    </section>
+    </SimBackside>
   );
 }

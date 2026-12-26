@@ -503,7 +503,7 @@ Gốc ở chân, mặt hướng `+z` cục bộ (`rotation.y = heading` của `m
 |---|---|
 | Vòng tương tác (`D-ring`) | `RingGeometry(0.55, 0.66, 40)` nằm ngang, `y = 0.052`, `MeshBasicMaterial({ color: player })` đục. Đặt tại điểm tương tác gần nhất (`NPC_SPOT` hoặc `site.door`) khi người chơi trong `INTERACT_RADIUS`; ẩn khi không có. |
 | Huy hiệu "!" (DOM) | neo thế giới `(NPC_SPOT.x, 1.85, NPC_SPOT.z)`. Hộp `28×28`, `grid size-7 place-items-center rounded-md border-2 border-edge bg-accent text-on-brand text-lg font-bold leading-none`. Ban ngày viền `edge`; ban đêm (`[data-sky="night"] [data-badge]` trong `app.css`) viền `surface`, vì `accent` trên đường ban đêm chỉ 1.1:1 và viền `edge` gần như chìm vào trời đêm (khoảng 1:1). Chỉ hiện khi chưa gặp cô Lan trong phiên. Không nhảy, không nhấp nháy. |
-| Nhãn khu (DOM) | neo: Thư viện `(−8.5, 4.1, 2.0)`, Tháp canh `(8.8, 6.95, 1.7)`, Chợ `(0, 3.6, 7.6)`. Chữ: `zone.name` (API; nếu chưa có thì dùng tên trong §4) + `" · "` + `"Đang mở"` (`text-success font-semibold`) hoặc `"Sắp mở"` (`text-fg-muted font-medium`). Hộp `rounded-md border-2 border-edge bg-surface px-2 py-1 text-xs font-semibold text-fg whitespace-nowrap`. Landmark không có nhãn (không tương tác). |
+| Nhãn khu (DOM) | neo: Thư viện `(−8.5, 4.1, 2.0)`, Tháp canh `(8.8, 6.95, 1.7)`, Chợ `(0, 3.6, 7.6)`. Chữ: `zone.name` (API; nếu chưa có thì dùng tên trong §4) + `" · "` + `"Đang mở"` (`text-success font-semibold`) hoặc `"Sắp mở"` (`text-fg-muted font-semibold`). Hộp `rounded-md border-2 border-edge bg-surface px-2 py-1 text-xs font-semibold text-fg whitespace-nowrap`. Landmark không có nhãn (không tương tác). |
 | Lớp DOM thế giới | một `div` `pointer-events-none absolute inset-0 z-10`, `aria-hidden="true"`. Mỗi phần tử đặt bằng `el.style.transform = translate3d(px, py, 0) translate(−50%, −100%)` qua ref (CSSOM, hợp CSP), chỉ cập nhật trong frame đã có render (khi camera đổi). Ở follow mode, ẩn phần tử có neo nằm ngoài màn hình quá 24 px. |
 
 ---
@@ -592,7 +592,7 @@ Vòng lặp duy nhất được phép là khối logo đang chờ trong màn ch�
 | Hạng mục | Giá trị |
 |---|---|
 | Font | `font-sans` (font của theme) |
-| Thang chữ | 12 (`text-xs`: nhãn, chip), 14 (`text-sm`: nút, gợi ý, tóm tắt), 16 (`text-base`: lời thoại), 18 (`text-lg`: tên khu trong thẻ), 30/36 (`text-3xl sm:text-4xl`: h1 trang khu). Đậm: 400 thân, 600 nút và nhãn, 700 tiêu đề |
+| Thang chữ | 12 (`text-xs`: nhãn, chip), 14 (`text-sm`: nút, gợi ý, tóm tắt), 16 (`text-base`: lời thoại), 18 (`text-lg`: tên khu trong thẻ), 30/36 (`text-3xl sm:text-4xl`: h1 trang khu). Đậm: 400 thân, 600 nút và nhãn, 700 tiêu đề; không dùng 500 (sửa 2026-12-24). Tên trang và tên màn dùng `vg-page-title` |
 | Khoảng cách | bội số 4/8: lề ngoài `16` (mobile) / `24` (`lg`), padding panel `16` / `20`, gap `8`, `12`, `16` |
 | Bo góc | `rounded-sm` cho nút, chip, nhãn, huy hiệu; `rounded-md` cho panel, sheet, thẻ |
 | Độ nổi | viền, không bóng: panel trên cảnh dùng `bg-surface border border-line-strong`; thẻ trong trang dùng `border-line` |
@@ -600,6 +600,8 @@ Vòng lặp duy nhất được phép là khối logo đang chờ trong màn ch�
 | Lớp phủ modal | `bg-ink/20` (token có alpha), click vào thì đóng |
 | Focus | luật toàn cục `:focus-visible` (2 px `brand`, offset 2 px) đã có. `brand` trên trời: 7.0:1 / 5.35:1. Sửa 2026-10-09 (§14): điều khiển nằm trên cảnh (`.on-scene` và con trực tiếp: cụm nút trên, khung cảnh) dùng vòng `surface` khi `data-sky="night"`; nút Góc nhìn dùng vòng `brand` lõm vào trong (offset -4 px), luôn nằm trên `surface` |
 | Vùng chạm | mọi nút `h-11` (44 px) và `min-w-11`; gợi ý tương tác `h-12`; dòng trong danh sách khu `min-h-12` |
+| Nút chỉ có hình | tên hiện ngay khi rê chuột hoặc Tab tới, kèm phím tắt nếu có: `Tip` (`components/ui/Tip.tsx`), không dùng `title`. Chữ trùng `aria-label`; phím tắt khai thêm `aria-keyshortcuts` (thêm 2026-12-25) |
+| Nút "Kiểm tra" của bài khởi động | luôn bấm được. Còn thiếu thì không chấm: nhảy tới thẻ thiếu đầu tiên và ghi "Chưa chọn…" ở mọi thẻ thiếu (`CheckRow`, `MissingLine`, thêm 2026-12-25) |
 | z-index | canvas `z-0` → nhãn thế giới `z-10` → cụm nút `z-20` → gợi ý, panel `z-30` → lớp phủ + hội thoại `z-40` → danh sách khu `z-50` |
 
 Lưu ý cho coder: `ThemeToggle` hiện `h-10` (40 px) và nền trong suốt. Trên `/play` cần biến thể `h-11 bg-surface border-line-strong`, và dưới 640 px chỉ hiện icon (tên theme vẫn có trong `sr-only`).
@@ -657,7 +659,7 @@ Khi nói chuyện: bottom sheet thay chỗ gợi ý; insetBottom = chiều cao s
 **Thẻ khu** (dữ liệu `GET /api/zones`):
 - Dòng tiêu đề: `zone.name` (`text-lg font-bold`) + trạng thái cùng hàng chữ (`text-sm`, "Đang mở" `text-success font-semibold` / "Sắp mở" `text-fg-muted`).
 - `zone.summary`: `mt-2 text-sm text-fg-muted`.
-- Khái niệm: `ul mt-3 flex flex-wrap gap-2`, mỗi mục `rounded-sm border border-line px-2 py-1 text-xs font-medium text-fg`. Thẻ chữ nhật có viền, không nền pastel, không bo tròn kiểu viên thuốc.
+- Khái niệm: `ul mt-3 flex flex-wrap gap-2`, mỗi mục `rounded-sm border border-line px-2 py-1 text-xs text-fg`. Thẻ chữ nhật có viền, không nền pastel, không bo tròn kiểu viên thuốc.
 - Số màn: `mt-3 text-sm text-fg-muted`, dạng "3 màn".
 - Thanh màu khu 24×4 px phía trên tên: `bg-brand` (library), `bg-ink` (watchtower), `bg-accent` (market). Ánh xạ này trùng màu mái trong manifest của cả hai theme đang có.
 
@@ -726,7 +728,7 @@ Trang thường, không có canvas. Mẫu trang: **detail** (một khu + danh s�
 
 ### 9.2 Đầu trang khu
 
-- Thanh màu `h-[5px] w-12` theo ánh xạ khu (mục 8.4), cùng ngôn ngữ với `.section-heading` của trang chủ.
+- Thanh màu `h-[5px] w-12` theo ánh xạ khu (mục 8.4), cùng ngôn ngữ với `.section-heading` của trang chủ (dưới 640 px thanh nằm trên tiêu đề, từ 640 px nằm bên trái).
 - `h1` `mt-4 text-3xl font-bold tracking-tight sm:text-4xl`: `zone.name`.
 - Trạng thái cùng hàng chữ cạnh h1 ở `sm` trở lên, xuống dòng trên mobile (`text-sm`, màu như thẻ khu).
 - `p` `mt-3 max-w-prose text-lg text-fg-muted`: `zone.summary`.

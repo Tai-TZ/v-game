@@ -233,6 +233,11 @@
   background: var(--color-surface);
 }
 
+/* The one title of a page. */
+@utility vg-page-title {
+  @apply font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight;
+}
+
 @layer base {
   /* Safe fallbacks in case a theme stylesheet fails to load. */
   :root {
@@ -369,18 +374,33 @@
 }
 
 @layer components {
-  /* Section marker: a short accent bar before the heading. */
+  /*
+   * Section marker: a short accent bar before the heading. On a phone it stands above, as on a zone
+   * page (art §9.2): beside the text it took 64 px and wrapped a short heading over three lines.
+   */
   .section-heading {
     display: flex;
-    align-items: center;
-    gap: 1rem;
+    flex-direction: column;
+    gap: 0.75rem;
   }
 
   .section-heading::before {
     content: "";
-    flex: 0 0 3rem;
+    width: 3rem;
     height: 5px;
     background: var(--color-accent);
+  }
+
+  @media (width >= 40rem) {
+    .section-heading {
+      flex-direction: row;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    .section-heading::before {
+      flex: none;
+    }
   }
 
   .footer-skyline {

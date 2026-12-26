@@ -48,14 +48,24 @@ describe("the three-kinds micro lesson", () => {
     for (const p of PLACES) expect(key.textContent).toContain(p.full);
   });
 
-  it("holds the check until every card has a place, and says how many are left", () => {
+  it("says how many cards are left, and takes an early check to the first of them", () => {
     show();
-    expect((check() as HTMLButtonElement).disabled).toBe(true);
     expect(document.body.textContent).toContain(`Còn ${CARDS.length} thẻ chưa xếp.`);
-    pick(CARDS[0]?.id ?? "", "kho_vector");
-    expect(document.body.textContent).toContain(`Còn ${CARDS.length - 1} thẻ chưa xếp.`);
-    pickAll();
-    expect((check() as HTMLButtonElement).disabled).toBe(false);
+    const third = CARDS[2]?.id ?? "";
+    for (const c of CARDS) if (c.id !== third) pick(c.id, c.place);
+    expect(document.body.textContent).toContain("Còn 1 thẻ chưa xếp.");
+    expect(document.querySelector("[data-missing]")).toBeNull();
+    fireEvent.click(check());
+    expect(document.querySelector("[data-grade]")).toBeNull();
+    expect(document.querySelectorAll("[data-missing]")).toHaveLength(1);
+    expect(row(third).querySelector("[data-missing]")?.textContent).toBe(
+      "Chưa chọn nơi cho thẻ này.",
+    );
+    expect(document.activeElement).toBe(within(row(third)).getAllByRole("radio")[0]);
+    pick(third, "kho_vector");
+    expect(document.querySelector("[data-missing]")).toBeNull();
+    fireEvent.click(check());
+    expect(document.querySelector("[data-grade]")).not.toBeNull();
   });
 
   it("marks every card right when all are, and states the rule", () => {

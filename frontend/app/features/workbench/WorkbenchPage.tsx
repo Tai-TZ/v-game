@@ -97,9 +97,7 @@ export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () 
     case "not-found":
       return (
         <PageFrame back={back} backLabel={BACK_TO_LEVELS}>
-          <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
-            Không tìm thấy màn này
-          </h1>
+          <h1 className="vg-page-title">Không tìm thấy màn này</h1>
           <p className="mt-3 text-fg-muted">Đường dẫn không khớp màn nào của khu.</p>
           <ProjectorLink to={back} className={buttonClass("primary", "mt-8")}>
             {BACK_TO_LEVELS}
@@ -113,7 +111,7 @@ export function LevelPage({ data, onRetry }: { data: BenchPageData; onRetry: () 
             title="Chưa tải được màn này."
             onRetry={onRetry}
             back={
-              <ProjectorLink to={back} className={buttonClass("quiet")}>
+              <ProjectorLink to={back} className={buttonClass("trailing")}>
                 {BACK_TO_LEVELS}
               </ProjectorLink>
             }
@@ -980,7 +978,9 @@ export function WorkbenchPage({ env, starter, back }: { env: Env; starter: Bench
           aria-label="Mở ca và lượt chạy"
           // p-1 inside the scroll box keeps focus outlines (2 px + 2 px offset) unclipped; -m-1
           // keeps the content on the column edges.
-          className="self-start lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100dvh-3rem)] lg:overflow-y-auto lg:p-1 chieu:lg:static chieu:lg:m-0 chieu:lg:max-h-none chieu:lg:overflow-visible chieu:lg:p-0"
+          // The scroll padding is RunPanel's open dock at its tallest (four quota lines) and one
+          // chip, so no chip takes focus behind it.
+          className="self-start lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100dvh-3rem)] lg:scroll-pb-56 lg:overflow-y-auto lg:p-1 chieu:lg:static chieu:lg:m-0 chieu:lg:max-h-none chieu:lg:overflow-visible chieu:lg:p-0"
         >
           <RunPanel
             env={env}

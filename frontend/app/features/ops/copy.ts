@@ -1,6 +1,9 @@
 /** Vietnamese copy of Trạm vận hành's data layer. Sentence case, no em dashes. */
 
 import { MODEL } from "./config";
+import type { StarNo } from "./ladder";
+import type { Totals } from "./nights";
+import type { SimGradeCopy } from "./SimGrading";
 
 /** A simulated minute as the board shows it: 0 → "19:00". */
 export const minuteLabel = (minute: number): string => `19:${String(minute).padStart(2, "0")}`;
@@ -28,12 +31,12 @@ export const percent = (value: number): string => value.toFixed(1).replace(".", 
 /** The page around the board (rush-hour.md §3, §6). */
 export const PAGE_VI = {
   stampNote: "0 lời gọi AI: mọi con số đến từ một mô phỏng có seed chạy ngay trong trình duyệt.",
-  sceneHeading: "Hiện trường",
   story:
     "Câu hỏi về quy chế dồn về trợ lý tra cứu; riêng người chạy script cứ 2 giây hỏi một câu. Màn hình quầy tra cứu hiện đúng câu của engine:",
   screen: "Dịch vụ AI đang quá tải hoặc hết lượt hôm nay, lượt này không tính.",
   npc: { name: "Anh Tùng", role: "trực vận hành" },
   tung: "Máy không sập vì đông người. Máy sập vì ai cũng bấm lại cùng một lúc.",
+  gradedOn: "3 đêm ẩn, khác đêm mẫu",
   knobsHeading: "Bảng núm",
   knobsLede:
     "Kéo một núm là mô phỏng chạy lại ngay trên seed mẫu, 0 lời gọi. Lần chạy trước còn lại như bóng mờ để so.",
@@ -95,12 +98,13 @@ export const CARDS_VI = {
   p50: "P50 thời gian chờ",
   p95: "P95 thời gian chờ",
   p99: "P99 thời gian chờ",
-  tailNote: "câu được trả lời",
   calls: "Lời gọi provider",
   cap: (pct: string) => `${pct} % trần ngày 500 lời gọi`,
   before: (value: string) => `trước: ${value}`,
   live: (pct: string, p95: string, calls: number) =>
     `Đã chạy lại. Trả lời trong 20 s: ${pct} %. P95: ${p95} s. ${calls} lời gọi provider.`,
+  strip: (pct: string, p95: string, calls: number) =>
+    `${pct} % trả lời trong 20 s · P95 ${p95} s · ${calls} lời gọi`,
 } as const;
 
 /** The per-minute table (§6 Bảng theo phút). */
@@ -138,41 +142,25 @@ export const OVERLAY_VI = {
   ghost: "Mờ: lần chạy trước",
 } as const;
 
-/** Where a set of totals comes from: the three hidden nights together, or the variant night. */
-const scope = (nights: number) => (nights === 1 ? "Đêm biến thể" : `Cộng ${nights} đêm`);
-
 /** The grade on the hidden seeds (§7). Totals only: never a single hidden night's number. */
 export const GRADE_VI = {
-  heading: "Chấm sao",
   lede: "Sao chấm trên 3 đêm ẩn, không phải đêm mẫu. Các đêm ẩn có tải và lúc lỗi 503 rơi khác đêm mẫu, nên cấu hình phải đứng được trên cả ba. Chấm bao nhiêu lần cũng được, 0 lời gọi.",
   button: "Chấm trên 3 đêm ẩn",
   resultHeading: "Kết quả trên 3 đêm ẩn",
   note: "Các đêm ẩn có tải và thời điểm lỗi khác đêm mẫu. Sao chỉ tính khi đạt ở cả 3 đêm; ở đây chỉ hiện tổng của 3 đêm.",
-  stars: (n: number) => `${n}/3 sao`,
-  star: (n: number) => `Sao ${n}`,
-  pass: "Đạt",
-  fail: "Chưa đạt",
   rules: [
     "Ít nhất 90 % câu của sinh viên thường qua Cửa xoay được trả lời trong 20 s, ở mỗi đêm.",
     "Số lời gọi provider không quá 1,5 lần số câu được trả lời, và không phút nào quá 5 lần thử lại.",
     "Người chạy script nhận không quá 3 câu mỗi phút, và không sinh viên thường nào bị Cửa xoay chặn.",
   ],
-  evidence1: (nights: number, inTime: number, regular: number, pct: string) =>
-    `${scope(nights)}: ${inTime}/${regular} câu trả lời trong 20 s (${pct} %).`,
-  evidence2: (nights: number, calls: number, answered: number, ratio: string, worst: number) =>
-    `${scope(nights)}: ${calls} lời gọi cho ${answered} câu được trả lời (${ratio} lời gọi mỗi câu). Phút nhiều thử lại nhất: ${worst} lần.`,
-  evidence3: (rider: number, blocked: number) =>
-    `Phút người chạy script được trả lời nhiều nhất: ${rider} câu. Sinh viên thường bị Cửa xoay chặn: ${blocked}.`,
   lumpedPass: "Tính gộp thì đạt, nhưng ít nhất một đêm chưa đạt.",
-  needsS1: "Chỉ tính khi có sao 1.",
-  metNeedsS1: "Điều kiện đã đạt, nhưng sao này chỉ tính khi có sao 1.",
   sampleOnly: (stars: string) =>
     `${stars} đạt trên đêm mẫu. Đêm mẫu ổn nhưng các đêm ẩn thì không: lỗi và tải rơi vào lúc khác.`,
   stale: "Kết quả của cấu hình trước khi bạn chỉnh. Chấm lại để xem cấu hình mới.",
   regrade:
     "Cấu hình này đã chấm rồi: cùng cấu hình thì cùng kết quả, và lần chấm lại không được đếm cho gợi ý 3.",
-  projector: "Chế độ chiếu: kết quả chỉ hiện trên màn này, không lưu sao và không lưu lần chấm.",
-  diagnosisHeading: "Anh Tùng xem lại đêm mẫu",
+  speaker: PAGE_VI.npc.name,
+  diagnosisHeading: `${PAGE_VI.npc.name} xem lại đêm mẫu`,
   /**
    * Rule 9: the praise names a skill read off the facts. Every 3-star grade has no minute over 5
    * retries (star 2); only a config that respects retry-after is praised for it.
@@ -183,15 +171,28 @@ export const GRADE_VI = {
       : "Ba đêm ẩn đều qua, không phút nào quá 5 lần thử lại. Giữ số lần thử lại dưới mức bão là việc khó của người trực ca.",
   quiet:
     "Đêm mẫu không có dấu hiệu nào nổi lên. Đêm ẩn khác đêm mẫu, nên thử đổi một núm rồi chấm lại.",
-} as const;
+} as const satisfies SimGradeCopy & Record<"lumpedPass" | "win" | "quiet", unknown>;
+
+/** One star's evidence, from totals only (§7: "chỉ hiện tổng"). */
+export function evidence(totals: Totals, star: StarNo): string {
+  const { nights, calls, answered, regular, inTime } = totals;
+  const scope = nights === 1 ? "Đêm biến thể" : `Cộng ${nights} đêm`;
+  switch (star) {
+    case 1: {
+      const pct = percent(regular ? (100 * inTime) / regular : 100);
+      return `${scope}: ${inTime}/${regular} câu trả lời trong 20 s (${pct} %).`;
+    }
+    case 2: {
+      const ratio = (answered ? calls / answered : 0).toFixed(2).replace(".", ",");
+      return `${scope}: ${calls} lời gọi cho ${answered} câu được trả lời (${ratio} lời gọi mỗi câu). Phút nhiều thử lại nhất: ${totals.worstRetryMinute} lần.`;
+    }
+    case 3:
+      return `Phút người chạy script được trả lời nhiều nhất: ${totals.riderWorstMinute} câu. Sinh viên thường bị Cửa xoay chặn: ${totals.regularsBlocked}.`;
+  }
+}
 
 /** The hint ladder (§8, N16) and its gate (overview §4 rule 5). */
 export const HINTS_VI = {
-  heading: "Gợi ý",
-  lede: (star: number) => `Gợi ý cho sao ${star}, mở từng nấc khi bạn cần.`,
-  done: "Lần chấm gần nhất đủ 3 sao: không cần gợi ý nữa.",
-  open: (n: number) => `Mở gợi ý ${n}`,
-  label: (n: number) => (n === 3 ? "Gợi ý 3 (lời giải mẫu)" : `Gợi ý ${n}`),
   texts: [
     "Phút nào có nhiều 429 nhất? Ngay sau phút đó có chuyện gì?",
     "Trên bảng theo phút, so cột Thử lại với cột Câu tới (đã tô đậm): phút nào số lần thử lại vượt cả số câu tới, và phút đó đến ngay sau đợt 429 nào?",
@@ -210,14 +211,10 @@ export const VARIANT_VI = {
   button: "Chạy đêm biến thể",
   pass: (star: number) => `Đạt sao ${star} trên đêm biến thể.`,
   fail: (star: number) => `Chưa đạt sao ${star} trên đêm biến thể. Chỉnh núm rồi chạy lại.`,
-  passedBefore: "Bạn đã qua bài biến thể.",
 } as const;
 
 /** Lật mặt sau (§7 engine table, §9): the real engine beside the learner's own config. */
 export const BACKSIDE_VI = {
-  open: "Lật mặt sau",
-  close: "Gập mặt sau",
-  heading: "Mặt sau: ngoài đời thật",
   lede: "Cấu hình trên bảng núm không phải cấu hình của engine V-Game. Engine thật có ít núm hơn: ba núm cuối là phần một gateway production nên có, còn V-Game chưa cần ở quy mô một lớp.",
   caption: "Cấu hình của bạn đặt cạnh engine V-Game",
   knob: "Núm",

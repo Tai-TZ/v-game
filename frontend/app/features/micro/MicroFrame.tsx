@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 import { PageFrame } from "~/components/PageFrame";
 import { buttonClass } from "~/components/ui/button";
@@ -37,9 +37,7 @@ export function MicroFrame({
       <p className="mt-4 text-sm font-semibold text-fg-muted">
         Khởi động 2 phút · {lesson.zoneName}
       </p>
-      <h1 className="mt-1 font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
-        {lesson.title}
-      </h1>
+      <h1 className="mt-1 vg-page-title">{lesson.title}</h1>
       <p className="mt-3 max-w-prose text-lg text-fg-muted">{lead}</p>
       <p className="mt-2 max-w-prose text-sm text-fg-muted">
         Bài này không tốn lượt gọi AI và không tính sao. {how}
@@ -54,32 +52,52 @@ export function MicroFrame({
   );
 }
 
-/** Before the grade: the check waits for a complete answer (a half-done one is not graded). */
+/**
+ * Before the grade. A half-done answer is not graded, but the check is never locked: a locked
+ * one said how many were left and not which, on a page several phone screens long. Pressed early,
+ * it goes to the first thing left (`goTo` in useLessonControls).
+ */
 export function CheckRow({
   lesson,
   left,
   onCheck,
+  onEarly,
 }: {
   lesson: MicroLesson;
   /** What is still missing, or null once the answer is complete. */
   left: string | null;
   onCheck: () => void;
+  onEarly: () => void;
 }) {
+  const leftId = useId();
   return (
     <div className="mt-8 flex flex-wrap items-center gap-3">
       <button
         type="button"
-        disabled={left !== null}
-        onClick={onCheck}
+        aria-describedby={left === null ? undefined : leftId}
+        onClick={left === null ? onCheck : onEarly}
         className={buttonClass("primary")}
       >
         Kiểm tra
       </button>
-      {left !== null && <span className="text-sm text-fg-muted">{left}</span>}
-      <ProjectorLink to={levelHref(lesson)} className={buttonClass("quiet")}>
+      {left !== null && (
+        <span id={leftId} className="text-sm text-fg-muted">
+          {left}
+        </span>
+      )}
+      <ProjectorLink to={levelHref(lesson)} className={buttonClass("trailing")}>
         Vào màn {lesson.levelTitle}
       </ProjectorLink>
     </div>
+  );
+}
+
+/** Said where an answer is missing, once an early "Kiểm tra" has asked for it. */
+export function MissingLine({ id, children }: { id?: string; children: ReactNode }) {
+  return (
+    <p id={id} data-missing="" className="mt-3 text-sm text-danger">
+      {children}
+    </p>
   );
 }
 
@@ -140,15 +158,31 @@ export function VerdictLine({ right, children }: { right: boolean; children: Rea
 }
 
 /**
- * "Làm lại" unmounts the graded box that held focus: hand focus to the lesson's first control
- * instead of <body>, so the keyboard starts over where the lesson does. Call `startOver` after
- * resetting; the returned ref goes on the element that holds the lesson's controls.
+ * The lesson's controls, and the two times focus is put on one of them. The returned ref goes on
+ * the element that holds them.
+ *
+ * "Làm lại" unmounts the graded box that held focus: `startOver`, called after resetting, hands it
+ * to the first control instead of <body>, so the keyboard starts over where the lesson does.
+ * "Kiểm tra" pressed early: `goTo` moves to the first control still to use, and `asked` turns on,
+ * from when the page marks what is missing (MissingLine).
  */
-export function useStartOver<T extends HTMLElement>() {
+export function useLessonControls<T extends HTMLElement>() {
   const controls = useRef<T>(null);
   const [round, setRound] = useState(0);
+  const [asked, setAsked] = useState(false);
   useEffect(() => {
     if (round > 0) controls.current?.querySelector<HTMLElement>("input, button")?.focus();
   }, [round]);
-  return { controls, startOver: () => setRound((n) => n + 1) };
+  return {
+    controls,
+    asked,
+    goTo: (selector: string) => {
+      setAsked(true);
+      controls.current?.querySelector<HTMLElement>(selector)?.focus();
+    },
+    startOver: () => {
+      setAsked(false);
+      setRound((n) => n + 1);
+    },
+  };
 }

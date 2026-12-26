@@ -194,9 +194,7 @@ export function NotebookPage({ data, onRetry }: { data: NotebookData; onRetry: (
   const projector = useProjector().on;
   return (
     <PageFrame back="/play" backLabel={NOTEBOOK_COPY.back}>
-      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
-        {NOTEBOOK_COPY.title}
-      </h1>
+      <h1 className="vg-page-title">{NOTEBOOK_COPY.title}</h1>
       {projector ? (
         <p data-notebook-projector="" className="mt-3 max-w-prose text-lg text-fg-muted">
           {NOTEBOOK_COPY.projector}

@@ -160,7 +160,8 @@ flowchart LR
   Lỗi thì GitHub gửi email cho chủ repo.
 - **Chặn production khi CI đỏ (làm một lần trên Vercel):** Project → **Settings → Deployment
   Checks** → thêm các check của GitHub Actions `Frontend checks`, `End-to-end tests` và
-  `Brand isolation`. Vercel giữ bản production lại, chỉ gắn vào tên miền khi các check đó xanh.
+  `Brand isolation`. (`End-to-end tests` gộp kết quả bốn phần `Browser tests` chạy song song; đừng đổi
+  tên nó.) Vercel giữ bản production lại, chỉ gắn vào tên miền khi các check đó xanh.
   Nếu gói Hobby không có mục này thì luồng vẫn chạy, chỉ là Vercel deploy song song với CI.
   Khi trang thật vẫn hiện bản cũ sau merge, xem trạng thái `Vercel` của commit trên `main`: nếu ghi
   "Checks for Deployment have failed" thì bản mới đang bị giữ lại. Tháng 12/2026 bốn commit liên tiếp

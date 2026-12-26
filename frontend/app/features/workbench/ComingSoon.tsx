@@ -18,10 +18,8 @@ export function ComingSoon({
 }) {
   return (
     <PageFrame back={back} backLabel={BACK_TO_LEVELS}>
-      <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl sm:leading-tight">
-        {level.title}
-      </h1>
-      <p className="mt-2 text-sm font-medium text-fg-muted">Sắp mở</p>
+      <h1 className="vg-page-title">{level.title}</h1>
+      <p className="mt-2 text-sm font-semibold text-fg-muted">Sắp mở</p>
       <p className="mt-3 max-w-prose text-lg text-fg-muted">{level.brief}</p>
       <ProjectorLink to={back} className={buttonClass("primary", "mt-8")}>
         {BACK_TO_LEVELS}

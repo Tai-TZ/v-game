@@ -6,6 +6,7 @@
  * same way, as a night of its own.
  */
 
+import { starOf } from "../gated";
 import type { StarNo } from "../ladder";
 import {
   BUCKET_MIN,
@@ -86,9 +87,6 @@ export function totalsOf(nights: readonly NightScore[], g: Grade): ControlTotals
   };
 }
 
-export const starOf = (g: Pick<Grade, "s1" | "s2" | "s3">, star: StarNo): boolean =>
-  star === 1 ? g.s1 : star === 2 ? g.s2 : g.s3;
-
 /** The facts the 3-star praise may name (rule 9: praise names a skill read off the facts). */
 export interface PraiseFacts {
   /**
@@ -164,7 +162,7 @@ export function gradeNights(
   };
 }
 
-export interface ControlVariantRun {
+interface ControlVariantRun {
   star: StarNo;
   passed: boolean;
   totals: ControlTotals;

@@ -36,7 +36,7 @@ const serverDeps = (): string[] => {
 
 describe("Lật mặt sau", () => {
   it("lays out scenario §9, then V-Game, in that order", () => {
-    const { container } = render(<Backside id="side" />);
+    const { container } = render(<Backside />);
     expect([...container.querySelectorAll("h2, h3")].map((h) => h.textContent)).toEqual([
       "Mặt sau: ngoài đời thật",
       "Trông như bịa thường là lỗi dữ liệu",
@@ -70,7 +70,7 @@ describe("Lật mặt sau", () => {
   });
 
   it("says how Thư viện really takes data in, each line as the code has it", () => {
-    const { container } = render(<Backside id="side" />);
+    const { container } = render(<Backside />);
     const lines = [...container.querySelectorAll("[data-intake-vgame] li")].map(
       (li) => li.textContent,
     );

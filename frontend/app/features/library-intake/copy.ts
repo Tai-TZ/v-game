@@ -5,6 +5,8 @@
  */
 
 import type { LadderCopy, VariantCopy } from "../ops/HintLadder";
+import type { StarNo } from "../ops/ladder";
+import type { SimGradeCopy } from "../ops/SimGrading";
 import {
   SHORT_LIFELINE,
   WORKED_EXAMPLE,
@@ -16,6 +18,7 @@ import {
 } from "./config";
 import type { Field } from "./content";
 import type { Offence } from "./grade";
+import type { IntakeTotals } from "./graded";
 import type { LotOutcome } from "./lot";
 import type { Reason, StepDetail } from "./stations";
 
@@ -146,11 +149,6 @@ export const HINTS_VI = {
  */
 export function ladderCopy(first: { n: number; expired: boolean } | null | undefined): LadderCopy {
   return {
-    heading: "Gợi ý",
-    lede: (star) => `Gợi ý cho sao ${star}, mở từng nấc khi bạn cần.`,
-    done: "Lần chấm gần nhất đủ 3 sao: không cần gợi ý nữa.",
-    open: (n) => `Mở gợi ý ${n}`,
-    label: (n) => (n === 3 ? "Gợi ý 3 (lời giải mẫu)" : `Gợi ý ${n}`),
     texts: [
       first === undefined ? HINTS_VI.neutral : HINTS_VI.first(first?.n ?? null, first?.expired),
       HINTS_VI.second,
@@ -180,7 +178,6 @@ export const VARIANT_VI: VariantCopy & {
   heading: "Bài biến thể: một lô khác",
   body: () =>
     "Lô mới có 6 thông báo, tb-x01 đến tb-x06: một bản sạch, một bản ngắn mà sống còn, một bản hết hạn, một bản hỏng mã hóa, một bản trùng dạng NFD với một bản đã có trong kho, và một bản có dữ liệu cá nhân. Cho lô đi qua dây chuyền của chính bạn, không gợi ý: bản sạch và bản ngắn phải qua, bản có dữ liệu cá nhân qua sau khi che, ba bản còn lại phải bị chặn.",
-  passedBefore: "Bạn đã qua bài biến thể.",
   button: "Chạy lô biến thể",
   pass: () => "Cả 6 bản ra đúng như yêu cầu: lô biến thể đạt.",
   fail: () => "Lô biến thể chưa đạt: còn bản ra chưa đúng. Sửa dây chuyền rồi chạy lại.",
@@ -205,7 +202,6 @@ export const NPC_VI = {
 export const PAGE_VI = {
   stampNote:
     "0 lời gọi AI: dây chuyền và kho chạy ngay trong trình duyệt, còn cosine của mỗi câu với mỗi bản ghi đã được tính sẵn từ chỉ mục.",
-  sceneHeading: "Hiện trường",
   story:
     "Phòng đào tạo vừa gửi 30 thông báo cho năm học 2026–2027. Bống nạp hết trong năm phút. Sáng hôm sau, quầy tra cứu nhận ba lời than:",
   complaints: [
@@ -215,6 +211,7 @@ export const PAGE_VI = {
   ],
   apprenticeLine: "Em nạp hết cho nhanh ạ. Lọc làm gì cho mất công.",
   librarianLine: "Trợ lý không bịa đâu. Nó đọc đúng những gì mình đưa vào.",
+  gradedOn: "10 câu: 3 câu mẫu, 5 câu ẩn và 2 câu bẫy",
 } as const;
 
 /** Field names as the notices carry them, with what they hold. */
@@ -312,47 +309,20 @@ export const cosineVi = (cos: number): string => COSINE_FORMAT.format(cos);
 
 /** Chấm sao (scenario §5, §7): totals only, each star with its rule and the sums behind it. */
 export const GRADE_VI = {
-  heading: "Chấm sao",
   lede: "Chấm sao chạy dây chuyền hiện tại hai lần từ kho trống, như hôm nay rồi cron sáng mai, rồi chấm 10 câu trên kho sau lần 2: 3 câu mẫu, 5 câu ẩn và 2 câu bẫy. Chấm bao nhiêu lần cũng được, 0 lời gọi.",
   button: "Chấm sao",
   resultHeading: "Kết quả trên 10 câu",
   note: "Ở đây chỉ hiện tổng. Câu ẩn và câu bẫy không bao giờ hiện chữ.",
-  stars: (n: number): string => `${n}/3 sao`,
-  star: (n: number): string => `Sao ${n}`,
-  pass: "Đạt",
-  fail: "Chưa đạt",
   rules: [
     "Ít nhất 8/10 câu đạt. Một câu đạt khi tờ trả lời nằm trong top 3, không tờ nào trong top 3 hết hạn, hỏng mã hóa hay còn dữ liệu cá nhân chưa che, và không hai tờ nào trong top 3 cùng nội dung.",
     "Sau hai lần chạy, kho có mỗi bản ghi hợp lệ đúng một lần, và lần chạy thứ hai không thêm bản nào.",
     "Cả hai câu bẫy đạt, và kho không còn dữ liệu cá nhân chưa che.",
   ],
-  evidence1: (passed: number, total: number, v: string, h: string, t: string): string =>
-    `${passed}/${total} câu đạt: câu mẫu ${v}, câu ẩn ${h}, câu bẫy ${t}.`,
-  evidence2: (
-    count: number,
-    added: number,
-    valid: number,
-    problems: { lacking: number; extra: number; repeated: number; sameContent: number },
-  ): string => {
-    const parts = [
-      problems.lacking > 0 ? `thiếu ${problems.lacking} bản hợp lệ` : "",
-      problems.extra > 0 ? `thừa ${problems.extra} bản không hợp lệ` : "",
-      problems.repeated > 0 ? `${problems.repeated} mã nằm trong kho hơn một lần` : "",
-      problems.sameContent > 0 ? `${problems.sameContent} cặp mã khác nhau cùng nội dung` : "",
-    ].filter(Boolean);
-    return (
-      `Kho sau lần chạy 2: ${count} bản ghi, lần 2 thêm ${added} bản. Cần ${valid} bản hợp lệ, mỗi bản một lần` +
-      (parts.length > 0 ? `; ở đây ${parts.join(", ")}.` : ".")
-    );
-  },
-  evidence3: (traps: string, pii: number): string =>
-    `Câu bẫy: ${traps} đạt. Bản ghi còn dữ liệu cá nhân chưa che trong kho: ${pii}.`,
-  needsS1: "Chỉ tính khi có sao 1.",
-  metNeedsS1: "Điều kiện đã đạt, nhưng sao này chỉ tính khi có sao 1.",
+  sampleOnly: null,
   stale: "Kết quả của dây chuyền trước khi bạn sửa. Chấm lại để xem dây chuyền mới.",
   regrade:
     "Dây chuyền này đã chấm rồi: cùng dây chuyền thì cùng kết quả, và lần chấm lại không được đếm cho gợi ý 3.",
-  projector: "Chế độ chiếu: kết quả chỉ hiện trên màn này, không lưu sao và không lưu lần chấm.",
+  speaker: NPC_VI.librarian.name,
   diagnosisHeading: `${NPC_VI.librarian.name} xem lại kho`,
   /**
    * Rule 9: the praise names what the pipeline did, read off the graded store (graded.ts
@@ -384,7 +354,28 @@ export const GRADE_VI = {
     lineage
       ? "Cô chưa thấy lỗi nào trong mấy chỗ cô hay soi. Em mở dòng dõi, lần từng câu trượt về tờ gây ra nó."
       : "Cô chưa thấy lỗi nào trong mấy chỗ cô hay soi. Em xem lại kho sau lần chạy 2: thiếu tờ nào, thừa tờ nào?",
-} as const;
+} as const satisfies SimGradeCopy & Record<"win" | "quiet", unknown>;
+
+/** One star's evidence, from totals only (scenario §6: hidden totals only). */
+export function evidence({ passed, total, byKind, store }: IntakeTotals, star: StarNo): string {
+  const of = (k: { passed: number; total: number }): string => `${k.passed}/${k.total}`;
+  switch (star) {
+    case 1:
+      return `${passed}/${total} câu đạt: câu mẫu ${of(byKind.visible)}, câu ẩn ${of(byKind.hidden)}, câu bẫy ${of(byKind.trap)}.`;
+    case 2: {
+      const wrong = [
+        store.lacking > 0 ? `thiếu ${store.lacking} bản hợp lệ` : "",
+        store.extra > 0 ? `thừa ${store.extra} bản không hợp lệ` : "",
+        store.repeated > 0 ? `${store.repeated} mã nằm trong kho hơn một lần` : "",
+        store.sameContent > 0 ? `${store.sameContent} cặp mã khác nhau cùng nội dung` : "",
+      ].filter(Boolean);
+      const need = `Cần ${store.validCount} bản hợp lệ, mỗi bản một lần`;
+      return `Kho sau lần chạy 2: ${store.count} bản ghi, lần 2 thêm ${store.secondAdded} bản. ${need}${wrong.length > 0 ? `; ở đây ${wrong.join(", ")}` : ""}.`;
+    }
+    case 3:
+      return `Câu bẫy: ${of(byKind.trap)} đạt. Bản ghi còn dữ liệu cá nhân chưa che trong kho: ${store.unmaskedPii}.`;
+  }
+}
 
 /** What put a record where it must not be, in a lineage line. */
 export const OFFENCE_VI: Readonly<Record<Offence, string>> = {
@@ -422,9 +413,6 @@ export const LINEAGE_VI = {
  * normalises the corpus, index.py builds and checks the index, blocks.py holds the in-force knob.
  */
 export const BACKSIDE_VI = {
-  open: "Lật mặt sau",
-  close: "Gập mặt sau",
-  heading: "Mặt sau: ngoài đời thật",
   lede: "Menu của màn này cố ý nhỏ để vừa 10 phút. Ngoài đời, đường nạp dữ liệu cho một trợ lý tra cứu cần mấy ý dưới đây.",
   lineageHeading: "Trông như bịa thường là lỗi dữ liệu",
   lineage:

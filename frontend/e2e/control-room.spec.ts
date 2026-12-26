@@ -37,7 +37,7 @@ for (const viewport of VIEWPORTS) {
       });
       await page.goto(LEVEL);
       await expect(page.getByRole("heading", { level: 1, name: "Phòng điều khiển" })).toBeVisible();
-      await expect(page.locator("[data-cr-stamp]")).toHaveText("Mô phỏng");
+      await expect(page.locator("[data-sim-stamp]")).toHaveText("Mô phỏng");
       await expect(page.locator("[data-cr-table] tbody tr")).toHaveCount(14);
       await expect(page.locator("[data-cr-count]")).toHaveText(STARTER_COUNT);
       expect(asked.filter((path) => !path.startsWith("/api/health"))).toEqual([]);
@@ -218,8 +218,8 @@ for (const viewport of VIEWPORTS) {
       await gradeButton.click();
       await expect(result).toBeFocused();
       await expect(page.locator("[data-ops-stars]")).toHaveText("0/3 sao");
-      await expect(page.locator('[data-ops-star="1"]')).toHaveAttribute("data-pass", "false");
-      await expect(page.locator('[data-ops-diagnosis-line="late"]')).toContainText(
+      await expect(page.locator('[data-sim-star="1"]')).toHaveAttribute("data-pass", "false");
+      await expect(page.locator('[data-sim-line="late"]')).toContainText(
         "bắt đầu kêu sau 16 giờ 10 phút, quá hạn 16 giờ của sự cố này.",
       );
       await expect(page.getByRole("button", { name: "Mở gợi ý 1" })).toBeVisible();
@@ -228,13 +228,13 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator("[data-cr-incident-item]")).toHaveCount(3);
 
       await buildReferenceByKeyboard(page);
-      await expect(page.locator("[data-ops-stale]")).toBeVisible();
+      await expect(page.locator("[data-sim-stale]")).toBeVisible();
       await gradeButton.focus();
       await page.keyboard.press("Enter");
       await expect(result).toBeFocused();
       await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
-      await expect(page.locator('[data-ops-star][data-pass="true"]')).toHaveCount(3);
-      await expect(page.locator("[data-ops-win]")).toContainText("Em so P95 với nền");
+      await expect(page.locator('[data-sim-star][data-pass="true"]')).toHaveCount(3);
+      await expect(page.locator("[data-sim-win]")).toContainText("Em so P95 với nền");
       await expect(strips.locator("[data-cr-incident]")).toHaveCount(3);
       expect(await sideways(page)).toBe(0);
 
@@ -267,7 +267,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator("[data-cr-table] thead th[data-cr-hint]")).toHaveCount(2);
       await expect(page.locator("[data-ops-hint-lock]")).toContainText("đang có 1/3");
 
-      const flip = page.locator("[data-ops-backside-toggle]");
+      const flip = page.locator("[data-sim-backside-toggle]");
       await expect(flip).toHaveText("Lật mặt sau");
       await flip.click();
       await expect(flip).toHaveAttribute("aria-expanded", "true");
@@ -304,7 +304,7 @@ for (const viewport of VIEWPORTS) {
       await buildReferenceByKeyboard(page);
       await page.getByRole("button", { name: "Chấm trên 3 đêm ẩn" }).click();
       await expect(page.locator("[data-ops-stars]")).toHaveText("3/3 sao");
-      await expect(page.locator("[data-ops-grade]")).toContainText("Chế độ chiếu");
+      await expect(page.locator("[data-sim-grade]")).toContainText("Chế độ chiếu");
       // R3: no hints on the room's screen, the variant included; the grade still shows.
       await expect(page.locator("[data-ops-hints]")).toBeHidden();
       await expect(page.getByRole("button", { name: "Mở gợi ý 1" })).toBeHidden();

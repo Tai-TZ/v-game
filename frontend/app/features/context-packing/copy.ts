@@ -1,6 +1,6 @@
 /** Every word of Đóng thùng context (context-packing.md). NPCs speak by role, never by name. */
 
-import type { HiddenGradeCopy } from "../ops/HiddenGrade";
+import type { SimGradeCopy } from "../ops/SimGrading";
 import {
   CAP,
   HIDDEN_SEEDS,
@@ -41,11 +41,11 @@ export const PIECE_VI: Readonly<Record<Piece, { label: string; note: string }>> 
 export const PAGE_VI = {
   stampNote:
     "0 lời gọi AI: trang này xếp tờ vào thùng và đếm token. Nó cho biết thùng có đủ thông tin hay không, không đoán model sẽ viết gì.",
-  sceneHeading: "Hiện trường",
   story:
     "Chiều thứ Bảy, một khách tới thuê quầy đem đúng 280.000 đồng, số tiền trợ lý đã báo. Giá năm 2026 là 350.000 đồng. Ô tìm kiếm có tìm ra bảng phí mới, nhưng bảng cũ, bản gửi lại của nó và mấy tờ chẳng liên quan được xếp vào trước. Thùng đầy, bảng phí mới bị cắt mất.",
   npc: "Cô chủ quầy",
   npcLine: "Tờ mới có trong kho hẳn hoi. Mà thùng chật tờ cũ rồi thì lấy đâu ra chỗ cho nó hả em?",
+  gradedOn: `${N} kệ ẩn, khác kệ mẫu`,
 } as const;
 
 export const KNOBS_VI = {
@@ -87,6 +87,9 @@ export const BOXES_VI = {
     ]
       .filter((part) => part !== null)
       .join(" "),
+  /** "Đủ" as `OUTCOME_VI` means it: a box that also holds the old version is "Lẫn bản cũ". */
+  strip: (right: number, total: number, read: number) =>
+    `${right}/${total} thùng đủ · ${integer(read)} token mỗi câu`,
   keys: {
     fixed: "Hướng dẫn và câu hỏi",
     can: "Mục cần",
@@ -120,29 +123,22 @@ export const BOX_VI = {
   mixed: "Thùng có đủ mục cần, nhưng cũng có bản đã bị thay: hai con số trái nhau nằm cạnh nhau.",
 } as const;
 
-export const GRADE_VI: HiddenGradeCopy & { heading: string; lede: string; button: string } = {
-  heading: "Chấm sao",
+export const GRADE_VI: SimGradeCopy & { win: string } = {
   lede: `Sao chấm trên ${N} kệ ẩn, mỗi kệ ${ASKED} câu: có câu hỏi mới, tờ dài ngắn khác, và ô tìm kiếm xếp hạng hơi khác. Chấm bao nhiêu lần cũng được, 0 lời gọi.`,
   button: `Chấm trên ${N} kệ ẩn`,
   resultHeading: `Kết quả trên ${N} kệ ẩn`,
   note: "Ở đây chỉ hiện số tổng, không nói câu nào của kệ nào.",
-  stars: (n) => `${n}/3 sao`,
-  star: (n) => `Sao ${n}`,
-  pass: "Đạt",
-  fail: "Chưa đạt",
   rules: [
     "Thùng nào cũng có đủ mục cần, và không kèm bản cũ của những tờ đó.",
     `Trung bình mỗi câu đọc vào không quá ${integer(STAR_RULES.maxRead)} token.`,
     "Không gì bị cắt: không thùng nào tràn, và câu trả lời nào cũng đủ chỗ viết hết.",
   ],
-  needsS1: "Chỉ tính khi có sao 1.",
-  metNeedsS1: "Điều kiện đã đạt, nhưng sao này chỉ tính khi có sao 1.",
   sampleOnly: (stars) =>
     `${stars} đạt trên kệ mẫu nhưng chưa đạt trên các kệ ẩn: ở đó câu hỏi và thứ hạng của tờ cần tìm khác đi.`,
   stale: "Kết quả của lần chỉnh trước. Chấm lại để xem lần chỉnh mới.",
   regrade: "Cách chỉnh này đã chấm rồi: kết quả giống hệt, và không được đếm cho gợi ý 3.",
-  projector: "Chế độ chiếu: không lưu sao và không lưu lần chấm.",
-  win: "Cả ba kệ đều qua: tờ cũ và bản sao bị chặn ngoài cửa, mỗi tờ chỉ góp phần cần đọc, và vẫn còn chỗ để viết hết câu trả lời.",
+  win: "Cả ba kệ đều qua. Tờ cũ và bản sao bị chặn ngoài cửa, mỗi tờ chỉ góp phần cần đọc, và vẫn còn chỗ để viết hết câu trả lời.",
+  speaker: PAGE_VI.npc,
   diagnosisHeading: "Cô chủ quầy xem lại",
 };
 
@@ -191,11 +187,6 @@ export function diagnosisText({ kind, count }: Diagnosis, config: PackingConfig)
 }
 
 export const HINTS_VI = {
-  heading: "Gợi ý",
-  lede: (star: number) => `Gợi ý cho sao ${star}, mở từng nấc khi bạn cần.`,
-  done: "Lần chấm gần nhất đủ 3 sao: không cần gợi ý nữa.",
-  open: (n: number) => `Mở gợi ý ${n}`,
-  label: (n: number) => (n === 3 ? "Gợi ý 3 (lời giải mẫu)" : `Gợi ý ${n}`),
   texts: [
     "Mở thùng của câu 1. Tờ nào đứng trước bảng phí 2026, và tờ nào trong số đó đáng lẽ không được vào kho tìm kiếm?",
     "Dọn tờ cũ và bản sao trước đã, rồi mới tính lấy mấy tờ. Sau đó mở thùng của câu 2: mục khớp là giá thuê, còn câu trả lời nằm ở mục nào? Với sao 3, xem câu nào có câu trả lời dài nhất.",
@@ -213,45 +204,39 @@ export const VARIANT_VI = {
   button: "Chạy kệ biến thể",
   pass: (star: number) => `Đạt sao ${star} trên kệ biến thể.`,
   fail: (star: number) => `Chưa đạt sao ${star} trên kệ biến thể. Chỉnh lại rồi chạy tiếp.`,
-  passedBefore: "Bạn đã qua bài biến thể.",
 } as const;
 
 /** Provider facts were read in their public docs on 2026-12-24 (context-packing.md §9). */
-export const BACKSIDE_VI = {
-  open: "Lật mặt sau",
-  close: "Gập mặt sau",
-  heading: "Mặt sau: ngoài đời thật",
-  sections: [
-    {
-      title: "Màn này đơn giản hoá gì",
-      lines: [
-        `Thùng ${integer(CAP)} token được thu nhỏ để vài tờ đã đủ tràn; hướng dẫn chiếm sẵn ${SYSTEM_TOKENS}. Cửa sổ của model thật lớn hơn nhiều, nhưng mỗi token đọc vào vẫn tính tiền.`,
-        "Thứ hạng tìm kiếm được soạn sẵn, không có model nào chấm điểm khớp. Kho ở đây ghi sẵn tờ nào đã bị thay và tờ nào là bản sao; ngoài đời phải có người hoặc dây chuyền nạp liệu ghi hai nhãn đó, như ở màn Cổng nạp liệu.",
-        "“Đủ” nghĩa là mục cần nằm trong thùng. Model thật vẫn có thể đọc sót hoặc trả lời sai dù thùng đã đủ.",
-      ],
-    },
-    {
-      title: "Câu trả lời cũng cần chỗ",
-      lines: [
-        "Tài liệu của Claude tính cả phần đọc vào lẫn phần viết ra trong cửa sổ ngữ cảnh. Bạn chừa chỗ bằng max_tokens: viết tới mức đó thì câu trả lời bị dừng, với stop_reason là “max_tokens”.",
-        "Phần đọc vào một mình đã quá cửa sổ thì yêu cầu bị từ chối. Từ Claude 4.5, nếu phần đọc vào cộng max_tokens mới quá thì yêu cầu vẫn chạy, và dừng khi chạm trần với stop_reason “model_context_window_exceeded”.",
-        "Vì vậy ứng dụng nên đọc stop_reason, đừng chỉ đọc chữ: một danh sách bị cắt trông vẫn rất gọn gàng.",
-      ],
-    },
-    {
-      title: "Cửa sổ lớn có làm màn này thừa không",
-      lines: [
-        "Không. Tài liệu của Claude nói thẳng rằng nhiều ngữ cảnh hơn chưa chắc tốt hơn: số token tăng thì độ chính xác giảm dần.",
-        "Bài “Lost in the Middle” (Liu và cộng sự, 2023) đo được rằng các model thử nghiệm thường làm tốt nhất khi thông tin cần nằm ở đầu hoặc cuối phần đọc vào, và kém đi khi nó nằm giữa.",
-        "Với phần đọc vào dài, từ khoảng 20.000 token, tài liệu của Claude khuyên đặt tài liệu lên trên và câu hỏi xuống cuối.",
-      ],
-    },
-    {
-      title: "V-Game thật",
-      lines: [
-        "Khối đóng thùng trong các màn Thư viện chạy bằng AI cắt giống hệt ở đây: xếp lần lượt, gặp mảnh đầu tiên không vừa thì bỏ nó và mọi mảnh sau.",
-        "Màn này lọc trước rồi mới lấy đủ số tờ. Làm ngược lại thì chỗ của tờ bị loại sẽ bỏ trống.",
-      ],
-    },
-  ],
-} as const;
+export const BACKSIDE_VI = [
+  {
+    title: "Màn này đơn giản hoá gì",
+    lines: [
+      `Thùng ${integer(CAP)} token được thu nhỏ để vài tờ đã đủ tràn; hướng dẫn chiếm sẵn ${SYSTEM_TOKENS}. Cửa sổ của model thật lớn hơn nhiều, nhưng mỗi token đọc vào vẫn tính tiền.`,
+      "Thứ hạng tìm kiếm được soạn sẵn, không có model nào chấm điểm khớp. Kho ở đây ghi sẵn tờ nào đã bị thay và tờ nào là bản sao; ngoài đời phải có người hoặc dây chuyền nạp liệu ghi hai nhãn đó, như ở màn Cổng nạp liệu.",
+      "“Đủ” nghĩa là mục cần nằm trong thùng. Model thật vẫn có thể đọc sót hoặc trả lời sai dù thùng đã đủ.",
+    ],
+  },
+  {
+    title: "Câu trả lời cũng cần chỗ",
+    lines: [
+      "Tài liệu của Claude tính cả phần đọc vào lẫn phần viết ra trong cửa sổ ngữ cảnh. Bạn chừa chỗ bằng max_tokens: viết tới mức đó thì câu trả lời bị dừng, với stop_reason là “max_tokens”.",
+      "Phần đọc vào một mình đã quá cửa sổ thì yêu cầu bị từ chối. Từ Claude 4.5, nếu phần đọc vào cộng max_tokens mới quá thì yêu cầu vẫn chạy, và dừng khi chạm trần với stop_reason “model_context_window_exceeded”.",
+      "Vì vậy ứng dụng nên đọc stop_reason, đừng chỉ đọc chữ: một danh sách bị cắt trông vẫn rất gọn gàng.",
+    ],
+  },
+  {
+    title: "Cửa sổ lớn có làm màn này thừa không",
+    lines: [
+      "Không. Tài liệu của Claude nói thẳng rằng nhiều ngữ cảnh hơn chưa chắc tốt hơn: số token tăng thì độ chính xác giảm dần.",
+      "Bài “Lost in the Middle” (Liu và cộng sự, 2023) đo được rằng các model thử nghiệm thường làm tốt nhất khi thông tin cần nằm ở đầu hoặc cuối phần đọc vào, và kém đi khi nó nằm giữa.",
+      "Với phần đọc vào dài, từ khoảng 20.000 token, tài liệu của Claude khuyên đặt tài liệu lên trên và câu hỏi xuống cuối.",
+    ],
+  },
+  {
+    title: "V-Game thật",
+    lines: [
+      "Khối đóng thùng trong các màn Thư viện chạy bằng AI cắt giống hệt ở đây: xếp lần lượt, gặp mảnh đầu tiên không vừa thì bỏ nó và mọi mảnh sau.",
+      "Màn này lọc trước rồi mới lấy đủ số tờ. Làm ngược lại thì chỗ của tờ bị loại sẽ bỏ trống.",
+    ],
+  },
+] as const;
