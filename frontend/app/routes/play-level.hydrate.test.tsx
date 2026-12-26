@@ -10,6 +10,19 @@ import { siteWithSleepingApi } from "~/test-site";
 
 import PlayLevel, { loader } from "./play-level";
 
+/** The chunk of "Giờ cao điểm", on its way until a test lets it arrive. */
+const chunk = vi.hoisted(() => {
+  let arrive!: () => void;
+  const here = new Promise<void>((resolve) => {
+    arrive = resolve;
+  });
+  return { here, arrive };
+});
+vi.mock("~/features/ops/OpsLevelPage", async (importOriginal) => {
+  await chunk.here;
+  return importOriginal();
+});
+
 /** A level's page as the build writes it, then opened by its address. */
 async function page(zoneId: string, levelId: string) {
   const loaderData = await loader({ params: { zoneId, levelId } } as unknown as Parameters<
@@ -116,19 +129,23 @@ describe("a level's page in the HTML the build writes", () => {
     expect(asked).toEqual([]);
   });
 
-  it("keeps the one head of its HTML until the simulation is here, never a second beside it", async () => {
+  it("keeps the very head of its HTML until the simulation is here, and no other beside it", async () => {
     const { element, at } = await page("operations", "ops-rush-hour");
-    const stamps: number[] = [];
+    let written: Element | null = null;
     const { container } = await hydratePage(element, at, {
       before: (html) => {
-        new MutationObserver(() => {
-          stamps.push(html.querySelectorAll("[data-sim-stamp]").length);
-        }).observe(html, { subtree: true, childList: true, attributes: true });
+        written = html.querySelector("[data-sim-stamp]");
+        html.querySelector<HTMLElement>("header a")?.focus();
       },
     });
+    const stamps = () => container.querySelectorAll("[data-sim-stamp]");
+    expect(stamps()).toHaveLength(1);
+    expect(stamps()[0]).toBe(written);
+    expect(document.activeElement).toBe(container.querySelector("header a"));
+    chunk.arrive();
     await act(() => vi.dynamicImportSettled());
     await waitFor(() => expect(container.querySelector("[data-ops-placeholder]")).toBeNull());
-    expect(new Set(stamps)).toEqual(new Set([1]));
+    expect(stamps()).toHaveLength(1);
   });
 
   it("writes no visit on the projector", async () => {
