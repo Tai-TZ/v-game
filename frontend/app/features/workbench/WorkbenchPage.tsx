@@ -558,9 +558,11 @@ function Workbench({
           aria-label="Mở ca và lượt chạy"
           // p-1 inside the scroll box keeps focus outlines (2 px + 2 px offset) unclipped; -m-1
           // keeps the content on the column edges.
-          // The scroll padding is RunPanel's open dock at its tallest (four quota lines, and the
-          // class code's field) and one chip, so no chip takes focus behind it.
-          className={`self-start lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100dvh-3rem)] ${classCode.field ? "lg:scroll-pb-88" : "lg:scroll-pb-56"} lg:overflow-y-auto lg:p-1 chieu:lg:static chieu:lg:m-0 chieu:lg:max-h-none chieu:lg:overflow-visible chieu:lg:p-0`}
+          // The scroll margin is RunPanel's open dock at its tallest (four quota lines, and the
+          // class code's field) and one chip, so no chip takes focus behind it. Not a padding of
+          // the column: the dock's own field answered to that, and each letter typed into it
+          // scrolled the column.
+          className={`self-start lg:sticky lg:top-6 lg:-m-1 lg:max-h-[calc(100dvh-3rem)] ${classCode.field ? "lg:not-chieu:[&_:not([data-open-dock]_*)]:scroll-mb-88" : "lg:not-chieu:[&_:not([data-open-dock]_*)]:scroll-mb-56"} lg:overflow-y-auto lg:p-1 chieu:lg:static chieu:lg:m-0 chieu:lg:max-h-none chieu:lg:overflow-visible chieu:lg:p-0`}
         >
           <RunPanel
             env={env}

@@ -19,9 +19,5 @@ if (typeof window.matchMedia !== "function") {
   });
 }
 
-/**
- * jsdom has no layout, so no scrollIntoView and nothing drawn at any point; a test about the
- * scrolling spies on these.
- */
+/** jsdom has no layout, so no scrollIntoView; a test about the scrolling spies on this one. */
 Element.prototype.scrollIntoView = () => undefined;
-document.elementFromPoint = () => null;
